@@ -1,7 +1,12 @@
 /** Characters that text recognition commonly confuses, mapped to one stand-in. */
 const LOOKALIKES: Record<string, string> = {
-  O: '0', Q: '0', D: '0', C: '0',
-  I: '1', L: '1', '|': '1',
+  O: '0',
+  Q: '0',
+  D: '0',
+  C: '0',
+  I: '1',
+  L: '1',
+  '|': '1',
   Z: '2',
   S: '5',
   G: '6',
@@ -12,8 +17,7 @@ const LOOKALIKES: Record<string, string> = {
  * Set code, dash, then a lookahead for the 2-3 character number. The lookahead
  * leaves the number unconsumed so it can also start another match.
  */
-const CARD_NUMBER_PATTERN =
-  /([A-Z0-9|]{1,5}) ?[-\u2010-\u2015\u2212~_] ?(?=([A-Z0-9|]{2,3}))/g;
+const CARD_NUMBER_PATTERN = /([A-Z0-9|]{1,5}) ?[-\u2010-\u2015\u2212~_] ?(?=([A-Z0-9|]{2,3}))/g;
 
 /** Reduces a card number to a form where look-alike characters are equal. */
 export function toLookupKey(cardNumber: string): string {

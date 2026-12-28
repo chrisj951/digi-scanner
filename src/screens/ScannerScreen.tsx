@@ -5,7 +5,11 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
-import { countTopCopies, type Collection, type CollectionChange } from '../collections/collection.ts';
+import {
+  countTopCopies,
+  type Collection,
+  type CollectionChange,
+} from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { useRecordScans } from '../collections/useRecordScans.ts';
 import { BottomBar } from '../components/BottomBar';
@@ -87,7 +91,9 @@ function CollectionScanner({ collection, onChange }: Props) {
       <View style={styles.status}>
         {renderLastScanned()}
         <View style={styles.footer}>
-          <Text style={styles.total}>{collection.name}: {formatCards(collection.scans.length)}</Text>
+          <Text style={styles.total}>
+            {collection.name}: {formatCards(collection.scans.length)}
+          </Text>
           <Button label="Done" onPress={() => router.back()} />
         </View>
       </View>

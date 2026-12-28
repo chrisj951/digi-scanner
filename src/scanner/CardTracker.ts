@@ -46,9 +46,7 @@ export class CardTracker {
   update(sightings: Sighting[], scene: Scene, now: number): ScanState {
     const { still } = scene;
     const isStill =
-      still !== null &&
-      now - still.since >= READ_DELAY_MS &&
-      now - still.until <= READ_GRACE_MS;
+      still !== null && now - still.since >= READ_DELAY_MS && now - still.until <= READ_GRACE_MS;
     if (!isStill) this.pending = null;
     else if (scene.placements > this.countedPlacements) this.countPlacedCard(sightings, scene, now);
     else this.checkForOtherCard(sightings, now);

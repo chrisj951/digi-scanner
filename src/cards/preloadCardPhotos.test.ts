@@ -8,9 +8,9 @@ const prefetch = jest.spyOn(Image, 'prefetch');
 
 beforeEach(() => {
   finish = [];
-  prefetch.mockReset().mockImplementation(
-    () => new Promise((resolve, reject) => finish.push({ resolve, reject })),
-  );
+  prefetch
+    .mockReset()
+    .mockImplementation(() => new Promise((resolve, reject) => finish.push({ resolve, reject })));
 });
 
 const settle = () => new Promise<void>((resolve) => setImmediate(() => resolve()));

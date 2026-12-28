@@ -23,7 +23,6 @@ export function searchCollections(collections: Collection[], query: string): Sea
     }
   }
   return [...results.values()].sort(
-    (a, b) =>
-      a.card.name.localeCompare(b.card.name) || a.card.number.localeCompare(b.card.number),
+    (a, b) => a.card.name.localeCompare(b.card.name) || a.card.number.localeCompare(b.card.number),
   );
 }

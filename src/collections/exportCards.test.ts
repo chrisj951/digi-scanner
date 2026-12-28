@@ -14,9 +14,7 @@ test('writes lines for the Mass Entry of TCGplayer', () => {
 });
 
 test('writes lines for the deck builder of digimoncard.io', () => {
-  expect(exportCards(stack, 'digimonCardIoDeck').text).toBe(
-    '2 Agumon BT1-010\n1 Omnimon BT17-078',
-  );
+  expect(exportCards(stack, 'digimonCardIoDeck').text).toBe('2 Agumon BT1-010\n1 Omnimon BT17-078');
 });
 
 test('writes CSV for the collection page of digimoncard.io', () => {

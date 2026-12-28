@@ -43,7 +43,12 @@ test('converts a Digimon', () => {
 });
 
 test('leaves out what a card does not have', () => {
-  const details = toCardDetails({ type: 'Tamer', color: 'Blue', color2: 'Blue', rarity: 'Unknown' });
+  const details = toCardDetails({
+    type: 'Tamer',
+    color: 'Blue',
+    color2: 'Blue',
+    rarity: 'Unknown',
+  });
   expect(JSON.parse(JSON.stringify(details))).toEqual({
     type: 'Tamer',
     colors: ['Blue'],

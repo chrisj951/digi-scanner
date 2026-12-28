@@ -1,0 +1,9 @@
+# generated (files in .gitignore are skipped too)
+package-lock.json
+
+# parts of it are written by Expo's tools
+AGENTS.md
+
+# recorded data
+/recordings/
+/src/scanner/fixtures/

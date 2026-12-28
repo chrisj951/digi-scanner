@@ -110,7 +110,9 @@ test('reports a thumbnail at most ten times a second', async () => {
 test('uses the latest callback', async () => {
   const first = jest.fn();
   const second = jest.fn();
-  const { rerender } = await render(<TextScannerCamera device={device} onRead={first} onThumbnail={onThumbnail} />);
+  const { rerender } = await render(
+    <TextScannerCamera device={device} onRead={first} onThumbnail={onThumbnail} />,
+  );
   await rerender(<TextScannerCamera device={device} onRead={second} onThumbnail={onThumbnail} />);
   sendFrame('BT1-010');
   expect(first).not.toHaveBeenCalled();
@@ -143,7 +145,9 @@ test.each([
 });
 
 test('runs the camera only while the app is in the foreground', async () => {
-  const { unmount } = await render(<TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />);
+  const { unmount } = await render(
+    <TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />,
+  );
   await act(async () => changeAppState('background'));
   expect(isCameraActive()).toBe(false);
   await act(async () => changeAppState('active'));

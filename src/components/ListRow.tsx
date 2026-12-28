@@ -8,9 +8,7 @@ export function ListRow({ title, detail, onPress }: Props) {
     <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.row}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.detail}>{detail}</Text>
-      <Text style={styles.arrow}>
-        ›
-      </Text>
+      <Text style={styles.arrow}>›</Text>
     </TouchableOpacity>
   );
 }

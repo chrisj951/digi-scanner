@@ -30,7 +30,13 @@ export type ApiCardDetails = {
 export function toCardDetails(card: ApiCardDetails): CardDetails {
   const effects = toEffects(card);
   const { requirements, ...ownEffects } = effects;
-  const traits = [card.digi_type, card.digi_type2, card.digi_type3, card.digi_type4, card.digi_type5];
+  const traits = [
+    card.digi_type,
+    card.digi_type2,
+    card.digi_type3,
+    card.digi_type4,
+    card.digi_type5,
+  ];
   const rarity = card.rarity?.toUpperCase();
   return {
     type: card.type,

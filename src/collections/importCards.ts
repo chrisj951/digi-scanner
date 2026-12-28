@@ -46,7 +46,10 @@ export function importCards(text: string, catalog: CardCatalog): CardImport {
 
 function findByNumber(line: string, catalog: CardCatalog): Card | undefined {
   // The set code in brackets can look like a card number. The number comes after the name.
-  const number = line.replace(/\[[^\]]*\]/g, ' ').match(CARD_NUMBER)?.at(-1);
+  const number = line
+    .replace(/\[[^\]]*\]/g, ' ')
+    .match(CARD_NUMBER)
+    ?.at(-1);
   return number === undefined ? undefined : catalog.findByNumber(number);
 }
 

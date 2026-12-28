@@ -52,10 +52,13 @@ test('can retry after an error', async () => {
   expect(loadCardsMock).toHaveBeenCalledTimes(2);
 });
 
-test.each(['succeed', 'fail'] as const)('ignores a load that %ss after unmount', async (outcome) => {
-  const load = pendingLoad();
-  const { result, unmount } = await renderHook(() => useCardCatalog());
-  await unmount();
-  await act(async () => load[outcome]());
-  expect(result.current.status).toBe('loading');
-});
+test.each(['succeed', 'fail'] as const)(
+  'ignores a load that %ss after unmount',
+  async (outcome) => {
+    const load = pendingLoad();
+    const { result, unmount } = await renderHook(() => useCardCatalog());
+    await unmount();
+    await act(async () => load[outcome]());
+    expect(result.current.status).toBe('loading');
+  },
+);

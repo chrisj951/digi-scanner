@@ -6,7 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
-import { countTopCopies, type Collection, type CollectionChange } from '../collections/collection.ts';
+import {
+  countTopCopies,
+  type Collection,
+  type CollectionChange,
+} from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { CardCounter } from '../components/CardCounter';
 import { formatCards } from '../components/formatCount.ts';
@@ -47,9 +51,7 @@ function CardAdder({ collection, onChange }: Props) {
         />
       );
     }
-    return (
-      <CardSearch catalog={catalogState.catalog} onSelect={add} />
-    );
+    return <CardSearch catalog={catalogState.catalog} onSelect={add} />;
   }
 
   return (

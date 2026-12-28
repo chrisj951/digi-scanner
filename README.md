@@ -41,29 +41,30 @@ If the phone can't reach your computer over Wi-Fi, connect it by USB, run `adb r
 
 ## Checks
 
-| Command | What it does |
-| --- | --- |
-| `npm test` | Runs the unit and screen tests |
-| `npm run test:coverage` | Also requires 100% coverage |
+| Command                   | What it does                                                  |
+| ------------------------- | ------------------------------------------------------------- |
+| `npm test`                | Runs the unit and screen tests                                |
+| `npm run test:coverage`   | Also requires 100% coverage                                   |
 | `npm run test:recordings` | Replays recorded scanning sessions through the card detection |
-| `npm run typecheck` | Checks types |
-| `npm run lint` | Checks code style and common mistakes |
+| `npm run typecheck`       | Checks types                                                  |
+| `npm run lint`            | Checks formatting, code style and common mistakes             |
+| `npm run format`          | Formats all files with Prettier                               |
 
 None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings.
 
 ## Project structure
 
-| Folder | Contents |
-| --- | --- |
-| `src/app` | Routes (Expo Router), which only point to screens |
-| `src/screens` | Full screens that combine the parts below |
-| `src/components` | Reusable UI pieces |
-| `src/scanner` | The camera, and the logic that detects and counts cards |
-| `src/cards` | The list of known cards, and matching text to them |
-| `src/collections` | Collections, searching them and storing them on the device |
-| `src/drive` | Saving collections to Google Drive and loading them back |
-| `plugins` | Expo config plugins that adjust the generated native projects |
-| `recordings` | Recorded scanning sessions |
+| Folder            | Contents                                                      |
+| ----------------- | ------------------------------------------------------------- |
+| `src/app`         | Routes (Expo Router), which only point to screens             |
+| `src/screens`     | Full screens that combine the parts below                     |
+| `src/components`  | Reusable UI pieces                                            |
+| `src/scanner`     | The camera, and the logic that detects and counts cards       |
+| `src/cards`       | The list of known cards, and matching text to them            |
+| `src/collections` | Collections, searching them and storing them on the device    |
+| `src/drive`       | Saving collections to Google Drive and loading them back      |
+| `plugins`         | Expo config plugins that adjust the generated native projects |
+| `recordings`      | Recorded scanning sessions                                    |
 
 ## How it works
 
@@ -94,11 +95,11 @@ Card pictures come from Bandai's [official card list](https://world.digimoncard.
 
 `exportCards.ts` writes a collection as a list for another website, and `importCards.ts` reads such lists. Both go through the clipboard:
 
-| Format | Example | Where it goes |
-| --- | --- | --- |
-| TCGplayer | `2 Agumon [BT-17] BT17-007` | Mass Entry |
-| digimoncard.io deck | `2 Agumon BT17-007` | Import in the deck builder |
-| digimoncard.io collection | `BT17-007,2,Normal` | A `.csv` file for the collection page |
+| Format                    | Example                     | Where it goes                         |
+| ------------------------- | --------------------------- | ------------------------------------- |
+| TCGplayer                 | `2 Agumon [BT-17] BT17-007` | Mass Entry                            |
+| digimoncard.io deck       | `2 Agumon BT17-007`         | Import in the deck builder            |
+| digimoncard.io collection | `BT17-007,2,Normal`         | A `.csv` file for the collection page |
 
 The lists count copies, so the order of the stack is lost. An import always becomes a new collection.
 
@@ -119,6 +120,7 @@ With **Save changes automatically** on, changed collections are saved after five
    ```
 
    A release build is signed with another key and needs its own Android client.
+
 4. Also create a **Web application** client. Copy `.env.example` to `.env.local`, or add its line to the `.env.local` you have, and fill in this client's ID. Then reload the app. The ID is not a secret, but the client secret that Google shows next to it is: the app doesn't need it, so don't put it anywhere in this project.
 5. While the app is in **Testing**, only the test users you add can connect, and they have to reconnect every 7 days. **Publish app** under **Audience** lifts both limits.
 

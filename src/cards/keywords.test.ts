@@ -1,7 +1,10 @@
 import { findKeywords } from './keywords';
 
 test('finds each keyword once, without its value', () => {
-  const texts = ['＜Draw 1＞ ＜Recovery +1 (Deck)＞', '＜Decoy ([Puppet] trait)＞ <Draw 2> ＜Digi-Burst up to 4＞'];
+  const texts = [
+    '＜Draw 1＞ ＜Recovery +1 (Deck)＞',
+    '＜Decoy ([Puppet] trait)＞ <Draw 2> ＜Digi-Burst up to 4＞',
+  ];
   expect(findKeywords(texts)).toEqual(['Draw', 'Recovery', 'Decoy', 'Digi-Burst']);
 });
 

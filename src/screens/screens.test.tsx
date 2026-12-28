@@ -236,13 +236,10 @@ describe('a collection', () => {
     '/collection/gone/export',
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
-  ])(
-    'may no longer exist: %s',
-    async (url) => {
-      await open(url);
-      expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
-    },
-  );
+  ])('may no longer exist: %s', async (url) => {
+    await open(url);
+    expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
+  });
 });
 
 test('opening a collection loads the pictures of its cards, also of new ones', async () => {
@@ -278,7 +275,14 @@ describe('card details', () => {
     expect(screen).toHavePathname('/card/BT1-010');
     expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
     expect(screen.getByRole('image', { name: 'Picture of BT1-010' })).toBeOnTheScreen();
-    for (const fact of ['Color: Red, Black', 'Level: 3', 'Digivolve cost: 0', 'DP: none', 'Rarity: none', 'Keywords: Blocker']) {
+    for (const fact of [
+      'Color: Red, Black',
+      'Level: 3',
+      'Digivolve cost: 0',
+      'DP: none',
+      'Rarity: none',
+      'Keywords: Blocker',
+    ]) {
       expect(screen.getByLabelText(fact)).toBeOnTheScreen();
     }
     expect(screen.getByRole('header', { name: 'Inherited effect' })).toBeOnTheScreen();
@@ -570,9 +574,9 @@ describe('settings', () => {
 
   test('refresh the card list, one download at a time', async () => {
     let finish!: () => void;
-    jest.mocked(refreshCards).mockReturnValue(
-      new Promise((resolve) => (finish = () => resolve(refreshed))),
-    );
+    jest
+      .mocked(refreshCards)
+      .mockReturnValue(new Promise((resolve) => (finish = () => resolve(refreshed))));
     await open();
     await press('Settings');
     expect(screen).toHavePathname('/settings');
