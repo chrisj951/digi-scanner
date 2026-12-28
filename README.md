@@ -89,8 +89,6 @@ Collections can be saved to a "Digi Scanner" folder on the user's Google Drive, 
 
 With **Save changes automatically** on, changed collections are saved after five seconds without changes, or when the app is left. If that fails, it is tried again after the next change or when the app is opened again. A file is only replaced if it is still the version that this phone last saved or loaded. Otherwise, the user picks which one to keep. **Diff** lists the cards that are only on the phone or only on Drive, with their places in the stack. Loading is always manual, and deleting a collection on the phone keeps its file on Drive. `autoSave.ts` has these rules, and `DriveProvider` decides when to apply them.
 
-> Saving and loading by hand have been tested with a real account. Saving automatically has only run in automated tests with a simulated Google Drive.
-
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
 2. Under **Google Auth Platform**, set up the app with an **External** audience. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`.
 3. Under **Clients**, create an **Android** client with package name `com.chrisj951.digimoncardscanner` and the SHA-1 fingerprint of your signing key. For development builds, this prints it:
