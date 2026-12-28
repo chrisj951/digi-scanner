@@ -6,7 +6,7 @@ import { TilePhoto } from './TilePhoto';
 
 type Props = {
   card: Card;
-  /** Shown below the picture, such as the card's place in the stack. */
+  /** Shown below the image, such as the card's place in the stack. */
   caption: string;
   accessibilityLabel: string;
   /** How many tiles are next to each other. */
@@ -22,7 +22,7 @@ export function useTileColumns(): number {
   return Math.max(3, Math.floor(width / 140));
 }
 
-/** A card in a grid of pictures. */
+/** A card in a grid of images. */
 export function CardTile({
   card,
   caption,
@@ -39,7 +39,7 @@ export function CardTile({
       style={[styles.tile, { width: `${100 / columns}%` }]}
     >
       <View style={[styles.card, problem && styles.wrongCard]}>
-        {/* The picture covers this, unless it is still loading or there is none. */}
+        {/* The image covers this, unless it is still loading or there is none. */}
         <Text style={styles.name} numberOfLines={4}>
           {card.name}
         </Text>

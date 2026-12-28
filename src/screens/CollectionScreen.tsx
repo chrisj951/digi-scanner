@@ -6,6 +6,7 @@ import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import type { CollectionChange } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { loadShowImages, saveShowImages } from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { DeckList } from '../components/DeckList';
@@ -23,11 +24,11 @@ export function CollectionScreen() {
   const { collections, change } = useCollections();
   const actionsFor = useCollectionActions();
   const collection = collections.find((other) => other.id === id);
-  const [showPictures, setShowPictures] = useState(false);
+  const [showImages, setShowImages] = useState(loadShowImages);
   const [isInverted, setIsInverted] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  // Also loads the pictures of cards that are added while this screen is open.
+  // Also loads the images of cards that are added while this screen is open.
   const allScans = collection?.scans;
   useEffect(() => {
     if (allScans) preloadCardPhotos(allScans.map(({ card }) => card.number));
@@ -39,8 +40,11 @@ export function CollectionScreen() {
 
   const menuItems: MenuItem[] = [
     {
-      label: showPictures ? 'Show list' : 'Show pictures',
-      onPress: () => setShowPictures(!showPictures),
+      label: showImages ? 'Show list' : 'Show images',
+      onPress: () => {
+        setShowImages(!showImages);
+        saveShowImages(!showImages);
+      },
     },
     // Decks are sorted, so there is no order to invert.
     ...(isDeck ? [] : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
@@ -50,7 +54,7 @@ export function CollectionScreen() {
   const listProps = {
     collection,
     header: <Text style={styles.size}>{formatSize(collection)}</Text>,
-    showPictures,
+    showImages,
     onOpen: (card: Card) => router.push(`/card/${encodeURIComponent(card.number)}`),
     onChange: (requested: CollectionChange) => change(id, requested),
   };

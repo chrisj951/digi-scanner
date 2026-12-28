@@ -4,10 +4,10 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first. Long press a collection to export, rename, convert or delete it.
-- **See the pictures.** Switch a collection or deck from a list to a grid of card pictures.
+- **See the images.** Switch from a list to a grid of card images. The app remembers the choice for all collections and decks.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
-- **Look up cards.** Tap a card to see its picture, type, colors, level, DP, effects and more.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Copy and paste lists.** Export a collection for [TCGplayer](https://www.tcgplayer.com) or [digimoncard.io](https://digimoncard.io), or create one from their lists.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
@@ -87,7 +87,7 @@ Card names, numbers and details come from the [digimoncard.io](https://digimonca
 
 `CardCatalog.findDetails` returns what is printed on a card: its type, colors, level, DP, costs, attribute, traits, rarity, effects and keywords. `types.ts` describes them. Collections only store a card's number and name, so details are always looked up. They can be missing until the app has downloaded a list that has them. `digimonCardIoDetails.ts` cleans up what the API returns, but not its mistakes: a few cards lack a level or DP, digivolution costs beyond the first are missing, and no card has more than two colors.
 
-Card pictures come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their picture. The grid of pictures shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other picture is loaded when it is shown. The newest cards and some special ones have no picture there.
+Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
 
 ### Collections
 

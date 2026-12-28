@@ -18,6 +18,7 @@ const mockIdentifier = jest.fn();
 const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
+let mockShowImages: boolean;
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
@@ -63,6 +64,10 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../collections/viewSettings', () => ({
+  loadShowImages: () => mockShowImages,
+  saveShowImages: (showImages: boolean) => (mockShowImages = showImages),
+}));
 jest.mock('../collections/clipboard', () => ({ copyText: jest.fn(), readCopiedText: jest.fn() }));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {} }),
@@ -98,6 +103,7 @@ const savedCards = (name: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   scanCount = 0;
+  mockShowImages = false;
   mockLoad.mockReturnValue([box1, box2]);
   mockSave.mockReset();
   mockDevice = { id: 'back' };
@@ -258,17 +264,17 @@ describe('a collection', () => {
     expect(rows()).toEqual(bottomFirst.slice(0, 2));
   });
 
-  test('can be shown as pictures in the order of the stack, which open the details', async () => {
+  test('can be shown as images in the order of the stack, which open the details', async () => {
     await open('/collection/box1');
-    await choose('Show pictures');
+    await choose('Show images');
     const tiles = screen.getAllByRole('button', { name: /^Show card/ });
     expect(tiles.map((tile) => tile.props.accessibilityLabel)).toEqual([
       'Show card 1, Agumon, BT1-010',
       'Show card 2, Gabumon, BT1-029',
       'Show card 3, Agumon, BT1-010',
     ]);
-    const [picture] = tiles[1].queryAll(({ type }) => type === 'Image');
-    expect(picture).toHaveProp('source', {
+    const [image] = tiles[1].queryAll(({ type }) => type === 'Image');
+    expect(image).toHaveProp('source', {
       uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-029.png',
     });
     expect(screen.queryByRole('button', { name: /^Remove card/ })).toBeNull();
@@ -281,6 +287,20 @@ describe('a collection', () => {
     await choose('Show list');
     expect(button('Remove card 3, Agumon')).toBeOnTheScreen();
     expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('is shown the way that was last chosen for any collection', async () => {
+    await open('/collection/box1');
+    await choose('Show images');
+    await screen.unmount();
+
+    await open('/collection/box2');
+    expect(screen.queryByRole('button', { name: /^Remove card/ })).toBeNull();
+    await choose('Show list');
+    await screen.unmount();
+
+    await open('/collection/box1');
+    expect(button('Remove card 3, Agumon')).toBeOnTheScreen();
   });
 
   test('keeps its actions in a menu, which can be closed without choosing one', async () => {
@@ -341,7 +361,7 @@ describe('a collection', () => {
   });
 });
 
-test('opening a collection loads the pictures of its cards, also of new ones', async () => {
+test('opening a collection loads the images of its cards, also of new ones', async () => {
   await open();
   expect(preloadCardPhotos).not.toHaveBeenCalled();
   await press(/Box 2.*1 card/);
@@ -373,7 +393,7 @@ describe('card details', () => {
     await press('Show card 3, Agumon, BT1-010');
     expect(screen).toHavePathname('/card/BT1-010');
     expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
-    expect(screen.getByRole('image', { name: 'Picture of BT1-010' })).toBeOnTheScreen();
+    expect(screen.getByRole('image', { name: 'Image of BT1-010' })).toBeOnTheScreen();
     for (const fact of [
       'Color: Red, Black',
       'Level: 3',
@@ -528,9 +548,9 @@ describe('a deck', () => {
     expect(screen.getByText('Card 0')).not.toHaveStyle(red);
   });
 
-  test('can be shown as pictures, one per card with its count', async () => {
+  test('can be shown as images, one per card with its count', async () => {
     await openDeck([gabumon, ...Array(5).fill(agumon)]);
-    await choose('Show pictures');
+    await choose('Show images');
     expect(rows()).toEqual([
       'Show 5 of Agumon, BT1-010, At most 4 copies allowed',
       'Show 1 of Gabumon, BT1-029',

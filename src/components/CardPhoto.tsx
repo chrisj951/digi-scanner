@@ -3,14 +3,14 @@ import { Image, StyleSheet, Text } from 'react-native';
 
 import { CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl } from '../cards/cardPhoto.ts';
 
-/** A picture of a card, loaded from the internet. */
+/** An image of a card, loaded from the internet. */
 export function CardPhoto({ number }: { number: string }) {
   const [failed, setFailed] = useState(false);
 
   if (failed) {
     return (
       <Text style={styles.message}>
-        No picture to show. You may be offline, or there is none for this card yet.
+        No image to show. You may be offline, or there is none for this card yet.
       </Text>
     );
   }
@@ -18,7 +18,7 @@ export function CardPhoto({ number }: { number: string }) {
     <Image
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Picture of ${number}`}
+      accessibilityLabel={`Image of ${number}`}
       source={{ uri: cardPhotoUrl(number) }}
       resizeMode="contain"
       onError={() => setFailed(true)}
@@ -28,7 +28,7 @@ export function CardPhoto({ number }: { number: string }) {
 }
 
 const styles = StyleSheet.create({
-  // The background shows the card's place while the picture loads.
+  // The background shows the card's place while the image loads.
   photo: {
     width: '100%',
     maxWidth: 430,

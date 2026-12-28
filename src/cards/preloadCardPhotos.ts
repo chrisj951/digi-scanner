@@ -9,24 +9,24 @@ const RETRY_DELAYS_MS = [2_000, 10_000];
 
 type Download = { cardNumber: string; finish: (isLoaded: boolean) => void; failures: number };
 
-/** Pictures that are waiting, loading or loaded since the app was started. */
+/** Images that are waiting, loading or loaded since the app was started. */
 const photos = new Map<string, Promise<boolean>>();
 let waiting: Download[] = [];
 let loading = 0;
 
 /**
- * Downloads a picture to the cache that `Image` reads from, unless it is already in there. All
- * copies of a card share one download. Resolves to whether there is a picture to show. One that
+ * Downloads an image to the cache that `Image` reads from, unless it is already in there. All
+ * copies of a card share one download. Resolves to whether there is an image to show. One that
  * failed is tried again the next time it is asked for.
  */
 export function loadCardPhoto(cardNumber: string): Promise<boolean> {
-  // This picture is on screen, so it goes before those that are preloaded.
+  // This image is on screen, so it goes before those that are preloaded.
   const isNext = (download: Download) => download.cardNumber === cardNumber;
   waiting = [...waiting.filter(isNext), ...waiting.filter((other) => !isNext(other))];
   return request(cardNumber);
 }
 
-/** Downloads pictures in the background, so that they are there once they are shown. */
+/** Downloads images in the background, so that they are there once they are shown. */
 export function preloadCardPhotos(cardNumbers: string[]): void {
   for (const cardNumber of cardNumbers) void request(cardNumber);
 }
@@ -51,7 +51,7 @@ async function download(item: Download): Promise<void> {
     await Image.prefetch(cardPhotoUrl(item.cardNumber));
     item.finish(true);
   } catch {
-    // Offline, refused, or there is no picture of this card.
+    // Offline, refused, or there is no image of this card.
     const delay = RETRY_DELAYS_MS[item.failures++];
     if (delay === undefined) {
       photos.delete(item.cardNumber);

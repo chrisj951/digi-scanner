@@ -6,7 +6,7 @@ import { loadCardPhoto } from '../cards/preloadCardPhotos.ts';
 
 const MAX_FAILURES = 3;
 
-/** The picture of a card in a grid. Shows nothing until it is downloaded, once for all copies. */
+/** The image of a card in a grid. Shows nothing until it is downloaded, once for all copies. */
 export function TilePhoto({ number }: { number: string }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [failures, setFailures] = useState(0);

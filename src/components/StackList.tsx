@@ -9,8 +9,8 @@ import { ScanRow } from './ScanRow';
 type Props = {
   collection: Collection;
   header: ReactElement;
-  /** Shows a grid of pictures instead of rows of text. */
-  showPictures: boolean;
+  /** Shows a grid of images instead of rows of text. */
+  showImages: boolean;
   /** Shows the top of the stack first. */
   isInverted: boolean;
   onOpen: (card: Card) => void;
@@ -24,7 +24,7 @@ type Props = {
 export function StackList({
   collection: { scans },
   header,
-  showPictures,
+  showImages,
   isInverted,
   onOpen,
   onChange,
@@ -32,8 +32,8 @@ export function StackList({
   const columns = useTileColumns();
   return (
     <FlatList
-      key={showPictures ? `pictures-${columns}` : 'rows'} // The number of columns can't change.
-      numColumns={showPictures ? columns : 1}
+      key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
+      numColumns={showImages ? columns : 1}
       data={isInverted ? [...scans].reverse() : scans}
       keyExtractor={(scan) => String(scan.id)}
       contentContainerStyle={styles.list}
@@ -47,7 +47,7 @@ export function StackList({
       }
       renderItem={({ item: { id, card }, index }) => {
         const position = isInverted ? scans.length - index : index + 1;
-        return showPictures ? (
+        return showImages ? (
           <CardTile
             card={card}
             caption={String(position)}

@@ -17,7 +17,7 @@ const EFFECT_TITLES: [EffectKind, string][] = [
   ['overflow', 'ACE overflow'],
 ];
 
-/** Shows a picture of one card and everything the card list knows about it. */
+/** Shows an image of one card and everything the card list knows about it. */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { number } = useLocalSearchParams<{ number: string }>();

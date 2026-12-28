@@ -12,7 +12,7 @@ beforeEach(() => {
 
 const photos = () => screen.container.queryAll(({ type }) => type === 'Image');
 
-test('shows the picture in every copy once it is downloaded', async () => {
+test('shows the image in every copy once it is downloaded', async () => {
   await render(
     <>
       {[1, 2, 3, 4].map((copy) => (
@@ -25,13 +25,13 @@ test('shows the picture in every copy once it is downloaded', async () => {
   expect(photos()).toHaveLength(4);
 });
 
-test('shows nothing when there is no picture', async () => {
+test('shows nothing when there is no image', async () => {
   await render(<TilePhoto number="BT1-010" />);
   await act(async () => finish(false));
   expect(photos()).toHaveLength(0);
 });
 
-test('tries a few times to show a downloaded picture', async () => {
+test('tries a few times to show a downloaded image', async () => {
   await render(<TilePhoto number="BT1-010" />);
   await act(async () => finish(true));
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -41,7 +41,7 @@ test('tries a few times to show a downloaded picture', async () => {
   expect(photos()).toHaveLength(0);
 });
 
-test('may be gone before the picture is downloaded', async () => {
+test('may be gone before the image is downloaded', async () => {
   await render(<TilePhoto number="BT1-010" />);
   await screen.unmount();
   await act(async () => finish(true));

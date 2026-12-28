@@ -18,7 +18,7 @@ afterEach(() => jest.useRealTimers());
 const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
 const loaded = () => prefetch.mock.calls.map(([url]) => url);
 
-test('loads each picture once, a few at a time', async () => {
+test('loads each image once, a few at a time', async () => {
   const numbers = ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06'];
   preloadCardPhotos([...numbers, 'A-01']);
   preloadCardPhotos(numbers);
@@ -45,7 +45,7 @@ test('copies of a card share one download, also once it is loaded', async () => 
   expect(prefetch).toHaveBeenCalledTimes(1);
 });
 
-test('loads pictures on screen before those that are preloaded', async () => {
+test('loads images on screen before those that are preloaded', async () => {
   preloadCardPhotos(['C-01', 'C-02', 'C-03', 'C-04', 'C-05', 'C-06']);
   void loadCardPhoto('C-06');
   finish[0].resolve(true);
@@ -57,7 +57,7 @@ test('loads pictures on screen before those that are preloaded', async () => {
   await wait();
 });
 
-test('tries again after a failure, without holding up other pictures', async () => {
+test('tries again after a failure, without holding up other images', async () => {
   const photo = loadCardPhoto('D-01');
   finish[0].reject(new Error('Too many requests'));
   await wait();
@@ -69,7 +69,7 @@ test('tries again after a failure, without holding up other pictures', async () 
   expect(await photo).toBe(true);
 });
 
-test('gives up after a few failures, until the picture is asked for again', async () => {
+test('gives up after a few failures, until the image is asked for again', async () => {
   const photo = loadCardPhoto('E-01');
   for (const index of [0, 1, 2]) {
     finish[index].reject(new Error('Offline'));

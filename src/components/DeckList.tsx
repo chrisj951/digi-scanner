@@ -21,14 +21,14 @@ import { Notice } from './Notice';
 type Props = {
   collection: Collection;
   header: ReactElement;
-  /** Shows a grid of pictures instead of rows of text. */
-  showPictures: boolean;
+  /** Shows a grid of images instead of rows of text. */
+  showImages: boolean;
   onOpen: (card: Card) => void;
   onChange: (change: CollectionChange) => void;
 };
 
 /** Lists each card of a deck once, sorted and with its number of copies. */
-export function DeckList({ collection, header, showPictures, onOpen, onChange }: Props) {
+export function DeckList({ collection, header, showImages, onOpen, onChange }: Props) {
   const columns = useTileColumns();
   const catalogState = useCardCatalog();
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
@@ -48,8 +48,8 @@ export function DeckList({ collection, header, showPictures, onOpen, onChange }:
 
   return (
     <FlatList
-      key={showPictures ? `pictures-${columns}` : 'rows'} // The number of columns can't change.
-      numColumns={showPictures ? columns : 1}
+      key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
+      numColumns={showImages ? columns : 1}
       data={deck?.entries}
       keyExtractor={({ card }) => card.number}
       contentContainerStyle={styles.list}
@@ -67,7 +67,7 @@ export function DeckList({ collection, header, showPictures, onOpen, onChange }:
         </View>
       }
       renderItem={({ item: { card, count, problem } }) =>
-        showPictures ? (
+        showImages ? (
           <CardTile
             card={card}
             caption={`${count}×`}
