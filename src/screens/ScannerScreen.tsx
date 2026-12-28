@@ -1,25 +1,47 @@
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { BottomBar } from '../components/BottomBar';
-import { IdentifiedCard } from '../components/IdentifiedCard';
+import { Button } from '../components/Button';
+import { CardCounter } from '../components/CardCounter';
 import { Notice } from '../components/Notice';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { useCardIdentifier } from '../scanner/useCardIdentifier.ts';
+import { countTopCopies } from '../session/scanSession.ts';
+import { useScanSession } from '../session/ScanSessionProvider';
+import { useRecordScans } from '../session/useRecordScans.ts';
 
 export function ScannerScreen() {
+  const router = useRouter();
+  const isFocused = useIsFocused();
   const device = useCameraDevice('back');
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const catalogState = useCardCatalog();
+  const { session, dispatch } = useScanSession();
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(
     catalogState.status === 'ready' ? catalogState.catalog : null,
   );
+  // This screen stays mounted below the list, where nothing should be added unseen.
+  useRecordScans({ card, scanCount }, dispatch, !isFocused);
 
   useEffect(() => {
     if (canRequestPermission) void requestPermission();
   }, [canRequestPermission, requestPermission]);
+
+  function renderLastScanned() {
+    if (!session.lastScanned) return <Notice message="Place a card in view of the camera" />;
+    return (
+      <CardCounter
+        card={session.lastScanned}
+        count={countTopCopies(session)}
+        onAdd={() => dispatch({ type: 'copyAdded' })}
+        onRemove={() => dispatch({ type: 'copyRemoved' })}
+      />
+    );
+  }
 
   function renderStatus() {
     if (!hasPermission) {
@@ -44,7 +66,15 @@ export function ScannerScreen() {
         />
       );
     }
-    return <IdentifiedCard card={card} scanCount={scanCount} />;
+    return (
+      <View style={styles.status}>
+        {renderLastScanned()}
+        <View style={styles.footer}>
+          <Text style={styles.total}>{session.scans.length} scanned in total</Text>
+          <Button label="Done" onPress={() => router.push('/scanned')} />
+        </View>
+      </View>
+    );
   }
 
   return (
@@ -64,4 +94,7 @@ export function ScannerScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000000' },
+  status: { gap: 16 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  total: { color: '#b8c0cc', fontSize: 16 },
 });
