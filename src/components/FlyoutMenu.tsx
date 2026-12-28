@@ -1,13 +1,44 @@
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type MenuItem = { label: string; onPress: () => void; isDestructive?: boolean };
 
-type Props = { isOpen: boolean; items: MenuItem[]; onClose: () => void };
+/** A point in the window. */
+export type Point = { x: number; y: number };
 
-/** A menu that drops down from the right of the bar at the top of a screen. */
-export function HeaderMenu({ isOpen, items, onClose }: Props) {
+type Props = {
+  isOpen: boolean;
+  items: MenuItem[];
+  onClose: () => void;
+  /** Where to open the menu. Without it, it drops down from the right of the top bar. */
+  anchor?: Point;
+};
+
+const MENU_WIDTH = 220;
+const MARGIN = 8;
+
+/** A menu that floats above the screen. */
+export function FlyoutMenu({ isOpen, items, onClose, anchor }: Props) {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+
+  function position() {
+    if (!anchor) return { top: insets.top + MARGIN, right: insets.right + MARGIN };
+    const left = Math.max(MARGIN, Math.min(anchor.x, window.width - MENU_WIDTH - MARGIN));
+    // Opens towards the larger part of the screen, so that all items fit.
+    return anchor.y < window.height / 2
+      ? { top: anchor.y, left }
+      : { bottom: window.height - anchor.y, left };
+  }
+
   return (
     <Modal
       visible={isOpen}
@@ -23,7 +54,7 @@ export function HeaderMenu({ isOpen, items, onClose }: Props) {
         onPress={onClose}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.menu, { top: insets.top + 8, right: insets.right + 8 }]}>
+      <View style={[styles.menu, position()]}>
         {items.map(({ label, onPress, isDestructive }) => (
           <TouchableOpacity
             key={label}
@@ -45,7 +76,7 @@ export function HeaderMenu({ isOpen, items, onClose }: Props) {
 const styles = StyleSheet.create({
   menu: {
     position: 'absolute',
-    minWidth: 200,
+    width: MENU_WIDTH,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,

@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
-import { Alert, Linking } from 'react-native';
+import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
@@ -112,6 +112,54 @@ describe('the list of collections', () => {
     await press(/Box 2.*1 card/);
     expect(screen).toHavePathname('/collection/box2');
     expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  describe('has a menu on a long press', () => {
+    const hold = (name: RegExp, pageX = 100, pageY = 200) =>
+      fireEvent(button(name), 'longPress', { nativeEvent: { pageX, pageY } });
+
+    test('that can be closed without choosing an action', async () => {
+      await open();
+      await hold(/Box 1/);
+      expect(screen).toHavePathname('/');
+      expect(button('Export')).toBeOnTheScreen();
+      expect(button('Convert to deck')).toBeOnTheScreen();
+      await press('Close menu');
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    test('that stays within the screen', async () => {
+      const { width, height } = Dimensions.get('window');
+      await open();
+      await hold(/Box 2/, width, height - 10);
+      const style = StyleSheet.flatten(button('Delete').parent!.props.style);
+      expect(style).toMatchObject({ bottom: 10, left: width - style.width - 8 });
+      expect(style.top).toBeUndefined();
+    });
+
+    test('that renames the collection and returns to the list', async () => {
+      await open();
+      await hold(/Box 2/);
+      await press('Rename');
+      await fireEvent.changeText(screen.getByLabelText('Collection name'), 'Binder');
+      await press('Save');
+      expect(screen).toHavePathname('/');
+      expect(mockSave).toHaveBeenLastCalledWith([box1, { ...box2, name: 'Binder' }]);
+    });
+
+    test('that deletes the collection only after confirmation', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      await open();
+      await hold(/Box 1/);
+      await press('Delete');
+      expect(alert.mock.lastCall![0]).toBe('Delete Box 1?');
+      expect(mockSave).not.toHaveBeenCalled();
+      const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!;
+      await act(async () => confirm.onPress!());
+      expect(screen).toHavePathname('/');
+      expect(mockSave).toHaveBeenLastCalledWith([box2]);
+    });
   });
 
   test('leads from a new name to scanning, and from there to the collection', async () => {

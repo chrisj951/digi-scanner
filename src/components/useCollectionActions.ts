@@ -1,0 +1,46 @@
+import { useRouter } from 'expo-router';
+import { Alert } from 'react-native';
+
+import type { Collection } from '../collections/collection.ts';
+import { useCollections } from '../collections/CollectionsProvider';
+import type { MenuItem } from './FlyoutMenu';
+import { formatCards } from './formatCount.ts';
+
+/** Gives the menu items that act on a whole collection or deck, wherever its menu is opened. */
+export function useCollectionActions() {
+  const router = useRouter();
+  const { change, remove } = useCollections();
+
+  function confirmDelete({ id, name, scans, isDeck }: Collection, beforeDelete?: () => void) {
+    const kind = isDeck ? 'deck' : 'collection';
+    Alert.alert(`Delete ${name}?`, `This removes the ${kind} with ${formatCards(scans.length)}.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          beforeDelete?.();
+          remove(id);
+        },
+      },
+    ]);
+  }
+
+  return (collection: Collection, beforeDelete?: () => void): MenuItem[] => {
+    const { id, isDeck = false } = collection;
+    return [
+      { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
+      { label: 'Rename', onPress: () => router.push(`/collection/${id}/rename`) },
+      // Needs no confirmation, as it can be converted back without losing anything.
+      {
+        label: isDeck ? 'Convert to collection' : 'Convert to deck',
+        onPress: () => change(id, { type: 'converted', isDeck: !isDeck }),
+      },
+      {
+        label: 'Delete',
+        isDestructive: true,
+        onPress: () => confirmDelete(collection, beforeDelete),
+      },
+    ];
+  };
+}

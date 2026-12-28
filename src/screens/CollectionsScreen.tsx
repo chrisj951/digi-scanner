@@ -2,15 +2,18 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import type { Collection } from '../collections/collection.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
+import { FlyoutMenu, type Point } from '../components/FlyoutMenu';
 import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
 import { TextField } from '../components/TextField';
+import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { useDrive } from '../drive/DriveProvider';
 
 /** Lists all collections, or while searching, which of them contain a card. */
@@ -46,6 +49,8 @@ function CollectionList() {
   const router = useRouter();
   const { collections } = useCollections();
   const { problem } = useDrive();
+  const actionsFor = useCollectionActions();
+  const [menu, setMenu] = useState<{ collection: Collection; anchor: Point } | null>(null);
   return (
     <>
       {problem && (
@@ -68,9 +73,18 @@ function CollectionList() {
             title={collection.name}
             detail={formatSize(collection)}
             onPress={() => router.push(`/collection/${collection.id}`)}
+            onLongPress={(anchor) => setMenu({ collection, anchor })}
           />
         )}
       />
+      {menu && (
+        <FlyoutMenu
+          isOpen
+          items={actionsFor(menu.collection)}
+          anchor={menu.anchor}
+          onClose={() => setMenu(null)}
+        />
+      )}
       <ActionBar>
         <Button label="Import" variant="secondary" onPress={() => router.push('/import')} />
         <Button label="New collection" onPress={() => router.push('/new')} />

@@ -1,11 +1,27 @@
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
-type Props = { title: string; detail: string; onPress: () => void };
+import type { Point } from './FlyoutMenu';
+
+type Props = {
+  title: string;
+  detail: string;
+  onPress: () => void;
+  /** Receives where the row was pressed, to open a menu there. */
+  onLongPress?: (point: Point) => void;
+};
 
 /** A row that opens something. */
-export function ListRow({ title, detail, onPress }: Props) {
+export function ListRow({ title, detail, onPress, onLongPress }: Props) {
   return (
-    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.row}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      onPress={onPress}
+      onLongPress={
+        onLongPress &&
+        (({ nativeEvent }) => onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY }))
+      }
+      style={styles.row}
+    >
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.detail}>{detail}</Text>
       <Text style={styles.arrow}>›</Text>

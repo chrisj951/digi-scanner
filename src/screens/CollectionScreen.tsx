@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
@@ -9,17 +9,19 @@ import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { DeckList } from '../components/DeckList';
-import { formatCards, formatSize } from '../components/formatCount.ts';
+import { FlyoutMenu, type MenuItem } from '../components/FlyoutMenu';
+import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
-import { HeaderMenu, type MenuItem } from '../components/HeaderMenu';
 import { MissingCollection } from '../components/MissingCollection';
 import { StackList } from '../components/StackList';
+import { useCollectionActions } from '../components/useCollectionActions.ts';
 
 /** Shows a collection as the stack that it is, or as a deck. */
 export function CollectionScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections, change, remove } = useCollections();
+  const { collections, change } = useCollections();
+  const actionsFor = useCollectionActions();
   const collection = collections.find((other) => other.id === id);
   const [showPictures, setShowPictures] = useState(false);
   const [isInverted, setIsInverted] = useState(false);
@@ -33,22 +35,7 @@ export function CollectionScreen() {
 
   if (!collection) return <MissingCollection />;
 
-  const { name, scans, isDeck = false } = collection;
-
-  function confirmDelete() {
-    const kind = isDeck ? 'deck' : 'collection';
-    Alert.alert(`Delete ${name}?`, `This removes the ${kind} with ${formatCards(scans.length)}.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          router.back();
-          remove(id);
-        },
-      },
-    ]);
-  }
+  const { name, isDeck = false } = collection;
 
   const menuItems: MenuItem[] = [
     {
@@ -57,14 +44,7 @@ export function CollectionScreen() {
     },
     // Decks are sorted, so there is no order to invert.
     ...(isDeck ? [] : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
-    { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
-    { label: 'Rename', onPress: () => router.push(`/collection/${id}/rename`) },
-    // Needs no confirmation, as it can be converted back without losing anything.
-    {
-      label: isDeck ? 'Convert to collection' : 'Convert to deck',
-      onPress: () => change(id, { type: 'converted', isDeck: !isDeck }),
-    },
-    { label: 'Delete', isDestructive: true, onPress: confirmDelete },
+    ...actionsFor(collection, () => router.back()),
   ];
 
   const listProps = {
@@ -84,7 +64,7 @@ export function CollectionScreen() {
           ),
         }}
       />
-      <HeaderMenu isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
+      <FlyoutMenu isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
       {isDeck ? <DeckList {...listProps} /> : <StackList {...listProps} isInverted={isInverted} />}
       <ActionBar>
         <Button
