@@ -72,7 +72,7 @@ function CollectionList() {
         )}
       />
       <ActionBar>
-        <View />
+        <Button label="Import" variant="secondary" onPress={() => router.push('/import')} />
         <Button label="New collection" onPress={() => router.push('/new')} />
       </ActionBar>
     </>

@@ -20,6 +20,11 @@ export class CardCatalog {
     return this.cardsByKey.size;
   }
 
+  /** Every known card. */
+  get cards(): Card[] {
+    return [...this.cardsByKey.values()];
+  }
+
   findByNumber(cardNumber: string): Card | undefined {
     return this.cardsByKey.get(toLookupKey(cardNumber));
   }
@@ -36,7 +41,7 @@ export class CardCatalog {
   search(query: string): Card[] {
     // Plain comparisons, as localeCompare is slow on a list of thousands of cards.
     const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
-    return [...this.cardsByKey.values()]
+    return this.cards
       .filter(createCardMatcher(query))
       .sort((a, b) => compare(a.name, b.name) || compare(a.number, b.number));
   }

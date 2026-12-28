@@ -7,6 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
 - **Look up cards.** Tap a card to see its picture, type, colors, level, DP, effects and more.
 - **Search.** Find which collections have a card, how many, and at which positions.
+- **Copy and paste lists.** Export a collection for [TCGplayer](https://www.tcgplayer.com) or [digimoncard.io](https://digimoncard.io), or create one from their lists.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 
 Android is the primary target. iOS is configured but untested.
@@ -88,6 +89,20 @@ Card pictures come from Bandai's [official card list](https://world.digimoncard.
 ### Collections
 
 `collection.ts` holds all rules for changing a collection, and `CollectionsProvider` shares collections between screens and saves every change. They are stored as JSON on the device. A new version is written completely before it replaces the old one, so an interrupted save doesn't lose data.
+
+### Exporting and importing
+
+`exportCards.ts` writes a collection as a list for another website, and `importCards.ts` reads such lists. Both go through the clipboard:
+
+| Format | Example | Where it goes |
+| --- | --- | --- |
+| TCGplayer | `2 Agumon [BT-17] BT17-007` | Mass Entry |
+| digimoncard.io deck | `2 Agumon BT17-007` | Import in the deck builder |
+| digimoncard.io collection | `BT17-007,2,Normal` | A `.csv` file for the collection page |
+
+The lists count copies, so the order of the stack is lost. An import always becomes a new collection.
+
+TCGplayer uses its own set codes, and other names for some cards. `tcgplayerCards.json` has them, taken from [tcgcsv.com](https://tcgcsv.com/tcgplayer/63/groups) in December 2026. Add new sets there: until then, their cards are left out of TCGplayer exports, and the app names them.
 
 ## Google Drive
 

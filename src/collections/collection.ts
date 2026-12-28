@@ -31,8 +31,15 @@ export type CollectionChange =
   | { type: 'copyRemoved' }
   | { type: 'removed'; scanId: number };
 
-export function createCollection(id: string, name: string): Collection {
-  return { id, name, scans: [], lastScanned: null, nextScanId: 1 };
+/** Creates a collection of the given cards, starting at the bottom of the stack. */
+export function createCollection(id: string, name: string, cards: Card[] = []): Collection {
+  return {
+    id,
+    name,
+    scans: cards.map((card, index) => ({ id: index + 1, card })),
+    lastScanned: cards.at(-1) ?? null,
+    nextScanId: cards.length + 1,
+  };
 }
 
 /** Adds a collection, or replaces the one with the same id. Its name stays unique. */

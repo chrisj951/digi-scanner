@@ -19,9 +19,11 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="drive" options={{ title: 'Google Drive' }} />
           <Stack.Screen name="new" options={{ title: 'New collection' }} />
+          <Stack.Screen name="import" options={{ title: 'Import collection' }} />
           <Stack.Screen name="card/[number]" options={{ title: 'Card' }} />
           <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="collection/[id]/diff" options={{ title: 'Diff' }} />
+          <Stack.Screen name="collection/[id]/export" options={{ title: 'Export collection' }} />
           <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
           <Stack.Screen name="collection/[id]/add" options={{ title: 'Add cards' }} />
           <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />

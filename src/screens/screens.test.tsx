@@ -6,6 +6,7 @@ import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
 import type { Card } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
+import { copyText, readCopiedText } from '../collections/clipboard';
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
 
 type Detection = { card: Card | null; scanCount: number };
@@ -57,6 +58,7 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../collections/clipboard', () => ({ copyText: jest.fn(), readCopiedText: jest.fn() }));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {} }),
 }));
@@ -202,6 +204,7 @@ describe('a collection', () => {
     '/collection/gone',
     '/collection/gone/rename',
     '/collection/gone/add',
+    '/collection/gone/export',
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
   ])(
@@ -321,6 +324,111 @@ describe('adding by name', () => {
     const retry = jest.fn();
     mockCatalogState = { status: 'error', retry };
     await open('/collection/box1/add');
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('exporting', () => {
+  beforeEach(() => jest.mocked(copyText).mockReset().mockResolvedValue());
+
+  test('copies the collection for each website', async () => {
+    await open('/collection/box1');
+    await press('Export');
+    expect(screen).toHavePathname('/collection/box1/export');
+    await press('Copy for TCGplayer');
+    expect(copyText).toHaveBeenLastCalledWith(
+      '2 Agumon [BT01-03A] BT1-010\n1 Gabumon [BT01-03A] BT1-029',
+    );
+    expect(screen.getByText('Copied 3 cards.')).toBeOnTheScreen();
+    await press('Copy as deck');
+    expect(copyText).toHaveBeenLastCalledWith('2 Agumon BT1-010\n1 Gabumon BT1-029');
+    await press('Copy as CSV');
+    expect(copyText).toHaveBeenLastCalledWith(expect.stringContaining('BT1-010,2,Normal'));
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('says which cards are left out, and copies nothing if no card remains', async () => {
+    const future = { number: 'BT99-001', name: 'Futuremon' };
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', future)]);
+    await open('/collection/box/export');
+    await press('Copy for TCGplayer');
+    expect(screen.getByText(/Nothing was copied.*Futuremon \(BT99-001\)/)).toBeOnTheScreen();
+    expect(copyText).not.toHaveBeenCalled();
+  });
+
+  test('is not possible for an empty collection', async () => {
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box/export');
+    expect(button('Copy for TCGplayer')).toBeDisabled();
+  });
+
+  test('says when copying failed', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.mocked(copyText).mockRejectedValue(new Error('Denied'));
+    await open('/collection/box1/export');
+    await press('Copy as deck');
+    expect(screen.getByText('Could not copy the cards.')).toBeOnTheScreen();
+    warn.mockRestore();
+  });
+});
+
+describe('importing', () => {
+  const paste = async (text: string) => {
+    jest.mocked(readCopiedText).mockResolvedValue(text);
+    await press('Paste card list');
+  };
+
+  test('creates a collection from a copied list, without changing the others', async () => {
+    await open();
+    await press('Import');
+    await paste('2 Agumon BT1-010\n1 Gabumon BT1-029');
+    expect(screen.getByText('Found 3 cards.')).toBeOnTheScreen();
+    expect(screen.queryByText(/not recognized/)).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+    const field = screen.getByLabelText('Collection name');
+    await fireEvent.changeText(field, 'Box 1');
+    expect(button('Import 3 cards')).toBeDisabled();
+    await fireEvent.changeText(field, 'Binder');
+    await press('Import 3 cards');
+    expect(button('Remove card 3, Gabumon')).toBeOnTheScreen();
+    expect(savedCards('Binder')).toEqual(['Agumon', 'Agumon', 'Gabumon']);
+    expect(mockSave.mock.lastCall![0].slice(0, 2)).toEqual([box1, box2]);
+    await testRouter.back();
+    expect(screen).toHavePathname('/');
+  });
+
+  test('shows what was not recognized', async () => {
+    await open('/import');
+    await paste('1 BT1-010\nmystery');
+    expect(screen.getByText('mystery')).toBeOnTheScreen();
+    expect(screen.queryByText(/ more$/)).toBeNull();
+    await paste('a\nb\nc\nd\ne\nf\ng');
+    expect(screen.getByText('No cards found.')).toBeOnTheScreen();
+    expect(screen.queryByText('f')).toBeNull();
+    expect(screen.getByText('and 2 more')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Collection name')).toBeNull();
+  });
+
+  test('says when the clipboard could not be read', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.mocked(readCopiedText).mockRejectedValue(new Error('Denied'));
+    await open('/import');
+    await press('Paste card list');
+    expect(screen.getByText('Could not read what you copied.')).toBeOnTheScreen();
+    warn.mockRestore();
+  });
+
+  test('needs the card list', async () => {
+    mockCatalogState = { status: 'loading' };
+    await open('/import');
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+  });
+
+  test('offers a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await open('/import');
     await press('Try again');
     expect(retry).toHaveBeenCalledTimes(1);
   });

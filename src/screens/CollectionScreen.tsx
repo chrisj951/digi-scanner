@@ -5,6 +5,7 @@ import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
+import { HeaderButton } from '../components/HeaderButton';
 import { MissingCollection } from '../components/MissingCollection';
 import { ScanRow } from '../components/ScanRow';
 
@@ -35,7 +36,14 @@ export function CollectionScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: name }} />
+      <Stack.Screen
+        options={{
+          title: name,
+          headerRight: () => (
+            <HeaderButton label="Export" onPress={() => router.push(`/collection/${id}/export`)} />
+          ),
+        }}
+      />
       <FlatList
         data={scans}
         keyExtractor={(scan) => String(scan.id)}

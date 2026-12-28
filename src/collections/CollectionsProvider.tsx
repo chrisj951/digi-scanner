@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import type { Card } from '../cards/types.ts';
 import { Notice } from '../components/Notice';
 import {
   changeCollection,
@@ -12,15 +13,15 @@ import {
 import { loadCollections, saveCollections } from './collectionStore.ts';
 
 type Action =
-  | { type: 'created'; id: string; name: string }
+  | { type: 'created'; id: string; name: string; cards?: Card[] }
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
   collections: Collection[];
-  /** Creates an empty collection and returns its id. */
-  create: (name: string) => string;
+  /** Creates a collection, empty unless cards are given, and returns its id. */
+  create: (name: string, cards?: Card[]) => string;
   /** Adds a collection from elsewhere, or replaces the one with the same id. */
   load: (collection: Collection) => void;
   remove: (id: string) => void;
@@ -32,7 +33,7 @@ const CollectionsContext = createContext<Collections | null>(null);
 function reducer(collections: Collection[], action: Action): Collection[] {
   switch (action.type) {
     case 'created':
-      return [...collections, createCollection(action.id, action.name)];
+      return [...collections, createCollection(action.id, action.name, action.cards)];
     case 'loaded':
       return putCollection(collections, action.collection);
     case 'deleted':
@@ -82,9 +83,9 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
 
   const value: Collections = {
     collections,
-    create: (name) => {
+    create: (name, cards) => {
       const id = Date.now().toString(36);
-      dispatch({ type: 'created', id, name });
+      dispatch({ type: 'created', id, name, cards });
       return id;
     },
     load: (collection) => dispatch({ type: 'loaded', collection }),
