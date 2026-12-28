@@ -1,3 +1,4 @@
+import { createCardMatcher } from '../cards/cardSearch.ts';
 import type { Card } from '../cards/types.ts';
 import type { Collection } from './collection.ts';
 
@@ -9,13 +10,7 @@ export type SearchResult = {
 
 /** Finds cards in any collection by part of their name or number. */
 export function searchCollections(collections: Collection[], query: string): SearchResult[] {
-  const name = query.trim().toLowerCase();
-  if (!name) return [];
-  const number = simplify(query);
-  const matches = (card: Card) =>
-    card.name.toLowerCase().includes(name) ||
-    (number !== '' && simplify(card.number).includes(number));
-
+  const matches = createCardMatcher(query);
   const results = new Map<string, SearchResult>();
   for (const collection of collections) {
     for (const { card } of collection.scans) {
@@ -31,9 +26,4 @@ export function searchCollections(collections: Collection[], query: string): Sea
     (a, b) =>
       a.card.name.localeCompare(b.card.name) || a.card.number.localeCompare(b.card.number),
   );
-}
-
-/** Ignores case, dashes and spaces, so "bt1010" finds "BT1-010". */
-function simplify(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]/g, '');
 }

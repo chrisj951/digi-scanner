@@ -4,7 +4,7 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 
 ## Rules that are easy to break
 
-- **Order is the product.** A collection's `scans` mirror the physical stack: position 1 was scanned first and lies at the bottom. Cards are only ever added on top. Lists may remove a scan, but never add, sort or group. On the camera screen, + and − only affect the run of identical cards on top.
+- **Order is the product.** A collection's `scans` mirror the physical stack: position 1 was scanned first and lies at the bottom. Cards are only ever added on top. Lists may remove a scan, but never add, sort or group. On the camera and add screens, + and − only affect the run of identical cards on top.
 - **Leave `src/scanner` alone** unless the task is about card detection. Its thresholds were tuned on recordings of real stacks. If you do change it, `npm run test:recordings` must still pass.
 - **No emulator or video runs to test detection.** They are slow; the unit tests and recordings cover it.
 - **Never lose collections.** They exist only on the user's phone. Keep the write-then-replace saving in `collectionStore.ts`, never overwrite data that could not be read, keep reading the existing format, and ask before replacing or deleting.

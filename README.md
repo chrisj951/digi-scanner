@@ -4,6 +4,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack.
+- **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 

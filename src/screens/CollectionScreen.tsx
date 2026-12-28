@@ -43,6 +43,7 @@ export function CollectionScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.total}>{total}</Text>
+            <Button label="Delete" variant="secondary" onPress={confirmDelete} />
             <Button
               label="Rename"
               variant="secondary"
@@ -59,7 +60,11 @@ export function CollectionScreen() {
         )}
       />
       <ActionBar>
-        <Button label="Delete" variant="secondary" onPress={confirmDelete} />
+        <Button
+          label="Add by name"
+          variant="secondary"
+          onPress={() => router.push(`/collection/${id}/add`)}
+        />
         <Button label="Scan cards" onPress={() => router.push(`/collection/${id}/scan`)} />
       </ActionBar>
     </View>
@@ -72,8 +77,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
-  total: { color: '#b8c0cc', fontSize: 16 },
+  total: { flex: 1, color: '#b8c0cc', fontSize: 16 },
 });

@@ -18,6 +18,13 @@ test('looks up a single number', () => {
   expect(catalog.findByNumber('BT99-999')).toBeUndefined();
 });
 
+test('searches by part of a name or number, sorted by name and number', () => {
+  const search = (query: string) => catalog.search(query).map((card) => card.number);
+  expect(search('mon')).toEqual(['BT10-040', 'BT1-010', 'ST1-03']);
+  expect(search('bt1010')).toEqual(['BT1-010']);
+  expect(search(' ')).toEqual([]);
+});
+
 test('finds a card number among other card text', () => {
   expect(numbersIn('Lv.3 Rookie\nReptile\nBT1-010 R\n2000 DP')).toEqual(['BT1-010']);
 });

@@ -201,6 +201,7 @@ describe('a collection', () => {
   test.each([
     '/collection/gone',
     '/collection/gone/rename',
+    '/collection/gone/add',
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
   ])(
@@ -210,6 +211,58 @@ describe('a collection', () => {
       expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
     },
   );
+});
+
+describe('adding by name', () => {
+  const search = (query: string) =>
+    fireEvent.changeText(screen.getByLabelText('Search all cards'), query);
+
+  test('puts the chosen card on top of the stack', async () => {
+    await open('/collection/box2');
+    await press('Add by name');
+    expect(screen).toHavePathname('/collection/box2/add');
+    // The card that was already on top is not shown, as it was not chosen here.
+    expect(screen.queryByText('Gabumon')).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+    await search('agu');
+    expect(screen.queryByRole('button', { name: 'Add Gabumon, BT1-029' })).toBeNull();
+    await press('Add Agumon, BT1-010');
+    expect(screen.getByText('Box 2: 2 cards')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 of Agumon')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Search all cards').props.value).toBe('');
+    expect(savedCards('Box 2')).toEqual(['Gabumon', 'Agumon']);
+
+    await press('Add one Agumon');
+    expect(savedCards('Box 2')).toEqual(['Gabumon', 'Agumon', 'Agumon']);
+    await press('Remove one Agumon');
+    expect(savedCards('Box 2')).toEqual(['Gabumon', 'Agumon']);
+    expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon', 'Agumon']);
+  });
+
+  test('works on an empty collection, and says when no card matches', async () => {
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box/add');
+    expect(screen.getByText(/added on top of the stack/)).toBeOnTheScreen();
+    await search('patamon');
+    expect(screen.getByText(/No matching card/)).toBeOnTheScreen();
+    await search('bt1029');
+    await press('Add Gabumon, BT1-029');
+    expect(savedCards('Box')).toEqual(['Gabumon']);
+  });
+
+  test('shows that the card list is loading', async () => {
+    mockCatalogState = { status: 'loading' };
+    await open('/collection/box1/add');
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+  });
+
+  test('offers a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await open('/collection/box1/add');
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('scanning', () => {

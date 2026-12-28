@@ -22,6 +22,7 @@ export default function RootLayout() {
           <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="collection/[id]/diff" options={{ title: 'Diff' }} />
           <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
+          <Stack.Screen name="collection/[id]/add" options={{ title: 'Add cards' }} />
           <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />
           <Stack.Screen name="collection/[id]/card/[number]" options={{ title: '' }} />
         </Stack>
