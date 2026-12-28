@@ -1,4 +1,5 @@
 import { CardCatalog } from './CardCatalog';
+import type { CardDetails } from './types';
 
 const catalog = new CardCatalog([
   { number: 'BT1-010', name: 'Agumon' },
@@ -16,6 +17,23 @@ test('reports how many cards it holds', () => {
 test('looks up a single number', () => {
   expect(catalog.findByNumber('bt1-010')?.name).toBe('Agumon');
   expect(catalog.findByNumber('BT99-999')).toBeUndefined();
+});
+
+test('keeps details apart from the cards, which are saved in collections', () => {
+  const details: CardDetails = {
+    type: 'Digimon',
+    colors: ['Red'],
+    traits: [],
+    effects: {},
+    keywords: [],
+  };
+  const agumon = { number: 'BT1-010', name: 'Agumon' };
+  const detailed = new CardCatalog([{ ...agumon, details }]);
+  expect(detailed.findDetails('bt1-010')).toEqual(details);
+  expect(detailed.findByNumber('BT1-010')).toEqual(agumon);
+  expect(detailed.search('agumon')).toEqual([agumon]);
+  expect(detailed.findInText('BT1-010')).toEqual([agumon]);
+  expect(catalog.findDetails('BT1-010')).toBeUndefined();
 });
 
 test('searches by part of a name or number, sorted by name and number', () => {

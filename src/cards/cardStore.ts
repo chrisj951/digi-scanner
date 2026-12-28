@@ -1,10 +1,13 @@
 import { File, Paths } from 'expo-file-system';
 
-import type { Card, CardSource } from './types.ts';
+import type { CardSource, ListedCard } from './types.ts';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Raise this when cards get more or different details, so that they are downloaded again. */
+const VERSION = 2;
 
-export type StoredCards = { savedAt: number; cards: Card[] };
+/** Lists without a version have no card details. */
+export type StoredCards = { version?: number; savedAt: number; cards: ListedCard[] };
 
 function cacheFile(): File {
   return new File(Paths.document, 'card-list.json');
@@ -22,8 +25,8 @@ export async function readSavedCards(): Promise<StoredCards | null> {
   }
 }
 
-async function saveCards(cards: Card[]): Promise<StoredCards> {
-  const stored: StoredCards = { savedAt: Date.now(), cards };
+async function saveCards(cards: ListedCard[]): Promise<StoredCards> {
+  const stored: StoredCards = { version: VERSION, savedAt: Date.now(), cards };
   await cacheFile().write(JSON.stringify(stored));
   return stored;
 }
@@ -37,11 +40,12 @@ export async function refreshCards(source: CardSource): Promise<StoredCards> {
  * Loads the card list, downloading it only when there is no recent copy on the
  * device. An outdated copy is still used if the download fails.
  */
-export async function loadCards(source: CardSource): Promise<Card[]> {
+export async function loadCards(source: CardSource): Promise<ListedCard[]> {
   const cached = await readSavedCards();
-  if (cached && Date.now() - cached.savedAt < MAX_AGE_MS) return cached.cards;
+  const isCurrent = cached?.version === VERSION && Date.now() - cached.savedAt < MAX_AGE_MS;
+  if (isCurrent) return cached.cards;
 
-  let cards: Card[];
+  let cards: ListedCard[];
   try {
     cards = await source.fetchCards();
   } catch (error) {

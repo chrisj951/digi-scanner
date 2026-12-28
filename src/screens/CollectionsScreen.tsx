@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, SectionList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -97,10 +97,15 @@ function SearchResults({ query }: { query: string }) {
         <Text style={styles.empty}>No matching card in any of your collections.</Text>
       }
       renderSectionHeader={({ section: { card } }) => (
-        <View style={styles.card}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Show ${card.name}, ${card.number}`}
+          onPress={() => router.push(`/card/${encodeURIComponent(card.number)}`)}
+          style={styles.card}
+        >
           <Text style={styles.cardName}>{card.name}</Text>
           <Text style={styles.cardNumber}>{card.number}</Text>
-        </View>
+        </TouchableOpacity>
       )}
       renderItem={({ item: { collection, count }, section: { card } }) => (
         <ListRow

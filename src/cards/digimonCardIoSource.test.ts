@@ -16,9 +16,13 @@ const respondWith = (body: unknown) =>
   fetchMock.mockResolvedValue({ ok: true, json: async () => body });
 
 test('converts the API response to cards', async () => {
-  respondWith([{ name: 'Agumon', cardnumber: 'BT1-010' }]);
+  respondWith([{ name: 'Agumon', id: 'BT1-010', type: 'Digimon', color: 'Red' }]);
   await expect(digimonCardIoSource.fetchCards()).resolves.toEqual([
-    { name: 'Agumon', number: 'BT1-010' },
+    {
+      name: 'Agumon',
+      number: 'BT1-010',
+      details: { type: 'Digimon', colors: ['Red'], traits: [], effects: {}, keywords: [] },
+    },
   ]);
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('digimoncard.io'));
 });

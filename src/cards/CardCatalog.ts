@@ -1,13 +1,19 @@
 import { extractLookupKeys, toLookupKey } from './cardNumber.ts';
 import { createCardMatcher } from './cardSearch.ts';
-import type { Card } from './types.ts';
+import type { Card, CardDetails, ListedCard } from './types.ts';
 
 /** In-memory card list with lookups that tolerate text recognition mistakes. */
 export class CardCatalog {
-  private readonly cardsByKey: Map<string, Card>;
+  private readonly cardsByKey = new Map<string, Card>();
+  private readonly detailsByKey = new Map<string, CardDetails>();
 
-  constructor(cards: Card[]) {
-    this.cardsByKey = new Map(cards.map((card) => [toLookupKey(card.number), card]));
+  constructor(cards: ListedCard[]) {
+    for (const { number, name, details } of cards) {
+      const key = toLookupKey(number);
+      // Without the details, as these cards end up in saved collections.
+      this.cardsByKey.set(key, { number, name });
+      if (details) this.detailsByKey.set(key, details);
+    }
   }
 
   get size(): number {
@@ -16,6 +22,14 @@ export class CardCatalog {
 
   findByNumber(cardNumber: string): Card | undefined {
     return this.cardsByKey.get(toLookupKey(cardNumber));
+  }
+
+  /**
+   * What is printed on a card. Undefined if the card is unknown, or if the list
+   * was saved by an older app version and could not be downloaded again yet.
+   */
+  findDetails(cardNumber: string): CardDetails | undefined {
+    return this.detailsByKey.get(toLookupKey(cardNumber));
   }
 
   /** Finds cards by part of their name or number, sorted by name and then number. */

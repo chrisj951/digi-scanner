@@ -55,6 +55,7 @@ export function CollectionScreen() {
           <ScanRow
             position={index + 1}
             card={scan.card}
+            onOpen={() => router.push(`/card/${encodeURIComponent(scan.card.number)}`)}
             onRemove={() => change(id, { type: 'removed', scanId: scan.id })}
           />
         )}

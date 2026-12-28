@@ -29,7 +29,7 @@ const newCards = [...oldCards, { number: 'BT1-029', name: 'Gabumon' }];
 const fetchCards = jest.fn();
 const source = { fetchCards };
 const saveToDisk = (cards: unknown, ageInDays: number) => {
-  mockDisk.content = JSON.stringify({ savedAt: NOW - ageInDays * DAY_MS, cards });
+  mockDisk.content = JSON.stringify({ version: 2, savedAt: NOW - ageInDays * DAY_MS, cards });
 };
 
 beforeEach(() => {
@@ -43,7 +43,11 @@ afterEach(() => jest.restoreAllMocks());
 
 test('downloads and saves the list on first use', async () => {
   await expect(loadCards(source)).resolves.toEqual(newCards);
-  expect(JSON.parse(mockDisk.content!)).toEqual({ savedAt: NOW, cards: newCards });
+  expect(JSON.parse(mockDisk.content!)).toEqual({
+    version: 2,
+    savedAt: NOW,
+    cards: newCards,
+  });
 });
 
 test('uses a recent copy without downloading', async () => {
@@ -56,6 +60,21 @@ test('refreshes a copy older than a week', async () => {
   saveToDisk(oldCards, 8);
   await expect(loadCards(source)).resolves.toEqual(newCards);
   expect(JSON.parse(mockDisk.content!).savedAt).toBe(NOW);
+});
+
+describe('with a recent copy from before cards had details', () => {
+  beforeEach(() => {
+    mockDisk.content = JSON.stringify({ savedAt: NOW, cards: oldCards });
+  });
+
+  test('downloads the list again', async () => {
+    await expect(loadCards(source)).resolves.toEqual(newCards);
+  });
+
+  test('still uses the copy when offline', async () => {
+    fetchCards.mockRejectedValue(new Error('Offline'));
+    await expect(loadCards(source)).resolves.toEqual(oldCards);
+  });
 });
 
 test('falls back to an outdated copy when offline', async () => {
@@ -88,7 +107,11 @@ test('still returns cards when saving fails', async () => {
 
 test('refreshes even a recent copy on request', async () => {
   saveToDisk(oldCards, 1);
-  await expect(refreshCards(source)).resolves.toEqual({ savedAt: NOW, cards: newCards });
+  await expect(refreshCards(source)).resolves.toEqual({
+    version: 2,
+    savedAt: NOW,
+    cards: newCards,
+  });
   await expect(loadCards(source)).resolves.toEqual(newCards);
   expect(fetchCards).toHaveBeenCalledTimes(1);
 });

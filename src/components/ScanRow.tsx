@@ -6,17 +6,23 @@ type Props = {
   /** The card's place in the stack, where 1 was scanned first. */
   position: number;
   card: Card;
+  onOpen: () => void;
   onRemove: () => void;
 };
 
-export function ScanRow({ position, card, onRemove }: Props) {
+export function ScanRow({ position, card, onOpen, onRemove }: Props) {
   return (
     <View style={styles.row}>
       <Text style={styles.position}>{position}</Text>
-      <View style={styles.details}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Show card ${position}, ${card.name}, ${card.number}`}
+        onPress={onOpen}
+        style={styles.details}
+      >
         <Text style={styles.name}>{card.name}</Text>
         <Text style={styles.number}>{card.number}</Text>
-      </View>
+      </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={`Remove card ${position}, ${card.name}`}

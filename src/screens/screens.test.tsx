@@ -213,6 +213,66 @@ describe('a collection', () => {
   );
 });
 
+describe('card details', () => {
+  const detailed = new CardCatalog([
+    {
+      ...agumon,
+      details: {
+        type: 'Digimon',
+        colors: ['Red', 'Black'],
+        level: 3,
+        digivolveCost: 0,
+        traits: ['Reptile'],
+        effects: { main: '＜Blocker＞', inherited: '[Your Turn] Gain 1 memory.' },
+        keywords: ['Blocker'],
+      },
+    },
+  ]);
+
+  test('open from a collection and show what is printed on the card', async () => {
+    mockCatalogState = { status: 'ready', catalog: detailed };
+    await open('/collection/box1');
+    await press('Show card 3, Agumon, BT1-010');
+    expect(screen).toHavePathname('/card/BT1-010');
+    expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
+    for (const fact of ['Color: Red, Black', 'Level: 3', 'Digivolve cost: 0', 'DP: none', 'Rarity: none', 'Keywords: Blocker']) {
+      expect(screen.getByLabelText(fact)).toBeOnTheScreen();
+    }
+    expect(screen.getByRole('header', { name: 'Inherited effect' })).toBeOnTheScreen();
+    expect(screen.getByText('[Your Turn] Gain 1 memory.')).toBeOnTheScreen();
+    expect(screen.queryByText('Security effect')).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('open from the search results, and may not be downloaded yet', async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'gabumon');
+    await press('Show Gabumon, BT1-029');
+    expect(screen).toHavePathname('/card/BT1-029');
+    expect(screen.getByText(/no details for this card yet/)).toBeOnTheScreen();
+  });
+
+  test('explain that a card is not in the list', async () => {
+    await open('/card/BT99-999');
+    expect(screen.getByText('BT99-999')).toBeOnTheScreen();
+    expect(screen.getByText(/no details for this card yet/)).toBeOnTheScreen();
+  });
+
+  test('show that the card list is loading', async () => {
+    mockCatalogState = { status: 'loading' };
+    await open('/card/BT1-010');
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+  });
+
+  test('offer a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await open('/card/BT1-010');
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('adding by name', () => {
   const search = (query: string) =>
     fireEvent.changeText(screen.getByLabelText('Search all cards'), query);
