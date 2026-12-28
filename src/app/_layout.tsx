@@ -2,27 +2,31 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { CollectionsProvider } from '../collections/CollectionsProvider';
+import { DriveProvider } from '../drive/DriveProvider';
 
 export default function RootLayout() {
   return (
     <CollectionsProvider>
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: '#10141c' },
-          headerTintColor: '#ffffff',
-          contentStyle: { backgroundColor: '#10141c' },
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'Collections' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-        <Stack.Screen name="drive" options={{ title: 'Google Drive' }} />
-        <Stack.Screen name="new" options={{ title: 'New collection' }} />
-        <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
-        <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />
-        <Stack.Screen name="collection/[id]/card/[number]" options={{ title: '' }} />
-      </Stack>
-      <StatusBar style="light" />
+      <DriveProvider>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: '#10141c' },
+            headerTintColor: '#ffffff',
+            contentStyle: { backgroundColor: '#10141c' },
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: 'Collections' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="drive" options={{ title: 'Google Drive' }} />
+          <Stack.Screen name="new" options={{ title: 'New collection' }} />
+          <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
+          <Stack.Screen name="collection/[id]/diff" options={{ title: 'Diff' }} />
+          <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
+          <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />
+          <Stack.Screen name="collection/[id]/card/[number]" options={{ title: '' }} />
+        </Stack>
+        <StatusBar style="light" />
+      </DriveProvider>
     </CollectionsProvider>
   );
 }

@@ -1,6 +1,12 @@
 import { changeCollection, createCollection } from '../collections/collection';
 import { writeCollectionFile } from './collectionFile';
-import { deleteFromDrive, listDriveFiles, loadFromDrive, saveToDrive } from './driveFiles';
+import {
+  deleteFromDrive,
+  isStoredIn,
+  listDriveFiles,
+  loadFromDrive,
+  saveToDrive,
+} from './driveFiles';
 import { discardAccessToken, getAccessToken } from './googleAccount';
 
 jest.mock('./googleAccount', () => ({ getAccessToken: jest.fn(), discardAccessToken: jest.fn() }));
@@ -144,6 +150,18 @@ test('loads a collection under the name of its file', async () => {
     name: 'Renamed',
   });
   expect(requests()[0]).toMatchObject({ path: '/drive/v3/files/file1', query: { alt: 'media' } });
+});
+
+test('compares a file with a collection', async () => {
+  const other = changeCollection(box, { type: 'copyAdded' });
+  for (let i = 0; i < 3; i++) answer(writeCollectionFile(box));
+  answer('{"version":1,"id":"box1","name":"Böx 1","cards":[{"name":"Agumon","number":"BT1-010"}]}');
+  answer('damaged');
+  await expect(isStoredIn(file, box)).resolves.toBe(true);
+  await expect(isStoredIn(file, other)).resolves.toBe(false);
+  await expect(isStoredIn({ ...file, name: 'Renamed' }, box)).resolves.toBe(false);
+  await expect(isStoredIn(file, box)).resolves.toBe(true); // Written by an earlier version.
+  await expect(isStoredIn(file, box)).resolves.toBe(false);
 });
 
 test('deletes by moving to the trash', async () => {

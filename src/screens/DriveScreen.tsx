@@ -1,4 +1,6 @@
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect, useEffectEvent } from 'react';
+import { Alert, FlatList, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Collection } from '../collections/collection.ts';
@@ -7,9 +9,9 @@ import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
 import { formatDate } from '../components/formatDate.ts';
 import { Notice } from '../components/Notice';
+import { useDrive } from '../drive/DriveProvider';
 import type { DriveFile } from '../drive/driveFiles.ts';
 import { isGoogleAvailable } from '../drive/googleAccount.ts';
-import { useDrive } from '../drive/useDrive.ts';
 
 /** A collection on this phone, on Google Drive, or both. */
 type Entry = { key: string; name: string; local: Collection | null; file: DriveFile | null };
@@ -28,13 +30,6 @@ function toEntries(collections: Collection[], files: DriveFile[]): Entry[] {
   ];
 }
 
-function confirm(title: string, message: string, action: string, onConfirm: () => void) {
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
-}
-
 export function DriveScreen() {
   if (isGoogleAvailable()) return <AvailableDrive />;
   return (
@@ -45,11 +40,31 @@ export function DriveScreen() {
 }
 
 function AvailableDrive() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { collections, load } = useCollections();
+  const { collections } = useCollections();
   const drive = useDrive();
   const { account, files, activity, failure } = drive;
   const isBusy = activity !== null;
+
+  const open = useEffectEvent(() => void drive.open());
+  useEffect(() => open(), []);
+
+  function confirm(title: string, message: string, action: string, onConfirm: () => void) {
+    // Otherwise, saving automatically could replace what the user is deciding about.
+    drive.setIsAsking(true);
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => drive.setIsAsking(false) },
+      {
+        text: action,
+        style: 'destructive',
+        onPress: () => {
+          drive.setIsAsking(false);
+          onConfirm();
+        },
+      },
+    ]);
+  }
 
   function save({ local, file }: Entry) {
     if (!file) return void drive.save(local!, null);
@@ -63,22 +78,33 @@ function AvailableDrive() {
 
   function loadFile(file: DriveFile) {
     const local = collections.find(({ id }) => id === file.collectionId);
-    if (!local) return void drive.load(file, load);
+    if (!local) return void drive.load(file);
     confirm(
       `Replace ${local.name} on this phone?`,
       `This phone has ${formatCards(local.scans.length)}, the copy on Drive has ${formatCards(file.cardCount)}.`,
       'Replace',
-      () => void drive.load(file, load),
+      () => void drive.load(file),
     );
   }
 
   function remove(file: DriveFile) {
     confirm(
       `Delete ${file.name} from Drive?`,
-      'It goes to the trash of your Google Drive. Collections on this phone stay.',
+      'It goes to the trash of your Google Drive. Collections on this phone stay.' +
+        (drive.isAutoSaving ? ' A collection is saved again when you change it.' : ''),
       'Delete',
       () => void drive.remove(file),
     );
+  }
+
+  const isMatched = ({ local, file }: Entry) =>
+    local !== null && file !== null && drive.isMatched(local, file);
+
+  function describeUnsaved({ key, file }: Entry): string | null {
+    if (file && drive.hasConflict(key)) {
+      return 'Also changed on Drive. Save the version on this phone, or load the one on Drive.';
+    }
+    return drive.isUnsaved(key) ? 'Changes not saved yet' : null;
   }
 
   const status = (
@@ -131,6 +157,16 @@ function AvailableDrive() {
               disabled={isBusy}
             />
           </View>
+          <View style={styles.setting}>
+            <Text style={styles.settingLabel}>Save changes automatically</Text>
+            <Switch
+              accessibilityLabel="Save changes automatically"
+              value={drive.isAutoSaving}
+              onValueChange={drive.setAutoSave}
+              trackColor={{ true: '#ffb545' }}
+              thumbColor="#ffffff"
+            />
+          </View>
           {status}
         </View>
       }
@@ -142,9 +178,12 @@ function AvailableDrive() {
       renderItem={({ item: entry }) => (
         <DriveRow
           entry={entry}
+          isMatched={isMatched(entry)}
+          note={describeUnsaved(entry)}
           disabled={isBusy}
           onSave={() => save(entry)}
           onLoad={loadFile}
+          onDiff={() => router.push(`/collection/${entry.key}/diff`)}
           onDelete={remove}
         />
       )}
@@ -154,13 +193,26 @@ function AvailableDrive() {
 
 type DriveRowProps = {
   entry: Entry;
+  /** Whether it is the same on this phone and on Drive, so there is nothing to save or load. */
+  isMatched: boolean;
+  note: string | null;
   disabled: boolean;
   onSave: () => void;
   onLoad: (file: DriveFile) => void;
+  onDiff: () => void;
   onDelete: (file: DriveFile) => void;
 };
 
-function DriveRow({ entry, disabled, onSave, onLoad, onDelete }: DriveRowProps) {
+function DriveRow({
+  entry,
+  isMatched,
+  note,
+  disabled,
+  onSave,
+  onLoad,
+  onDiff,
+  onDelete,
+}: DriveRowProps) {
   const { name, local, file } = entry;
   return (
     <View style={styles.row}>
@@ -171,8 +223,10 @@ function DriveRow({ entry, disabled, onSave, onLoad, onDelete }: DriveRowProps) 
       <Text style={styles.text}>
         Drive: {file ? `${formatCards(file.cardCount)}, ${formatDate(file.savedAt)}` : 'not saved'}
       </Text>
+      {isMatched && <Text style={styles.matched}>Matched</Text>}
+      {note && <Text style={styles.note}>{note}</Text>}
       <View style={styles.buttons}>
-        {local && (
+        {local && !isMatched && (
           <Button
             label="Save"
             accessibilityLabel={`Save ${name} to Drive`}
@@ -180,23 +234,32 @@ function DriveRow({ entry, disabled, onSave, onLoad, onDelete }: DriveRowProps) 
             disabled={disabled}
           />
         )}
+        {file && !isMatched && (
+          <Button
+            label="Load"
+            accessibilityLabel={`Load ${name} from Drive`}
+            variant="secondary"
+            onPress={() => onLoad(file)}
+            disabled={disabled}
+          />
+        )}
+        {local && file && !isMatched && (
+          <Button
+            label="Diff"
+            accessibilityLabel={`Show differences of ${name}`}
+            variant="secondary"
+            onPress={onDiff}
+            disabled={disabled}
+          />
+        )}
         {file && (
-          <>
-            <Button
-              label="Load"
-              accessibilityLabel={`Load ${name} from Drive`}
-              variant="secondary"
-              onPress={() => onLoad(file)}
-              disabled={disabled}
-            />
-            <Button
-              label="Delete"
-              accessibilityLabel={`Delete ${name} from Drive`}
-              variant="secondary"
-              onPress={() => onDelete(file)}
-              disabled={disabled}
-            />
-          </>
+          <Button
+            label="Delete"
+            accessibilityLabel={`Delete ${name} from Drive`}
+            variant="secondary"
+            onPress={() => onDelete(file)}
+            disabled={disabled}
+          />
         )}
       </View>
     </View>
@@ -208,6 +271,10 @@ const styles = StyleSheet.create({
   header: { gap: 12 },
   text: { color: '#b8c0cc', fontSize: 16 },
   error: { color: '#ff9a8a', fontSize: 16 },
+  setting: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  settingLabel: { flex: 1, color: '#ffffff', fontSize: 16 },
+  matched: { color: '#7fd99a', fontSize: 16 },
+  note: { color: '#ffb545', fontSize: 16 },
   row: { gap: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#2a3242' },
   name: { color: '#ffffff', fontSize: 18, fontWeight: '600' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

@@ -5,7 +5,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack.
 - **Search.** Find which collections have a card, how many, and at which positions.
-- **Back up.** Save collections to Google Drive and load them back (Android, needs [setup](#google-drive)).
+- **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 
 Android is the primary target. iOS is configured but untested.
 
@@ -85,9 +85,11 @@ Card names and numbers come from the [digimoncard.io](https://digimoncard.io) AP
 
 ## Google Drive
 
-> **Not tested yet.** This has only run in automated tests with a simulated Google Drive, never with a real account. The Google client IDs it needs have not been created, so the app says that Google Drive is not set up.
+Collections can be saved to a "Digi Scanner" folder on the user's Google Drive, one file each (**Settings > Open Google Drive**). The app asks for the `drive.file` permission, which only covers files that it created itself. Without this setup, everything else still works, and the app says that Google Drive is not set up.
 
-Collections can be saved to a "Digi Scanner" folder on the user's Google Drive, one file each (**Settings > Open Google Drive**). The app asks for the `drive.file` permission, which only covers files that it created itself. Without this setup, everything else still works.
+With **Save changes automatically** on, changed collections are saved after five seconds without changes, or when the app is left. If that fails, it is tried again after the next change or when the app is opened again. A file is only replaced if it is still the version that this phone last saved or loaded. Otherwise, the user picks which one to keep. **Diff** lists the cards that are only on the phone or only on Drive, with their places in the stack. Loading is always manual, and deleting a collection on the phone keeps its file on Drive. `autoSave.ts` has these rules, and `DriveProvider` decides when to apply them.
+
+> Saving and loading by hand have been tested with a real account. Saving automatically has only run in automated tests with a simulated Google Drive.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
 2. Under **Google Auth Platform**, set up the app with an **External** audience. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`.

@@ -9,7 +9,9 @@ import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
+import { Notice } from '../components/Notice';
 import { TextField } from '../components/TextField';
+import { useDrive } from '../drive/DriveProvider';
 
 /** Lists all collections, or while searching, which of them contain a card. */
 export function CollectionsScreen() {
@@ -43,8 +45,17 @@ export function CollectionsScreen() {
 function CollectionList() {
   const router = useRouter();
   const { collections } = useCollections();
+  const { problem } = useDrive();
   return (
     <>
+      {problem && (
+        <View style={styles.notice}>
+          <Notice
+            message={problem}
+            action={{ label: 'Open Google Drive', onPress: () => router.push('/drive') }}
+          />
+        </View>
+      )}
       <FlatList
         data={collections}
         keyExtractor={({ id }) => id}
@@ -107,6 +118,7 @@ function SearchResults({ query }: { query: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   search: { paddingHorizontal: 20, paddingTop: 12 },
+  notice: { paddingHorizontal: 20, paddingVertical: 16 },
   list: { paddingHorizontal: 20, paddingBottom: 20 },
   empty: { color: '#b8c0cc', fontSize: 16, marginTop: 24 },
   card: { marginTop: 24 },

@@ -7,7 +7,9 @@ type CollectionFile = { version: 1; id: string; name: string; cards: Card[] };
 const isText = (value: unknown) => typeof value === 'string' && value !== '';
 
 export function writeCollectionFile({ id, name, scans }: Collection): string {
-  const file: CollectionFile = { version: 1, id, name, cards: scans.map(({ card }) => card) };
+  // Always written the same way, so that equal collections have equal files.
+  const cards = scans.map(({ card }) => ({ number: card.number, name: card.name }));
+  const file: CollectionFile = { version: 1, id, name, cards };
   return JSON.stringify(file);
 }
 

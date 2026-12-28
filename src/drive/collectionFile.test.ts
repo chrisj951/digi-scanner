@@ -15,6 +15,15 @@ test('reads back what was written, in the same order', () => {
   expect(readCollectionFile(writeCollectionFile(empty))).toEqual(empty);
 });
 
+test('writes equal collections the same way', () => {
+  const reordered = changeCollection(createCollection('box', 'Box 1'), {
+    type: 'scanned',
+    card: { name: 'Agumon', number: 'BT1-010' },
+  });
+  const loaded = readCollectionFile(writeCollectionFile(reordered));
+  expect(writeCollectionFile(loaded)).toBe(writeCollectionFile(reordered));
+});
+
 test('can still scan after cards were removed before saving', () => {
   const saved = writeCollectionFile(changeCollection(box, { type: 'removed', scanId: 1 }));
   const { scans } = changeCollection(readCollectionFile(saved), { type: 'scanned', card: agumon });

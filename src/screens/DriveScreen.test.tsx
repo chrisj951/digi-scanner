@@ -1,11 +1,12 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { Alert, AppState, Switch } from 'react-native';
 
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
 import {
   deleteFromDrive,
   DriveError,
+  isStoredIn,
   listDriveFiles,
   loadFromDrive,
   saveToDrive,
@@ -19,6 +20,10 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../drive/driveSettings', () => ({
+  loadDriveSettings: () => ({ autoSave: false, saved: {} }),
+  saveDriveSettings: jest.fn(),
+}));
 jest.mock('./ScannerScreen', () => ({ ScannerScreen: () => null }));
 jest.mock('../drive/googleAccount', () => ({
   isGoogleAvailable: () => true,
@@ -28,6 +33,7 @@ jest.mock('../drive/googleAccount', () => ({
 }));
 jest.mock('../drive/driveFiles', () => ({
   DriveError: jest.requireActual('../drive/driveFiles').DriveError,
+  isStoredIn: jest.fn(),
   listDriveFiles: jest.fn(),
   saveToDrive: jest.fn(),
   loadFromDrive: jest.fn(),
@@ -65,10 +71,18 @@ const answerAlert = (action: string) =>
     alert.mock.lastCall[2].find(({ text }: { text: string }) => text === action).onPress(),
   );
 
+// React Native loads this on first use, which fails once its own mocks are reset.
+beforeAll(() => expect(Switch).toBeDefined());
+
 beforeEach(() => {
   jest.resetAllMocks();
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() } as unknown as ReturnType<
+      typeof AppState.addEventListener
+    >);
   mockLoad.mockReturnValue([box1, box2]);
   jest.mocked(getAccount).mockResolvedValue('tamer@example.com');
   jest.mocked(listDriveFiles).mockResolvedValue([olderBox1, fileOf(box3)]);
@@ -99,6 +113,66 @@ test('shows what is on the phone and what is on Drive', async () => {
   expect(screen.queryByRole('button', { name: 'Load Box 2 from Drive' })).toBeNull();
 });
 
+test('offers no saving or loading for a collection that matches', async () => {
+  jest.mocked(listDriveFiles).mockResolvedValue([fileOf(box1), fileOf(box2)]);
+  jest.mocked(isStoredIn).mockImplementation(async (_, { id }) => id === 'box1');
+  await open();
+  expect(screen.getAllByText('Matched')).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Save Box 1 to Drive' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Load Box 1 from Drive' })).toBeNull();
+  expect(button('Delete Box 1 from Drive')).toBeEnabled();
+  expect(button('Save Box 2 to Drive')).toBeEnabled();
+  expect(button('Load Box 2 from Drive')).toBeEnabled();
+
+  await press('Refresh');
+  expect(isStoredIn).toHaveBeenCalledTimes(3); // Box 1 is known to match by now.
+});
+
+describe('the differences of a collection', () => {
+  const scan = (collection: Collection, number: string, name: string) =>
+    changeCollection(collection, { type: 'scanned', card: { number, name } });
+  const show = async () => {
+    await open();
+    await press('Show differences of Box 1');
+  };
+
+  test('lists the cards that are only on this phone or only on Drive', async () => {
+    const onDrive = scan(box('box1', 'Old box', 2), 'BT1-029', 'Gabumon');
+    jest.mocked(loadFromDrive).mockResolvedValue(onDrive);
+    await show();
+    expect(screen.getByText('Name on Drive: Old box')).toBeOnTheScreen();
+    expect(screen.getByText('+ Only on this phone: 1 card')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Only on this phone: card 3, Agumon, BT1-010')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Only on Drive: card 3, Gabumon, BT1-029')).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(saveToDrive).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['Box 1', 'There are no differences.'],
+    ['Old box', 'The cards are the same, in the same order.'],
+  ])('says when the cards are the same, with the name %s', async (name, message) => {
+    jest.mocked(loadFromDrive).mockResolvedValue({ ...box1, name });
+    await show();
+    expect(screen.getByText(message)).toBeOnTheScreen();
+  });
+
+  test('says what is happening, and when it fails', async () => {
+    let fail!: (error: Error) => void;
+    jest.mocked(loadFromDrive).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    await show();
+    expect(screen.getByText('Reading Box 1…')).toBeOnTheScreen();
+    await act(async () => fail(new Error('Offline')));
+    expect(screen.getByText(/Check your connection/)).toBeOnTheScreen();
+  });
+
+  test('needs a copy on Drive', async () => {
+    await renderRouter('./src/app', { initialUrl: '/collection/box2/diff' });
+    expect(loadFromDrive).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Only on/)).toBeNull();
+  });
+});
+
 test('says when there is nothing anywhere', async () => {
   mockLoad.mockReturnValue([]);
   jest.mocked(listDriveFiles).mockResolvedValue([]);
@@ -108,9 +182,9 @@ test('says when there is nothing anywhere', async () => {
 
 test('saves a new collection right away, one thing at a time', async () => {
   let finish!: () => void;
-  jest.mocked(saveToDrive).mockReturnValue(
-    new Promise((resolve) => (finish = () => resolve(fileOf(box2)))),
-  );
+  jest
+    .mocked(saveToDrive)
+    .mockReturnValue(new Promise((resolve) => (finish = () => resolve(fileOf(box2)))));
   await open();
   await press('Save Box 2 to Drive');
   expect(saveToDrive).toHaveBeenCalledWith(box2, null);
@@ -118,7 +192,7 @@ test('saves a new collection right away, one thing at a time', async () => {
   expect(button('Save Box 1 to Drive')).toBeDisabled();
   await act(async () => finish());
   expect(screen.queryByText('Drive: not saved')).toBeNull();
-  expect(button('Load Box 2 from Drive')).toBeEnabled();
+  expect(screen.getByText('Matched')).toBeOnTheScreen();
   expect(button('Load Box 1 from Drive')).toBeEnabled();
 });
 
@@ -139,7 +213,7 @@ test('loads a collection that is not on the phone', async () => {
   await open();
   await press('Load Box 3 from Drive');
   expect(mockSave).toHaveBeenLastCalledWith([box1, box2, box3]);
-  expect(button('Save Box 3 to Drive')).toBeEnabled();
+  expect(screen.getByText('Matched')).toBeOnTheScreen();
 });
 
 test('replaces a collection on the phone only after confirmation', async () => {

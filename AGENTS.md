@@ -8,7 +8,8 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 - **Leave `src/scanner` alone** unless the task is about card detection. Its thresholds were tuned on recordings of real stacks. If you do change it, `npm run test:recordings` must still pass.
 - **No emulator or video runs to test detection.** They are slow; the unit tests and recordings cover it.
 - **Never lose collections.** They exist only on the user's phone. Keep the write-then-replace saving in `collectionStore.ts`, never overwrite data that could not be read, keep reading the existing format, and ask before replacing or deleting.
-- **Google Drive uses the `drive.file` scope only.** Don't request a broader one. It is untested with a real account and has no client IDs yet; update the note in `README.md` once that changes.
+- **Google Drive uses the `drive.file` scope only.** Don't request a broader one. Saving automatically must never replace a file on Drive that something else changed. It is untested with a real account; update the note in `README.md` once that changes.
+- **Never commit secrets.** That includes client secrets, API keys, tokens, passwords, release keystores and `.env` files other than `.env.example`. Before every commit, check the staged files and read `git diff --cached` for them. If you find one, stop and tell the user.
 - **Don't commit `recordings/card-list.json` or `.env.local`.** Republishing the card list is not cleared with its source. Check new recordings for text other than card numbers.
 
 ## Where code goes

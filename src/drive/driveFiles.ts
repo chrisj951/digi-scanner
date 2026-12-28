@@ -179,6 +179,21 @@ export async function saveToDrive(
   return toDriveFile(await upload('POST', UPLOAD_URL, collection, { parents: [folder] }));
 }
 
+/** Whether a file has exactly this collection in it. */
+export async function isStoredIn(
+  { fileId, name }: DriveFile,
+  collection: Collection,
+): Promise<boolean> {
+  const response = await request(`${FILES_URL}/${fileId}`, { alt: 'media' });
+  const content = await response.text();
+  try {
+    const stored = { ...readCollectionFile(content), name };
+    return writeCollectionFile(stored) === writeCollectionFile(collection);
+  } catch {
+    return false; // Someone edited the file.
+  }
+}
+
 /** Downloads a collection, under the name that its file has now. */
 export async function loadFromDrive({ fileId, name }: DriveFile): Promise<Collection> {
   const response = await request(`${FILES_URL}/${fileId}`, { alt: 'media' });

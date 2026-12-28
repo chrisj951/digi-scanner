@@ -57,6 +57,9 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../drive/driveSettings', () => ({
+  loadDriveSettings: () => ({ autoSave: false, saved: {} }),
+}));
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const gabumon = { number: 'BT1-029', name: 'Gabumon' };
