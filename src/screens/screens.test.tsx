@@ -176,6 +176,33 @@ describe('a collection', () => {
     expect(savedCards('Box 2')).toEqual(['Gabumon']);
   });
 
+  test('can be inverted to show the top of the stack first, without changing the stack', async () => {
+    mockLoad.mockReturnValue([collectionOf('box1', 'Box 1', agumon, gabumon, patamon)]);
+    await open('/collection/box1');
+    const rows = () =>
+      screen
+        .getAllByRole('button', { name: /^Show card/ })
+        .map((row) => row.props.accessibilityLabel);
+    const bottomFirst = [
+      'Show card 1, Agumon, BT1-010',
+      'Show card 2, Gabumon, BT1-029',
+      'Show card 3, Patamon, BT1-048',
+    ];
+    expect(rows()).toEqual(bottomFirst);
+
+    await press('Invert list');
+    expect(screen.getByText('Top of the stack first')).toBeOnTheScreen();
+    expect(rows()).toEqual([...bottomFirst].reverse());
+    expect(mockSave).not.toHaveBeenCalled();
+
+    await press('Remove card 3, Patamon');
+    expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon']);
+    expect(rows()).toEqual(['Show card 2, Gabumon, BT1-029', 'Show card 1, Agumon, BT1-010']);
+
+    await press('Invert list');
+    expect(rows()).toEqual(bottomFirst.slice(0, 2));
+  });
+
   test('can be renamed, but not to a name that is taken', async () => {
     await open('/collection/box1');
     await press('Rename');
