@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import { CardPhoto } from '../components/CardPhoto';
 import { Notice } from '../components/Notice';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
@@ -16,7 +17,7 @@ const EFFECT_TITLES: [EffectKind, string][] = [
   ['overflow', 'ACE overflow'],
 ];
 
-/** Shows everything the card list knows about one card. */
+/** Shows a picture of one card and everything the card list knows about it. */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { number } = useLocalSearchParams<{ number: string }>();
@@ -42,6 +43,7 @@ export function CardDetailsScreen() {
           </Text>
         )}
         <Text style={styles.number}>{number}</Text>
+        <CardPhoto number={number} />
         {details ? (
           <Details details={details} />
         ) : (

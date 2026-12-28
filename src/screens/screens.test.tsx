@@ -235,6 +235,7 @@ describe('card details', () => {
     await press('Show card 3, Agumon, BT1-010');
     expect(screen).toHavePathname('/card/BT1-010');
     expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
+    expect(screen.getByRole('image', { name: 'Picture of BT1-010' })).toBeOnTheScreen();
     for (const fact of ['Color: Red, Black', 'Level: 3', 'Digivolve cost: 0', 'DP: none', 'Rarity: none', 'Keywords: Blocker']) {
       expect(screen.getByLabelText(fact)).toBeOnTheScreen();
     }
