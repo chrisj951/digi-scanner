@@ -1,45 +1,45 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-
-import { CardTracker } from './CardTracker.ts';
+import { CardTracker } from './CardTracker';
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const gabumon = { number: 'BT1-029', name: 'Gabumon' };
 
+let tracker: CardTracker;
+
+function showAgumon() {
+  tracker.update([agumon], 0);
+  tracker.update([agumon], 250);
+}
+
+beforeEach(() => {
+  tracker = new CardTracker();
+});
+
 test('needs two matching reads before reporting a card', () => {
-  const tracker = new CardTracker();
-  assert.equal(tracker.update([agumon], 0), null);
-  assert.equal(tracker.update([agumon], 250), agumon);
+  expect(tracker.update([agumon], 0)).toBeNull();
+  expect(tracker.update([agumon], 250)).toBe(agumon);
 });
 
 test('does not confirm reads that were interrupted', () => {
-  const tracker = new CardTracker();
   tracker.update([agumon], 0);
   tracker.update([], 250);
-  assert.equal(tracker.update([agumon], 500), null);
+  expect(tracker.update([agumon], 500)).toBeNull();
 });
 
 test('keeps the card through brief misreads, then clears it', () => {
-  const tracker = new CardTracker();
-  tracker.update([agumon], 0);
-  tracker.update([agumon], 250);
-  assert.equal(tracker.update([], 1000), agumon);
-  assert.equal(tracker.update([gabumon], 1250), agumon);
-  assert.equal(tracker.update([], 2000), null);
+  showAgumon();
+  expect(tracker.update([], 1000)).toBe(agumon);
+  expect(tracker.update([gabumon], 1250)).toBe(agumon);
+  expect(tracker.update([], 2000)).toBeNull();
 });
 
 test('switches when a new card is read twice', () => {
-  const tracker = new CardTracker();
-  tracker.update([agumon], 0);
-  tracker.update([agumon], 250);
-  assert.equal(tracker.update([gabumon], 500), agumon);
-  assert.equal(tracker.update([gabumon], 750), gabumon);
+  showAgumon();
+  expect(tracker.update([gabumon], 500)).toBe(agumon);
+  expect(tracker.update([gabumon], 750)).toBe(gabumon);
 });
 
 test('stays on the current card while several are in view', () => {
-  const tracker = new CardTracker();
-  tracker.update([agumon], 0);
-  tracker.update([agumon], 250);
+  showAgumon();
   tracker.update([gabumon, agumon], 500);
-  assert.equal(tracker.update([gabumon, agumon], 750), agumon);
+  expect(tracker.update([gabumon, agumon], 750)).toBe(agumon);
 });

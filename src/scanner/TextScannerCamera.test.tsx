@@ -1,0 +1,128 @@
+import { act, render } from '@testing-library/react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
+import type { CameraDevice } from 'react-native-vision-camera';
+
+import { TextScannerCamera } from './TextScannerCamera';
+
+type Frame = { dispose: jest.Mock };
+type FrameOutputOptions = { onFrame: (frame: Frame) => void; pixelFormat: string };
+
+const mockCamera = jest.fn();
+const mockUseFrameOutput = jest.fn();
+const mockScanText = jest.fn();
+
+jest.mock('react-native-vision-camera', () => ({
+  Camera: (props: unknown) => {
+    mockCamera(props);
+    return null;
+  },
+  CommonResolutions: { FHD_16_9: { width: 1080, height: 1920 } },
+  useFrameOutput: (options: unknown) => mockUseFrameOutput(options),
+}));
+jest.mock('react-native-vision-camera-ocr-plus', () => ({
+  useTextRecognition: () => ({ scanText: mockScanText }),
+}));
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (callback: (...args: unknown[]) => void, ...args: unknown[]) => callback(...args),
+}));
+
+const device = { id: 'back' } as CameraDevice;
+const originalPlatform = Platform.OS;
+const originalAppState = AppState.currentState;
+let now = 0;
+let changeAppState: (state: AppStateStatus) => void;
+const removeListener = jest.fn();
+
+const frameOutputOptions = (): FrameOutputOptions => mockUseFrameOutput.mock.lastCall[0];
+const isCameraActive = () => mockCamera.mock.lastCall[0].isActive;
+
+function sendFrame(text: string): Frame {
+  const frame = { dispose: jest.fn() };
+  mockScanText.mockReturnValueOnce({ resultText: text });
+  frameOutputOptions().onFrame(frame);
+  return frame;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  now = 10_000;
+  AppState.currentState = 'active';
+  mockUseFrameOutput.mockReturnValue('frame-output');
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    changeAppState = listener as typeof changeAppState;
+    return { remove: removeListener } as unknown as ReturnType<typeof AppState.addEventListener>;
+  });
+});
+
+afterEach(() => {
+  Platform.OS = originalPlatform;
+  AppState.currentState = originalAppState;
+  jest.restoreAllMocks();
+});
+
+test('passes the device and frame output to the camera', async () => {
+  await render(<TextScannerCamera device={device} onText={jest.fn()} />);
+  expect(mockCamera).toHaveBeenLastCalledWith(
+    expect.objectContaining({ device, isActive: true, outputs: ['frame-output'] }),
+  );
+});
+
+test('reports text at a limited rate and releases every frame', async () => {
+  const onText = jest.fn();
+  await render(<TextScannerCamera device={device} onText={onText} />);
+
+  const frames = [sendFrame('first')];
+  now += 100;
+  frames.push(sendFrame('too soon'));
+  now += 150;
+  frames.push(sendFrame('second'));
+
+  expect(onText.mock.calls).toEqual([['first'], ['second']]);
+  frames.forEach((frame) => expect(frame.dispose).toHaveBeenCalledTimes(1));
+});
+
+test('uses the latest callback', async () => {
+  const first = jest.fn();
+  const second = jest.fn();
+  const { rerender } = await render(<TextScannerCamera device={device} onText={first} />);
+  await rerender(<TextScannerCamera device={device} onText={second} />);
+  sendFrame('BT1-010');
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledWith('BT1-010');
+});
+
+test('survives a frame that cannot be read', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const onText = jest.fn();
+  await render(<TextScannerCamera device={device} onText={onText} />);
+
+  const frame = { dispose: jest.fn() };
+  mockScanText.mockImplementationOnce(() => {
+    throw new Error('Recognition failed');
+  });
+  frameOutputOptions().onFrame(frame);
+
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(onText).not.toHaveBeenCalled();
+  expect(frame.dispose).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['android', 'rgb'],
+  ['ios', 'yuv'],
+] as const)('requests the right frame format on %s', async (platform, pixelFormat) => {
+  Platform.OS = platform;
+  await render(<TextScannerCamera device={device} onText={jest.fn()} />);
+  expect(frameOutputOptions().pixelFormat).toBe(pixelFormat);
+});
+
+test('runs the camera only while the app is in the foreground', async () => {
+  const { unmount } = await render(<TextScannerCamera device={device} onText={jest.fn()} />);
+  await act(async () => changeAppState('background'));
+  expect(isCameraActive()).toBe(false);
+  await act(async () => changeAppState('active'));
+  expect(isCameraActive()).toBe(true);
+  await unmount();
+  expect(removeListener).toHaveBeenCalledTimes(1);
+});
