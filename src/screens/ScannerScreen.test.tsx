@@ -36,14 +36,16 @@ beforeEach(() => {
   };
 });
 
-test('shows the card that the camera reads', async () => {
+test('shows and counts the card that the camera reads', async () => {
   await render(<ScannerScreen />);
   expect(screen.getByText('Point the camera at a card number')).toBeOnTheScreen();
 
-  const { onText } = mockTextScannerCamera.mock.lastCall[0];
-  await act(async () => onText('BT1-010 R'));
-  await act(async () => onText('BT1-010 R'));
+  const { onRead } = mockTextScannerCamera.mock.lastCall[0];
+  const lines = [{ text: 'BT1-010 R', x: 50, y: 20, width: 80, height: 10 }];
+  await act(async () => onRead(lines));
+  await act(async () => onRead(lines));
   expect(screen.getByText('Agumon')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 scanned')).toBeOnTheScreen();
   expect(mockRequestPermission).not.toHaveBeenCalled();
 });
 

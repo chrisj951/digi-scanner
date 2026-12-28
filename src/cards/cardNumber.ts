@@ -1,6 +1,6 @@
 /** Characters that text recognition commonly confuses, mapped to one stand-in. */
 const LOOKALIKES: Record<string, string> = {
-  O: '0', Q: '0', D: '0',
+  O: '0', Q: '0', D: '0', C: '0',
   I: '1', L: '1', '|': '1',
   Z: '2',
   S: '5',
@@ -20,7 +20,7 @@ export function toLookupKey(cardNumber: string): string {
   return cardNumber
     .toUpperCase()
     .replace(/[^A-Z0-9|]/g, '')
-    .replace(/[OQDIL|ZSGB]/g, (character) => LOOKALIKES[character]);
+    .replace(/[OQDCIL|ZSGB]/g, (character) => LOOKALIKES[character]);
 }
 
 /** Finds everything in the text that might be a card number, as lookup keys. */

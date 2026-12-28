@@ -13,7 +13,7 @@ export function ScannerScreen() {
   const device = useCameraDevice('back');
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const catalogState = useCardCatalog();
-  const { card, handleText } = useCardIdentifier(
+  const { card, scanCount, handleRead } = useCardIdentifier(
     catalogState.status === 'ready' ? catalogState.catalog : null,
   );
 
@@ -44,13 +44,13 @@ export function ScannerScreen() {
         />
       );
     }
-    return <IdentifiedCard card={card} />;
+    return <IdentifiedCard card={card} scanCount={scanCount} />;
   }
 
   return (
     <View style={styles.screen}>
       {hasPermission && device && (
-        <TextScannerCamera style={StyleSheet.absoluteFill} device={device} onText={handleText} />
+        <TextScannerCamera style={StyleSheet.absoluteFill} device={device} onRead={handleRead} />
       )}
       <BottomBar>{renderStatus()}</BottomBar>
     </View>

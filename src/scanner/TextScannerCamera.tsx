@@ -10,8 +10,10 @@ import {
 import { useTextRecognition } from 'react-native-vision-camera-ocr-plus';
 import { scheduleOnRN } from 'react-native-worklets';
 
-/** Reads arrive once per frame, mostly repeated; this is how often to use one. */
-const READ_INTERVAL_MS = 250;
+import type { TextLine } from './types.ts';
+
+/** The recognizer repeats its last read on every frame until it has a new one. */
+const REPEAT_INTERVAL_MS = 250;
 
 const RECOGNITION_OPTIONS = {
   language: 'latin',
@@ -21,34 +23,48 @@ const RECOGNITION_OPTIONS = {
 
 type Props = {
   device: CameraDevice;
-  /** Called a few times per second with all text in view, or '' for none. */
-  onText: (text: string) => void;
+  /** Called with all lines in view when they change, and regularly while they don't. */
+  onRead: (lines: TextLine[]) => void;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Camera preview that continuously reads text. Knows nothing about cards. */
-export function TextScannerCamera({ device, onText, style }: Props) {
+export function TextScannerCamera({ device, onRead, style }: Props) {
   const isActive = useIsAppActive();
   const { scanText } = useTextRecognition(RECOGNITION_OPTIONS);
 
-  const latestOnText = useRef(onText);
+  const latestOnRead = useRef(onRead);
   useEffect(() => {
-    latestOnText.current = onText;
-  }, [onText]);
+    latestOnRead.current = onRead;
+  }, [onRead]);
 
-  const lastReadAt = useRef(0);
-  const handleRead = useCallback((text: string) => {
+  const lastRead = useRef({ content: '', at: 0 });
+  const handleRead = useCallback((lines: TextLine[]) => {
     const now = Date.now();
-    if (now - lastReadAt.current < READ_INTERVAL_MS) return;
-    lastReadAt.current = now;
-    latestOnText.current(text);
+    const content = JSON.stringify(lines);
+    const isRepeat = content === lastRead.current.content;
+    if (isRepeat && now - lastRead.current.at < REPEAT_INTERVAL_MS) return;
+    lastRead.current = { content, at: now };
+    latestOnRead.current(lines);
   }, []);
 
   const onFrame = useCallback(
     (frame: Frame) => {
       'worklet';
       try {
-        scheduleOnRN(handleRead, scanText(frame).resultText);
+        const lines: TextLine[] = [];
+        for (const block of scanText(frame).blocks) {
+          for (const { lineText, lineFrame } of block.lines) {
+            lines.push({
+              text: lineText,
+              x: lineFrame.boundingCenterX,
+              y: lineFrame.boundingCenterY,
+              width: lineFrame.width,
+              height: lineFrame.height,
+            });
+          }
+        }
+        scheduleOnRN(handleRead, lines);
       } catch (error) {
         // One unreadable frame should not stop the scanner.
         console.warn('Could not read text from a camera frame', String(error));
