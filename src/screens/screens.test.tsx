@@ -4,6 +4,7 @@ import { Alert, Linking } from 'react-native';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
+import { preloadCardPhotos } from '../cards/preloadCardPhotos';
 import type { Card } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
 import { copyText, readCopiedText } from '../collections/clipboard';
@@ -53,6 +54,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
   };
 });
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
+jest.mock('../cards/preloadCardPhotos', () => ({ preloadCardPhotos: jest.fn() }));
 jest.mock('../cards/cardStore', () => ({ readSavedCards: jest.fn(), refreshCards: jest.fn() }));
 jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
@@ -214,6 +216,16 @@ describe('a collection', () => {
       expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
     },
   );
+});
+
+test('opening a collection loads the pictures of its cards, also of new ones', async () => {
+  await open();
+  expect(preloadCardPhotos).not.toHaveBeenCalled();
+  await press(/Box 2.*1 card/);
+  expect(preloadCardPhotos).toHaveBeenLastCalledWith(['BT1-029']);
+  await press('Scan cards');
+  await scan(agumon);
+  expect(preloadCardPhotos).toHaveBeenLastCalledWith(['BT1-029', 'BT1-010']);
 });
 
 describe('card details', () => {

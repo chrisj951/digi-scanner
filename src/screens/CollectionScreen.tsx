@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
@@ -15,6 +17,13 @@ export function CollectionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { collections, change, remove } = useCollections();
   const collection = collections.find((other) => other.id === id);
+
+  // Also loads the pictures of cards that are added while this screen is open.
+  const allScans = collection?.scans;
+  useEffect(() => {
+    if (allScans) preloadCardPhotos(allScans.map(({ card }) => card.number));
+  }, [allScans]);
+
   if (!collection) return <MissingCollection />;
 
   const { name, scans } = collection;
