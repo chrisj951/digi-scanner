@@ -60,4 +60,4 @@ npm run lint
 
 ## Card data
 
-Card names and numbers come from the [digimoncard.io](https://digimoncard.io) API. The app downloads the list on first launch and keeps a copy on the device, refreshing it weekly, so scanning works offline after that.
+Card names and numbers come from the [digimoncard.io](https://digimoncard.io) API. The app downloads the list on first launch and keeps a copy on the device, refreshing it weekly, so scanning works offline after that. To get newly released cards sooner, use **Settings > Refresh card list**.

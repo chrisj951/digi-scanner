@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, View } from 'react-native';
 
@@ -7,16 +7,25 @@ import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
+import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { TextField } from '../components/TextField';
 
 /** Lists all collections, or while searching, which of them contain a card. */
 export function CollectionsScreen() {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const isSearching = query.trim() !== '';
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderButton label="Settings" onPress={() => router.push('/settings')} />
+          ),
+        }}
+      />
       <View style={styles.search}>
         <TextField
           accessibilityLabel="Search cards"

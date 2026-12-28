@@ -1,4 +1,4 @@
-import { loadCards } from './cardStore';
+import { loadCards, refreshCards } from './cardStore';
 
 const mockDisk: { content: string | null; failWrites: boolean } = {
   content: null,
@@ -84,4 +84,18 @@ test('still returns cards when saving fails', async () => {
   mockDisk.failWrites = true;
   await expect(loadCards(source)).resolves.toEqual(newCards);
   expect(warn).toHaveBeenCalledTimes(1);
+});
+
+test('refreshes even a recent copy on request', async () => {
+  saveToDisk(oldCards, 1);
+  await expect(refreshCards(source)).resolves.toEqual({ savedAt: NOW, cards: newCards });
+  await expect(loadCards(source)).resolves.toEqual(newCards);
+  expect(fetchCards).toHaveBeenCalledTimes(1);
+});
+
+test('keeps the saved copy when a requested refresh fails', async () => {
+  saveToDisk(oldCards, 1);
+  fetchCards.mockRejectedValue(new Error('Offline'));
+  await expect(refreshCards(source)).rejects.toThrow('Offline');
+  await expect(loadCards(source)).resolves.toEqual(oldCards);
 });

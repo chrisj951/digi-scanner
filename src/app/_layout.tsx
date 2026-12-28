@@ -14,6 +14,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Collections' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="new" options={{ title: 'New collection' }} />
         <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />

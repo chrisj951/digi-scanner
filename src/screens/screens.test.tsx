@@ -2,6 +2,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import { Alert, Linking } from 'react-native';
 
+import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
 import type { Card } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
@@ -51,6 +52,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
   };
 });
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
+jest.mock('../cards/cardStore', () => ({ readSavedCards: jest.fn(), refreshCards: jest.fn() }));
 jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
@@ -289,6 +291,52 @@ describe('scanning', () => {
     await open('/collection/box1/scan');
     await press('Try again');
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('settings', () => {
+  const day = (date: string) => new Date(`${date}T12:00:00Z`).getTime();
+  const saved = { savedAt: day('2025-03-04'), cards: [agumon] };
+  const refreshed = { savedAt: day('2026-12-28'), cards: [agumon, gabumon] };
+
+  beforeEach(() => {
+    jest.mocked(readSavedCards).mockReset().mockResolvedValue(saved);
+    jest.mocked(refreshCards).mockReset();
+  });
+
+  test('refresh the card list, one download at a time', async () => {
+    let finish!: () => void;
+    jest.mocked(refreshCards).mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve(refreshed))),
+    );
+    await open();
+    await press('Settings');
+    expect(screen).toHavePathname('/settings');
+    expect(screen.getByText(/^1 card, updated .*2025/)).toBeOnTheScreen();
+
+    await press('Refresh card list');
+    expect(button('Refreshing…')).toBeDisabled();
+    await act(async () => finish());
+    expect(screen.getByText(/^2 cards, updated .*2026/)).toBeOnTheScreen();
+    expect(screen.getByText('The card list is up to date.')).toBeOnTheScreen();
+    expect(button('Refresh card list')).toBeEnabled();
+  });
+
+  test('explain a failed refresh and keep showing the saved list', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.mocked(refreshCards).mockRejectedValue(new Error('Offline'));
+    await open('/settings');
+    await press('Refresh card list');
+    expect(screen.getByText(/Could not refresh the card list/)).toBeOnTheScreen();
+    expect(screen.getByText(/^1 card, updated/)).toBeOnTheScreen();
+    expect(button('Refresh card list')).toBeEnabled();
+    warn.mockRestore();
+  });
+
+  test('say when no card list was downloaded yet', async () => {
+    jest.mocked(readSavedCards).mockResolvedValue(null);
+    await open('/settings');
+    expect(screen.getByText('Not downloaded yet')).toBeOnTheScreen();
   });
 });
 
