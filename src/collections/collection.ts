@@ -3,7 +3,7 @@ import type { Card } from '../cards/types.ts';
 /** One physical card in a stack. */
 export type Scan = { id: number; card: Card };
 
-/** A labeled physical stack of cards. */
+/** A labeled physical stack of cards, which may be used as a deck. */
 export type Collection = {
   id: string;
   name: string;
@@ -12,6 +12,8 @@ export type Collection = {
   /** The card scanned last. It stays selected even if its scans are removed. */
   lastScanned: Card | null;
   nextScanId: number;
+  /** Decks have rules and are listed without their order, but keep it. Missing in older data. */
+  isDeck?: boolean;
 };
 
 /**
@@ -20,6 +22,8 @@ export type Collection = {
  */
 export type CollectionChange =
   | { type: 'renamed'; name: string }
+  /** Keeps the cards and their order, so that it can be undone. */
+  | { type: 'converted'; isDeck: boolean }
   /** Continues from the card that is on top now. */
   | { type: 'scanningStarted' }
   | { type: 'scanned'; card: Card }
@@ -27,18 +31,24 @@ export type CollectionChange =
   | { type: 'corrected'; from: Card; to: Card }
   /** Adds another copy of the last scanned card. */
   | { type: 'copyAdded' }
-  /** Removes a copy of the last scanned card, but only from the top of the stack. */
+  /** Removes a copy of the last scanned card. Unless it is a deck, only from the top. */
   | { type: 'copyRemoved' }
   | { type: 'removed'; scanId: number };
 
 /** Creates a collection of the given cards, starting at the bottom of the stack. */
-export function createCollection(id: string, name: string, cards: Card[] = []): Collection {
+export function createCollection(
+  id: string,
+  name: string,
+  cards: Card[] = [],
+  isDeck = false,
+): Collection {
   return {
     id,
     name,
     scans: cards.map((card, index) => ({ id: index + 1, card })),
     lastScanned: cards.at(-1) ?? null,
     nextScanId: cards.length + 1,
+    ...(isDeck && { isDeck }),
   };
 }
 
@@ -63,6 +73,8 @@ export function changeCollection(collection: Collection, change: CollectionChang
   switch (change.type) {
     case 'renamed':
       return { ...collection, name: change.name };
+    case 'converted':
+      return { ...collection, isDeck: change.isDeck };
     case 'scanningStarted':
       return { ...collection, lastScanned: top?.card ?? null };
     case 'scanned':
@@ -84,17 +96,22 @@ export function changeCollection(collection: Collection, change: CollectionChang
       return lastScanned
         ? changeCollection(collection, { type: 'scanned', card: lastScanned })
         : collection;
-    case 'copyRemoved':
-      return countTopCopies(collection) > 0
-        ? { ...collection, scans: scans.slice(0, -1) }
-        : collection;
+    case 'copyRemoved': {
+      if (countLastScanned(collection) === 0) return collection;
+      const lastCopy = scans.findLast(({ card }) => card.number === lastScanned?.number);
+      return { ...collection, scans: scans.filter((scan) => scan !== lastCopy) };
+    }
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
   }
 }
 
-/** How many copies of the last scanned card lie on top, up to the first other card. */
-export function countTopCopies({ scans, lastScanned }: Collection): number {
+/**
+ * How many copies there are of the last scanned card. Outside of decks, that is only those on
+ * top, up to the first other card.
+ */
+export function countLastScanned({ scans, lastScanned, isDeck }: Collection): number {
+  if (isDeck) return scans.filter(({ card }) => card.number === lastScanned?.number).length;
   const lastOther = scans.map(({ card }) => card.number !== lastScanned?.number).lastIndexOf(true);
   return scans.length - 1 - lastOther;
 }

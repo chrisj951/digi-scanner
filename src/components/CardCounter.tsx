@@ -1,6 +1,7 @@
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
+import { StepButton } from './StepButton';
 
 type Props = {
   card: Card;
@@ -33,22 +34,6 @@ export function CardCounter({ card, count, onAdd, onRemove }: Props) {
   );
 }
 
-type StepButtonProps = { symbol: string; label: string; onPress: () => void; disabled?: boolean };
-
-function StepButton({ symbol, label, onPress, disabled = false }: StepButtonProps) {
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.step, disabled && styles.disabled]}
-    >
-      <Text style={styles.symbol}>{symbol}</Text>
-    </TouchableOpacity>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   details: { flex: 1 },
@@ -62,14 +47,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  step: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 24,
-    backgroundColor: '#2a3242',
-  },
-  disabled: { opacity: 0.35 },
-  symbol: { color: '#ffffff', fontSize: 26, lineHeight: 30 },
 });

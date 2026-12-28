@@ -372,6 +372,156 @@ describe('adding by name', () => {
   });
 });
 
+describe('a deck', () => {
+  const details = { colors: ['Red' as const], traits: [], effects: {}, keywords: [] };
+  const egg = { number: 'BT1-001', name: 'Yokomon' };
+  const numbered = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ number: `BT2-${10 + i}`, name: `Card ${i}` }));
+  const known = new CardCatalog([
+    { ...egg, details: { ...details, type: 'Digi-Egg' } },
+    ...[agumon, gabumon, ...numbered(50)].map((card) => ({
+      ...card,
+      details: { ...details, type: 'Digimon' as const, level: 3 },
+    })),
+  ]);
+  const deckOf = (...cards: Card[]) => createCollection('deck', 'Deck', cards, true);
+  const openDeck = async (cards: Card[], path = '') => {
+    mockLoad.mockReturnValue([deckOf(...cards)]);
+    await open(`/collection/deck${path}`);
+  };
+  const rows = () =>
+    screen
+      .getAllByRole('button', { name: /^Show \d+ of/ })
+      .map((row) => row.props.accessibilityLabel);
+  const red = { color: '#ff9a8a' };
+
+  beforeEach(() => {
+    mockCatalogState = { status: 'ready', catalog: known };
+  });
+
+  test('is made by converting a collection, and converted back in the same order', async () => {
+    mockLoad.mockReturnValue([collectionOf('box1', 'Box 1', gabumon, agumon, egg, gabumon)]);
+    await open('/collection/box1');
+    await press('Convert to deck');
+    expect(screen.getByText('Deck, 4 cards')).toBeOnTheScreen();
+    expect(rows()).toEqual([
+      'Show 1 of Yokomon, BT1-001',
+      'Show 1 of Agumon, BT1-010',
+      'Show 2 of Gabumon, BT1-029',
+    ]);
+    expect(screen.getByText('Main deck: 3 of 50 cards')).toBeOnTheScreen();
+    expect(screen.getByText('Digi-Eggs: 1 of at most 5')).toBeOnTheScreen();
+    expect(screen.getByText('This deck is not valid yet.')).toBeOnTheScreen();
+    expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
+
+    await press('Convert to collection');
+    expect(button('Show card 1, Gabumon, BT1-029')).toBeOnTheScreen();
+    expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
+  });
+
+  test('shows in red what breaks the rules', async () => {
+    await openDeck([...Array(5).fill(agumon), ...Array(6).fill(egg), ...numbered(46)]);
+    expect(screen.getByText('Main deck: 51 of 50 cards')).toHaveStyle(red);
+    expect(screen.getByText('Digi-Eggs: 6 of at most 5')).toHaveStyle(red);
+    expect(screen.getByText('The cards in red are not allowed like this.')).toBeOnTheScreen();
+    expect(button('Show 5 of Agumon, BT1-010, At most 4 copies allowed')).toBeOnTheScreen();
+    expect(screen.getByText('Agumon')).toHaveStyle(red);
+    expect(screen.getByText('Card 0')).not.toHaveStyle(red);
+  });
+
+  test('says when it is valid', async () => {
+    await openDeck([...numbered(50), egg]);
+    expect(screen.getByText('This deck is valid.')).toBeOnTheScreen();
+    expect(button('Add one Card 0, BT2-10')).toBeDisabled();
+    expect(button('Add one Yokomon, BT1-001')).toBeEnabled();
+  });
+
+  test('lets the copies of each card be changed within the rules', async () => {
+    await openDeck([agumon, agumon, agumon, gabumon]);
+    await press('Add one Agumon, BT1-010');
+    expect(button('Add one Agumon, BT1-010')).toBeDisabled();
+    await press('Remove one Agumon, BT1-010');
+    expect(savedCards('Deck')).toEqual(['Agumon', 'Agumon', 'Agumon', 'Gabumon']);
+    await press('Remove one Gabumon, BT1-029');
+    expect(rows()).toEqual(['Show 3 of Agumon, BT1-010']);
+    await press('Show 3 of Agumon, BT1-010');
+    expect(screen).toHavePathname('/card/BT1-010');
+  });
+
+  test('says when cards have no details', async () => {
+    await openDeck([patamon]);
+    expect(screen.getByText(/^1 card without details/)).toBeOnTheScreen();
+  });
+
+  test('is made from a new name', async () => {
+    await open('/new');
+    await fireEvent.changeText(screen.getByLabelText('Collection name'), 'Red');
+    await fireEvent(screen.getByRole('switch', { name: 'Make it a deck' }), 'valueChange', true);
+    await press('Start scanning');
+    await scan(agumon);
+    await press('Done');
+    expect(screen.getByText('Deck, 1 card')).toBeOnTheScreen();
+  });
+
+  test('refuses scanned cards that break the rules', async () => {
+    await openDeck([agumon, agumon, agumon, gabumon], '/scan');
+    await scan(agumon);
+    expect(screen.getByLabelText('4 of Agumon')).toBeOnTheScreen();
+    await scan(agumon);
+    const refusal = 'Agumon (BT1-010) was not added. At most 4 copies allowed.';
+    expect(screen.getByText(refusal)).toBeOnTheScreen();
+    expect(savedCards('Deck')).toHaveLength(5);
+    await press('Remove one Agumon');
+    expect(screen.queryByText(refusal)).toBeNull();
+    expect(screen.getByLabelText('3 of Agumon')).toBeOnTheScreen();
+  });
+
+  test('refuses cards added by name that break the rules', async () => {
+    await openDeck([gabumon, agumon, agumon, agumon, agumon], '/add');
+    expect(screen.getByText('The card you choose is added to the deck.')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'agumon');
+    await press('Add Agumon, BT1-010');
+    expect(screen.getByText(/^Agumon .* was not added/)).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabumon');
+    await press('Add Gabumon, BT1-029');
+    expect(screen.queryByText(/was not added/)).toBeNull();
+    expect(screen.getByLabelText('2 of Gabumon')).toBeOnTheScreen();
+  });
+
+  test('opens from the search results', async () => {
+    mockLoad.mockReturnValue([deckOf(agumon)]);
+    await open();
+    expect(button(/Deck.*Deck, 1 card/)).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+    await press(/Deck.*1×/);
+    expect(screen).toHavePathname('/collection/deck');
+  });
+
+  test('is deleted only after confirmation', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await openDeck([agumon]);
+    await press('Delete');
+    expect(alert.mock.lastCall![1]).toBe('This removes the deck with 1 card.');
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('needs the card list', async () => {
+    mockCatalogState = { status: 'loading' };
+    await openDeck([agumon]);
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+    expect(button('Convert to collection')).toBeOnTheScreen();
+  });
+
+  test('offers a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await openDeck([agumon]);
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('exporting', () => {
   beforeEach(() => jest.mocked(copyText).mockReset().mockResolvedValue());
 

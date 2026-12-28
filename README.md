@@ -4,6 +4,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first.
+- **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
 - **Look up cards.** Tap a card to see its picture, type, colors, level, DP, effects and more.
 - **Search.** Find which collections have a card, how many, and at which positions.
@@ -90,6 +91,29 @@ Card pictures come from Bandai's [official card list](https://world.digimoncard.
 ### Collections
 
 `collection.ts` holds all rules for changing a collection, and `CollectionsProvider` shares collections between screens and saves every change. They are stored as JSON on the device. A new version is written completely before it replaces the old one, so an interrupted save doesn't lose data.
+
+### Decks
+
+A deck is a collection that is marked as one. Its list shows each card once with its count, sorted by type, Digimon by level, then color and card number (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back.
+
+`deck.ts` has the rules: 50 cards plus up to 5 Digi-Eggs, and at most 4 copies of a card. Cards that would break them can't be added. A converted collection may break them already, which the list shows in red.
+
+Some cards have other limits (`copyLimits.ts`):
+
+- **Official bans and restrictions** are in `restrictions.json`. They win over what a card says.
+- **Limits printed on a card** are read from its text in the card list: "You can include up to 50 copies…" and "A deck may not have more than 4 total copies of this and [P-009]". New cards with these texts need no update.
+
+#### Updating bans and restrictions
+
+Bandai announces changes a few times a year on its [banned and restricted card page](https://world.digimoncard.com/rule/restriction_card/). To update the app, edit `src/collections/restrictions.json`:
+
+1. Compare it with **List of Currently Affected Cards** at the bottom of the page. The announcements above it also have cards that are no longer restricted.
+2. In `limits`, cards are grouped by how many copies are allowed: `"0"` is banned, `"1"` is restricted to one. Add, move or remove them, as `"card number": "name"`. For a new limit, such as two copies, add a `"2"` group. Names are only there for readers.
+3. In `bannedPairs`, each entry is one pair from the page. No card of `a` can be in a deck with a card of `b`, but cards on the same side can be together.
+4. Set `effective` to the date the changes apply from. Decks show it, and the new list applies as soon as it is installed, so don't release it much earlier.
+5. Run `npm test`, which checks the format, and release a new version of the app. The list is part of the app and is not downloaded.
+
+If Bandai prints a new kind of limit on cards, add its wording to `copyLimits.ts`.
 
 ### Exporting and importing
 

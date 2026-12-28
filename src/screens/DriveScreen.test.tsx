@@ -157,6 +157,17 @@ describe('the differences of a collection', () => {
     expect(screen.getByText(message)).toBeOnTheScreen();
   });
 
+  test.each([
+    [true, false, 'On Drive, this is a deck.'],
+    [false, true, 'On Drive, this is a collection.'],
+  ])('says when only one is a deck', async (isDeckOnDrive, isDeckOnPhone, message) => {
+    mockLoad.mockReturnValue([{ ...box1, isDeck: isDeckOnPhone }]);
+    jest.mocked(loadFromDrive).mockResolvedValue({ ...box1, isDeck: isDeckOnDrive });
+    await show();
+    expect(screen.getByText(message)).toBeOnTheScreen();
+    expect(screen.getByText('The cards are the same, in the same order.')).toBeOnTheScreen();
+  });
+
   test('says what is happening, and when it fails', async () => {
     let fail!: (error: Error) => void;
     jest.mocked(loadFromDrive).mockReturnValue(new Promise((_, reject) => (fail = reject)));

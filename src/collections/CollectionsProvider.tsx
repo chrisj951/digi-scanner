@@ -12,8 +12,10 @@ import {
 } from './collection.ts';
 import { loadCollections, saveCollections } from './collectionStore.ts';
 
+type NewCollection = { cards?: Card[]; isDeck?: boolean };
+
 type Action =
-  | { type: 'created'; id: string; name: string; cards?: Card[] }
+  | { type: 'created'; id: string; name: string; options: NewCollection }
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'changed'; id: string; change: CollectionChange };
@@ -21,7 +23,7 @@ type Action =
 type Collections = {
   collections: Collection[];
   /** Creates a collection, empty unless cards are given, and returns its id. */
-  create: (name: string, cards?: Card[]) => string;
+  create: (name: string, options: NewCollection) => string;
   /** Adds a collection from elsewhere, or replaces the one with the same id. */
   load: (collection: Collection) => void;
   remove: (id: string) => void;
@@ -32,8 +34,10 @@ const CollectionsContext = createContext<Collections | null>(null);
 
 function reducer(collections: Collection[], action: Action): Collection[] {
   switch (action.type) {
-    case 'created':
-      return [...collections, createCollection(action.id, action.name, action.cards)];
+    case 'created': {
+      const { cards, isDeck } = action.options;
+      return [...collections, createCollection(action.id, action.name, cards, isDeck)];
+    }
     case 'loaded':
       return putCollection(collections, action.collection);
     case 'deleted':
@@ -83,9 +87,9 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
 
   const value: Collections = {
     collections,
-    create: (name, cards) => {
+    create: (name, options) => {
       const id = Date.now().toString(36);
-      dispatch({ type: 'created', id, name, cards });
+      dispatch({ type: 'created', id, name, options });
       return id;
     },
     load: (collection) => dispatch({ type: 'loaded', collection }),

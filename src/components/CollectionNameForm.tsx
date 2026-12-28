@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
@@ -10,9 +10,17 @@ type Props = {
   takenNames: string[];
   submitLabel: string;
   onSubmit: (name: string) => void;
+  /** More settings, between the name and the button. */
+  children?: ReactNode;
 };
 
-export function CollectionNameForm({ initialName = '', takenNames, submitLabel, onSubmit }: Props) {
+export function CollectionNameForm({
+  initialName = '',
+  takenNames,
+  submitLabel,
+  onSubmit,
+  children,
+}: Props) {
   const [text, setText] = useState(initialName);
   const name = text.trim();
   const isTaken = takenNames.some((taken) => taken.toLowerCase() === name.toLowerCase());
@@ -34,6 +42,7 @@ export function CollectionNameForm({ initialName = '', takenNames, submitLabel, 
         maxLength={60}
       />
       {isTaken && <Text style={styles.error}>You already have a collection with this name.</Text>}
+      {children}
       <Button label={submitLabel} onPress={submit} disabled={!isValid} />
     </View>
   );

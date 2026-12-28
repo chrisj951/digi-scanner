@@ -6,7 +6,7 @@ import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
-import { formatCards } from '../components/formatCount.ts';
+import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
@@ -63,11 +63,11 @@ function CollectionList() {
         ListEmptyComponent={
           <Text style={styles.empty}>No collections yet. Create one to start scanning.</Text>
         }
-        renderItem={({ item: { id, name, scans } }) => (
+        renderItem={({ item: collection }) => (
           <ListRow
-            title={name}
-            detail={formatCards(scans.length)}
-            onPress={() => router.push(`/collection/${id}`)}
+            title={collection.name}
+            detail={formatSize(collection)}
+            onPress={() => router.push(`/collection/${collection.id}`)}
           />
         )}
       />
@@ -112,7 +112,12 @@ function SearchResults({ query }: { query: string }) {
           title={collection.name}
           detail={`${count}×`}
           onPress={() =>
-            router.push(`/collection/${collection.id}/card/${encodeURIComponent(card.number)}`)
+            // The place of a card means nothing in a deck.
+            router.push(
+              collection.isDeck
+                ? `/collection/${collection.id}`
+                : `/collection/${collection.id}/card/${encodeURIComponent(card.number)}`,
+            )
           }
         />
       )}

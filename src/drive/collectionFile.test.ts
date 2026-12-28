@@ -24,6 +24,14 @@ test('writes equal collections the same way', () => {
   expect(writeCollectionFile(loaded)).toBe(writeCollectionFile(reordered));
 });
 
+test('keeps decks apart, without changing the files of other collections', () => {
+  const deck = changeCollection(box, { type: 'converted', isDeck: true });
+  expect(readCollectionFile(writeCollectionFile(deck))).toEqual(deck);
+  const restored = changeCollection(deck, { type: 'converted', isDeck: false });
+  expect(writeCollectionFile(restored)).toBe(writeCollectionFile(box));
+  expect(file).not.toHaveProperty('isDeck');
+});
+
 test('can still scan after cards were removed before saving', () => {
   const saved = writeCollectionFile(changeCollection(box, { type: 'removed', scanId: 1 }));
   const { scans } = changeCollection(readCollectionFile(saved), { type: 'scanned', card: agumon });

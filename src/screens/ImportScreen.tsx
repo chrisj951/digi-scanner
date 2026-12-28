@@ -65,7 +65,9 @@ function CardImporter({ catalog }: { catalog: CardCatalog }) {
         <CollectionNameForm
           takenNames={collections.map(({ name }) => name)}
           submitLabel={`Import ${formatCards(pasted.cards.length)}`}
-          onSubmit={(name) => router.replace(`/collection/${create(name, pasted.cards)}`)}
+          onSubmit={(name) =>
+            router.replace(`/collection/${create(name, { cards: pasted.cards })}`)
+          }
         />
       )}
     </ScrollView>

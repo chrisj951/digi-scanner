@@ -41,6 +41,7 @@ export function DiffScreen() {
   const differences = diffCards(cardsOf(local), cardsOf(onDrive));
   const onPhoneOnly = differences.filter(({ side }) => side === 'left').length;
   const isRenamed = local.name !== onDrive.name;
+  const isConverted = Boolean(local.isDeck) !== Boolean(onDrive.isDeck);
   return (
     <FlatList
       data={differences}
@@ -50,6 +51,11 @@ export function DiffScreen() {
         <View style={styles.header}>
           <Text style={styles.name}>{local.name}</Text>
           {isRenamed && <Text style={styles.text}>Name on Drive: {onDrive.name}</Text>}
+          {isConverted && (
+            <Text style={styles.text}>
+              On Drive, this is a {onDrive.isDeck ? 'deck' : 'collection'}.
+            </Text>
+          )}
           {differences.length > 0 && (
             <>
               <Text style={styles.phone}>+ Only on this phone: {formatCards(onPhoneOnly)}</Text>
@@ -65,7 +71,9 @@ export function DiffScreen() {
       }
       ListEmptyComponent={
         <Text style={styles.text}>
-          {isRenamed ? 'The cards are the same, in the same order.' : 'There are no differences.'}
+          {isRenamed || isConverted
+            ? 'The cards are the same, in the same order.'
+            : 'There are no differences.'}
         </Text>
       }
       renderItem={({ item: { side, position, card } }) => {

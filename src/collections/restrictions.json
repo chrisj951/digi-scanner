@@ -1,0 +1,86 @@
+{
+  "source": "https://world.digimoncard.com/rule/restriction_card/",
+  "effective": "2026-09-01",
+  "limits": {
+    "0": {
+      "BT5-109": "Mega Digimon Fusion!",
+      "BT2-090": "Matt Ishida",
+      "EX5-065": "Sayo & Koh",
+      "BT15-003": "Nyaromon"
+    },
+    "1": {
+      "EX1-066": "Analog Youth",
+      "EX8-012": "Growlmon (X Antibody)",
+      "BT14-033": "Patamon",
+      "BT23-032": "Shakkoumon",
+      "BT3-092": "MaloMyotismon",
+      "BT10-080": "SkullBaluchimon",
+      "EX5-059": "Dobermon (X Antibody)",
+      "EX5-061": "Cerberusmon (X Antibody)",
+      "BT1-090": "Gravity Crush",
+      "BT6-104": "Parabolic Junk",
+      "BT13-110": "Royal Knights of the Purge",
+      "BT16-011": "Garudamon (X Antibody)",
+      "EX3-057": "Growlmon",
+      "EX4-006": "Guilmon",
+      "EX1-021": "MetalGarurumon",
+      "BT19-040": "Sakuyamon",
+      "EX2-070": "Digivolution Plug-In S",
+      "BT4-111": "Jack Raid",
+      "BT17-069": "Fenriloogamon",
+      "BT4-104": "Blinding Ray",
+      "P-029": "Agunimon",
+      "P-030": "Lobomon",
+      "BT11-033": "MirageGaogamon",
+      "ST9-09": "Stingmon",
+      "EX4-030": "Kuzuhamon",
+      "P-123": "Ukkomon",
+      "P-130": "Lui Ohwada",
+      "BT15-057": "Numemon (X Antibody)",
+      "BT9-098": "Awakening of the Golden Knight",
+      "ST2-13": "Hammer Spark",
+      "BT14-084": "T.K. Takaishi",
+      "BT14-002": "Bukamon",
+      "BT15-102": "Apocalymon",
+      "EX5-015": "Gabumon (X Antibody)",
+      "EX5-018": "Garurumon (X Antibody)",
+      "EX5-062": "Anubismon",
+      "BT13-012": "GeoGreymon",
+      "BT2-069": "Gabumon",
+      "BT7-069": "Eyesmon: Scatter Mode",
+      "BT3-054": "Blossomon",
+      "EX2-039": "Impmon",
+      "P-008": "WereGarurumon",
+      "P-025": "GranKuwagamon",
+      "BT11-064": "Greymon (X Antibody)",
+      "BT7-107": "Calling From the Darkness",
+      "BT10-009": "Shoutmon X4",
+      "BT7-038": "JetSilphymon",
+      "BT7-064": "DoruGreymon",
+      "BT2-047": "Argomon",
+      "BT3-103": "Hidden Potential Discovered!",
+      "BT6-100": "Reinforcing Memory Boost!",
+      "EX1-068": "Ice Wall!",
+      "BT7-072": "Eyesmon"
+    }
+  },
+  "bannedPairs": [
+    {
+      "a": {
+        "EX2-007": "Mother D-Reaper"
+      },
+      "b": {
+        "EX7-064": "Shoto Kazama"
+      }
+    },
+    {
+      "a": {
+        "BT20-037": "Chaosmon: Valdur Arm"
+      },
+      "b": {
+        "BT17-035": "Taomon",
+        "EX8-037": "Sakuyamon (X Antibody)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+import { useMemo, type ReactElement } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+
+import type { Card } from '../cards/types.ts';
+import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import type { Collection, CollectionChange } from '../collections/collection.ts';
+import { RESTRICTIONS_DATE } from '../collections/copyLimits.ts';
+import {
+  DECK_SIZE,
+  findRefusal,
+  isValidDeck,
+  MAX_DIGI_EGGS,
+  readDeck,
+  type Deck,
+} from '../collections/deck.ts';
+import { DeckRow } from './DeckRow';
+import { formatCards } from './formatCount.ts';
+import { Notice } from './Notice';
+
+type Props = {
+  collection: Collection;
+  header: ReactElement;
+  onOpen: (card: Card) => void;
+  onChange: (change: CollectionChange) => void;
+};
+
+/** Lists each card of a deck once, sorted and with its number of copies. */
+export function DeckList({ collection, header, onOpen, onChange }: Props) {
+  const catalogState = useCardCatalog();
+  const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
+  const { scans } = collection;
+  // The rules depend on what kind of cards these are.
+  const { deck, refusals } = useMemo(() => {
+    if (!catalog) return { deck: null, refusals: null };
+    const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
+    const read = readDeck({ scans }, findDetails);
+    return {
+      deck: read,
+      refusals: new Map(
+        read.entries.map(({ card }) => [card.number, findRefusal(read, card, findDetails)]),
+      ),
+    };
+  }, [scans, catalog]);
+
+  return (
+    <FlatList
+      data={deck?.entries}
+      keyExtractor={({ card }) => card.number}
+      contentContainerStyle={styles.list}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          {header}
+          {deck && <DeckSummary deck={deck} />}
+          {catalogState.status === 'loading' && <Notice message="Loading card list…" />}
+          {catalogState.status === 'error' && (
+            <Notice
+              message="Could not download the card list. Check your connection."
+              action={{ label: 'Try again', onPress: catalogState.retry }}
+            />
+          )}
+        </View>
+      }
+      renderItem={({ item: { card, count, problem } }) => (
+        <DeckRow
+          card={card}
+          count={count}
+          problem={problem}
+          canAdd={!refusals!.get(card.number)}
+          onOpen={() => onOpen(card)}
+          onAdd={() => onChange({ type: 'scanned', card })}
+          onRemove={() => {
+            const scan = scans.filter((other) => other.card.number === card.number).at(-1)!;
+            onChange({ type: 'removed', scanId: scan.id });
+          }}
+        />
+      )}
+    />
+  );
+}
+
+function DeckSummary({ deck }: { deck: Deck }) {
+  const { entries, mainCount, digiEggCount, unknownCount } = deck;
+  return (
+    <View style={styles.summary}>
+      <Text style={[styles.text, mainCount > DECK_SIZE && styles.wrong]}>
+        Main deck: {mainCount} of {DECK_SIZE} cards
+      </Text>
+      <Text style={[styles.text, digiEggCount > MAX_DIGI_EGGS && styles.wrong]}>
+        Digi-Eggs: {digiEggCount} of at most {MAX_DIGI_EGGS}
+      </Text>
+      {entries.some(({ problem }) => problem) && (
+        <Text style={[styles.text, styles.wrong]}>The cards in red are not allowed like this.</Text>
+      )}
+      {unknownCount > 0 && (
+        <Text style={styles.text}>
+          {formatCards(unknownCount)} without details, counted in the main deck. Refresh the card
+          list in Settings.
+        </Text>
+      )}
+      <Text style={styles.text}>
+        {isValidDeck(deck) ? 'This deck is valid.' : 'This deck is not valid yet.'}
+      </Text>
+      <Text style={styles.text}>Bans and restrictions as of {RESTRICTIONS_DATE}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { padding: 20 },
+  header: { gap: 8, marginBottom: 8 },
+  summary: { gap: 4 },
+  text: { color: '#b8c0cc', fontSize: 16 },
+  wrong: { color: '#ff9a8a' },
+});

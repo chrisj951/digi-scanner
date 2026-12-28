@@ -7,15 +7,17 @@ import type { CardCatalog } from '../cards/CardCatalog.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import {
-  countTopCopies,
+  countLastScanned,
   type Collection,
   type CollectionChange,
 } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { useDeckRules } from '../collections/useDeckRules.ts';
 import { CardCounter } from '../components/CardCounter';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
+import { RefusalMessage } from '../components/RefusalMessage';
 import { TextField } from '../components/TextField';
 
 export function AddCardScreen() {
@@ -28,17 +30,18 @@ export function AddCardScreen() {
 
 type Props = { collection: Collection; onChange: (change: CollectionChange) => void };
 
-/** Adds cards that are found by name or number to the top of a collection. */
+/** Adds cards that are found by name or number to a deck or to the top of a stack. */
 function CardAdder({ collection, onChange }: Props) {
   const catalogState = useCardCatalog();
-  const { name, scans, lastScanned } = collection;
+  const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
+  const { change, refusal } = useDeckRules(collection, catalog, onChange);
+  const { name, scans, lastScanned, isDeck } = collection;
 
   /** Until then, the last scanned card is one that was not chosen here. */
   const [hasAdded, setHasAdded] = useState(false);
 
   function add(card: Card) {
-    onChange({ type: 'scanned', card });
-    setHasAdded(true);
+    if (change({ type: 'scanned', card })) setHasAdded(true);
   }
 
   function renderSearch() {
@@ -51,7 +54,13 @@ function CardAdder({ collection, onChange }: Props) {
         />
       );
     }
-    return <CardSearch catalog={catalogState.catalog} onSelect={add} />;
+    return (
+      <CardSearch
+        catalog={catalogState.catalog}
+        hint={`The card you choose is added ${isDeck ? 'to the deck' : 'on top of the stack'}.`}
+        onSelect={add}
+      />
+    );
   }
 
   return (
@@ -63,19 +72,20 @@ function CardAdder({ collection, onChange }: Props) {
       {hasAdded && lastScanned && (
         <CardCounter
           card={lastScanned}
-          count={countTopCopies(collection)}
-          onAdd={() => onChange({ type: 'copyAdded' })}
-          onRemove={() => onChange({ type: 'copyRemoved' })}
+          count={countLastScanned(collection)}
+          onAdd={() => change({ type: 'copyAdded' })}
+          onRemove={() => change({ type: 'copyRemoved' })}
         />
       )}
+      <RefusalMessage refusal={refusal} />
       {renderSearch()}
     </View>
   );
 }
 
-type CardSearchProps = { catalog: CardCatalog; onSelect: (card: Card) => void };
+type CardSearchProps = { catalog: CardCatalog; hint: string; onSelect: (card: Card) => void };
 
-function CardSearch({ catalog, onSelect }: CardSearchProps) {
+function CardSearch({ catalog, hint, onSelect }: CardSearchProps) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const cards = useMemo(() => catalog.search(query), [catalog, query]);
@@ -105,7 +115,7 @@ function CardSearch({ catalog, onSelect }: CardSearchProps) {
         ListEmptyComponent={
           <Text style={styles.hint}>
             {query.trim() === ''
-              ? 'The card you choose is added on top of the stack.'
+              ? hint
               : 'No matching card. New cards may need a refresh of the card list in Settings.'}
           </Text>
         }

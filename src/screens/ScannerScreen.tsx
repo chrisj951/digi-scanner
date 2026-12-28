@@ -6,11 +6,12 @@ import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera
 
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import {
-  countTopCopies,
+  countLastScanned,
   type Collection,
   type CollectionChange,
 } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { useDeckRules } from '../collections/useDeckRules.ts';
 import { useRecordScans } from '../collections/useRecordScans.ts';
 import { BottomBar } from '../components/BottomBar';
 import { Button } from '../components/Button';
@@ -18,6 +19,7 @@ import { CardCounter } from '../components/CardCounter';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
+import { RefusalMessage } from '../components/RefusalMessage';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { useCardIdentifier } from '../scanner/useCardIdentifier.ts';
 
@@ -31,7 +33,7 @@ export function ScannerScreen() {
 
 type Props = { collection: Collection; onChange: (change: CollectionChange) => void };
 
-/** Adds the cards that the camera sees to the top of a collection. */
+/** Adds the cards that the camera sees to a deck or to the top of a stack. */
 function CollectionScanner({ collection, onChange }: Props) {
   // Nobody touches the phone while placing cards, so it would lock itself.
   useKeepAwake('scanning');
@@ -40,13 +42,13 @@ function CollectionScanner({ collection, onChange }: Props) {
   const device = useCameraDevice('back');
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const catalogState = useCardCatalog();
-  const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(
-    catalogState.status === 'ready' ? catalogState.catalog : null,
-  );
-  useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, onChange);
+  const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
+  const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
+  const { change, refusal } = useDeckRules(collection, catalog, onChange);
+  useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
 
-  const start = useRef(() => onChange({ type: 'scanningStarted' }));
-  useEffect(() => start.current(), []);
+  const start = useRef(() => change({ type: 'scanningStarted' }));
+  useEffect(() => void start.current(), []);
 
   useEffect(() => {
     if (canRequestPermission) void requestPermission();
@@ -57,9 +59,9 @@ function CollectionScanner({ collection, onChange }: Props) {
     return (
       <CardCounter
         card={collection.lastScanned}
-        count={countTopCopies(collection)}
-        onAdd={() => onChange({ type: 'copyAdded' })}
-        onRemove={() => onChange({ type: 'copyRemoved' })}
+        count={countLastScanned(collection)}
+        onAdd={() => change({ type: 'copyAdded' })}
+        onRemove={() => change({ type: 'copyRemoved' })}
       />
     );
   }
@@ -89,6 +91,7 @@ function CollectionScanner({ collection, onChange }: Props) {
     }
     return (
       <View style={styles.status}>
+        <RefusalMessage refusal={refusal} />
         {renderLastScanned()}
         <View style={styles.footer}>
           <Text style={styles.total}>
