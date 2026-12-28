@@ -1,3 +1,31 @@
+# Digi Scanner
+
+An app that scans physical Digimon cards while they are stacked, and remembers where each card lies in the stack. Android is the target. iOS should keep building, but nobody can test it. `README.md` covers setup and architecture; read it first.
+
+## Rules that are easy to break
+
+- **Order is the product.** A collection's `scans` mirror the physical stack: position 1 was scanned first and lies at the bottom. Cards are only ever added on top. Lists may remove a scan, but never add, sort or group. On the camera screen, + and − only affect the run of identical cards on top.
+- **Leave `src/scanner` alone** unless the task is about card detection. Its thresholds were tuned on recordings of real stacks. If you do change it, `npm run test:recordings` must still pass.
+- **No emulator or video runs to test detection.** They are slow; the unit tests and recordings cover it.
+- **Never lose collections.** They exist only on the user's phone. Keep the write-then-replace saving in `collectionStore.ts`, never overwrite data that could not be read, keep reading the existing format, and ask before replacing or deleting.
+- **Google Drive uses the `drive.file` scope only.** Don't request a broader one. It is untested with a real account and has no client IDs yet; update the note in `README.md` once that changes.
+- **Don't commit `recordings/card-list.json` or `.env.local`.** Republishing the card list is not cleared with its source. Check new recordings for text other than card numbers.
+
+## Where code goes
+
+- `src/app` holds routes only: one-line files that export a screen from `src/screens`.
+- Keep logic in plain TypeScript modules without React (`collection.ts`, `CardTracker.ts`), with hooks and screens as thin layers on top.
+- `src/cards`, `src/scanner`, `src/collections` and `src/drive` each hide their storage, network or native library. Screens don't call those directly.
+- Imports of `.ts` files include the extension, so Node can run them without a build (`scripts/replay-recordings.mjs`). Imports of `.tsx` files don't.
+- `react-native.config.js` leaves the Google library out of iOS, so load it on demand as `googleAccount.ts` does. Don't add its config plugin to `app.json`: it fails without iOS credentials.
+- Start simple. Add an abstraction when a second use needs it.
+
+## Before you are done
+
+Run `npm run typecheck`, `npm run lint` and `npm run test:coverage`. Coverage must stay at 100%. Screen tests render real routes with `expo-router/testing-library` and find elements by role and label. Tests run as iOS by default.
+
+New native dependencies, `app.json` and plugin changes need a rebuilt app. Say so, because reloading is not enough.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
@@ -66,7 +94,11 @@ For work on Expo apps or Expo Services, start with the `expo-overview` skill. If
 
 ## Package skills
 
-No package skills are available.
+Before using or modifying a package listed below, read its relevant skill for package-specific guidance.
+
+| Package | Skill | Read |
+| --- | --- | --- |
+| react-native-nitro-google-signin | react-native-nitro-google-signin | [node_modules/react-native-nitro-google-signin/skills/react-native-nitro-google-signin/SKILL.md](node_modules/react-native-nitro-google-signin/skills/react-native-nitro-google-signin/SKILL.md) |
 
 Run `npx @expo/agent-cli skills:sync` after changing dependencies to refresh this index. Run `npx @expo/agent-cli skills:list` to see available package skills.
 

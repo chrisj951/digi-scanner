@@ -333,6 +333,14 @@ describe('settings', () => {
     warn.mockRestore();
   });
 
+  test('lead to Google Drive', async () => {
+    await open('/settings');
+    await press('Open Google Drive');
+    expect(screen).toHavePathname('/drive');
+    // Tests run as iOS, where it is not available.
+    expect(screen.getByText(/Google Drive is not set up/)).toBeOnTheScreen();
+  });
+
   test('say when no card list was downloaded yet', async () => {
     jest.mocked(readSavedCards).mockResolvedValue(null);
     await open('/settings');

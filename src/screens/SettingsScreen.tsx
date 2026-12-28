@@ -1,9 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import type { StoredCards } from '../cards/cardStore.ts';
 import { useCardListRefresh, type RefreshStatus } from '../cards/useCardListRefresh.ts';
 import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
+import { formatDate } from '../components/formatDate.ts';
 
 const STATUS_MESSAGES: Record<RefreshStatus, string | null> = {
   idle: null,
@@ -13,12 +15,13 @@ const STATUS_MESSAGES: Record<RefreshStatus, string | null> = {
 };
 
 export function SettingsScreen() {
+  const router = useRouter();
   const { saved, status, refresh } = useCardListRefresh();
   const isRefreshing = status === 'refreshing';
   const message = STATUS_MESSAGES[status];
 
   return (
-    <View style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.screen}>
       <Text accessibilityRole="header" style={styles.heading}>
         Card list
       </Text>
@@ -40,18 +43,18 @@ export function SettingsScreen() {
           {message}
         </Text>
       )}
-    </View>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Google Drive
+      </Text>
+      <Text style={styles.text}>Save your collections to Google Drive, or load them from it.</Text>
+      <Button label="Open Google Drive" onPress={() => router.push('/drive')} />
+    </ScrollView>
   );
 }
 
 function describe(saved: StoredCards | null): string {
   if (!saved) return 'Not downloaded yet';
-  const date = new Date(saved.savedAt).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-  return `${formatCards(saved.cards.length)}, updated ${date}`;
+  return `${formatCards(saved.cards.length)}, updated ${formatDate(saved.savedAt)}`;
 }
 
 const styles = StyleSheet.create({

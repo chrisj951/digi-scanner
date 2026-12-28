@@ -2,16 +2,25 @@ import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
 type Props = {
   label: string;
+  /** Read aloud instead of the label, when the label alone is unclear. */
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
   variant?: 'primary' | 'secondary';
 };
 
-export function Button({ label, onPress, disabled = false, variant = 'primary' }: Props) {
+export function Button({
+  label,
+  accessibilityLabel,
+  onPress,
+  disabled = false,
+  variant = 'primary',
+}: Props) {
   const isPrimary = variant === 'primary';
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
       style={[

@@ -35,6 +35,21 @@ export function createCollection(id: string, name: string): Collection {
   return { id, name, scans: [], lastScanned: null, nextScanId: 1 };
 }
 
+/** Adds a collection, or replaces the one with the same id. Its name stays unique. */
+export function putCollection(collections: Collection[], added: Collection): Collection[] {
+  const takenNames = collections
+    .filter(({ id }) => id !== added.id)
+    .map(({ name }) => name.toLowerCase());
+  let name = added.name;
+  for (let copy = 2; takenNames.includes(name.toLowerCase()); copy++) {
+    name = `${added.name} (${copy})`;
+  }
+  const named = { ...added, name };
+  return collections.some(({ id }) => id === added.id)
+    ? collections.map((collection) => (collection.id === added.id ? named : collection))
+    : [...collections, named];
+}
+
 export function changeCollection(collection: Collection, change: CollectionChange): Collection {
   const { scans, lastScanned, nextScanId } = collection;
   const top = scans.at(-1);

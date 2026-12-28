@@ -3,6 +3,7 @@ import {
   countTopCopies,
   createCollection,
   findPositions,
+  putCollection,
   type CollectionChange,
 } from './collection';
 
@@ -78,4 +79,27 @@ test('continues from the card on top when scanning starts again', () => {
 test('finds the places of a card, counted from the bottom', () => {
   expect(findPositions(run(...scanned), agumon.number)).toEqual([1, 3]);
   expect(findPositions(run(...scanned), patamon.number)).toEqual([]);
+});
+
+describe('putting in a collection from elsewhere', () => {
+  const box1 = createCollection('1', 'Box 1');
+  const box2 = createCollection('2', 'Box 2');
+
+  test('adds a new one at the end', () => {
+    expect(putCollection([box1], box2)).toEqual([box1, box2]);
+  });
+
+  test('replaces the one with the same id in place', () => {
+    const newer = { ...box1, name: 'BOX 1' };
+    expect(putCollection([box1, box2], newer)).toEqual([newer, box2]);
+  });
+
+  test('keeps names unique', () => {
+    const other = createCollection('3', 'box 1');
+    const [, , first, second] = putCollection(putCollection([box1, box2], other), {
+      ...other,
+      id: '4',
+    });
+    expect([first.name, second.name]).toEqual(['box 1 (2)', 'box 1 (3)']);
+  });
 });
