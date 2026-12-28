@@ -87,7 +87,7 @@ Card names, numbers and details come from the [digimoncard.io](https://digimonca
 
 `CardCatalog.findDetails` returns what is printed on a card: its type, colors, level, DP, costs, attribute, traits, rarity, effects and keywords. `types.ts` describes them. Collections only store a card's number and name, so details are always looked up. They can be missing until the app has downloaded a list that has them. `digimonCardIoDetails.ts` cleans up what the API returns, but not its mistakes: a few cards lack a level or DP, digivolution costs beyond the first are missing, and no card has more than two colors.
 
-Card pictures come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their picture. Any other picture is loaded when it is shown. The newest cards and some special ones have no picture there.
+Card pictures come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their picture. The grid of pictures shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other picture is loaded when it is shown. The newest cards and some special ones have no picture there.
 
 ### Collections
 

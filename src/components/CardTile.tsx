@@ -1,7 +1,8 @@
-import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
-import { CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl } from '../cards/cardPhoto.ts';
+import { CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
+import { TilePhoto } from './TilePhoto';
 
 type Props = {
   card: Card;
@@ -43,11 +44,7 @@ export function CardTile({
           {card.name}
         </Text>
         <Text style={styles.number}>{card.number}</Text>
-        <Image
-          source={{ uri: cardPhotoUrl(card.number) }}
-          resizeMode="cover"
-          style={StyleSheet.absoluteFill}
-        />
+        <TilePhoto key={card.number} number={card.number} />
       </View>
       <Text style={[styles.caption, problem && styles.wrongText]}>{caption}</Text>
       {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}

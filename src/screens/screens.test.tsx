@@ -54,7 +54,10 @@ jest.mock('../scanner/useCardIdentifier', () => {
   };
 });
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
-jest.mock('../cards/preloadCardPhotos', () => ({ preloadCardPhotos: jest.fn() }));
+jest.mock('../cards/preloadCardPhotos', () => ({
+  preloadCardPhotos: jest.fn(),
+  loadCardPhoto: async () => true,
+}));
 jest.mock('../cards/cardStore', () => ({ readSavedCards: jest.fn(), refreshCards: jest.fn() }));
 jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),

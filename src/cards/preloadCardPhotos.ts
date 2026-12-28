@@ -4,33 +4,65 @@ import { cardPhotoUrl } from './cardPhoto.ts';
 
 /** Keeps a big collection from sending hundreds of requests at once. */
 const MAX_PARALLEL = 4;
+/** How long to wait before each new attempt, as the server may refuse when it is busy. */
+const RETRY_DELAYS_MS = [2_000, 10_000];
 
-/** Cards whose picture is waiting, loading or loaded since the app was started. */
-const requested = new Set<string>();
-const waiting: string[] = [];
+type Download = { cardNumber: string; finish: (isLoaded: boolean) => void; failures: number };
+
+/** Pictures that are waiting, loading or loaded since the app was started. */
+const photos = new Map<string, Promise<boolean>>();
+let waiting: Download[] = [];
 let loading = 0;
 
 /**
- * Downloads pictures in the background to the cache that `Image` reads from.
- * Pictures that are already in there are not downloaded again. Those that fail
- * are tried again the next time they are asked for.
+ * Downloads a picture to the cache that `Image` reads from, unless it is already in there. All
+ * copies of a card share one download. Resolves to whether there is a picture to show. One that
+ * failed is tried again the next time it is asked for.
  */
-export function preloadCardPhotos(cardNumbers: string[]): void {
-  for (const number of cardNumbers) {
-    if (requested.has(number)) continue;
-    requested.add(number);
-    waiting.push(number);
-  }
-  while (loading < MAX_PARALLEL && waiting.length > 0) void loadNext(waiting.shift()!);
+export function loadCardPhoto(cardNumber: string): Promise<boolean> {
+  // This picture is on screen, so it goes before those that are preloaded.
+  const isNext = (download: Download) => download.cardNumber === cardNumber;
+  waiting = [...waiting.filter(isNext), ...waiting.filter((other) => !isNext(other))];
+  return request(cardNumber);
 }
 
-async function loadNext(cardNumber: string): Promise<void> {
+/** Downloads pictures in the background, so that they are there once they are shown. */
+export function preloadCardPhotos(cardNumbers: string[]): void {
+  for (const cardNumber of cardNumbers) void request(cardNumber);
+}
+
+function request(cardNumber: string): Promise<boolean> {
+  let photo = photos.get(cardNumber);
+  if (!photo) {
+    photo = new Promise((finish) => waiting.push({ cardNumber, finish, failures: 0 }));
+    photos.set(cardNumber, photo);
+    startWaiting();
+  }
+  return photo;
+}
+
+function startWaiting(): void {
+  while (loading < MAX_PARALLEL && waiting.length > 0) void download(waiting.shift()!);
+}
+
+async function download(item: Download): Promise<void> {
   loading++;
   try {
-    await Image.prefetch(cardPhotoUrl(cardNumber));
+    await Image.prefetch(cardPhotoUrl(item.cardNumber));
+    item.finish(true);
   } catch {
-    requested.delete(cardNumber); // Offline, or there is no picture of this card.
+    // Offline, refused, or there is no picture of this card.
+    const delay = RETRY_DELAYS_MS[item.failures++];
+    if (delay === undefined) {
+      photos.delete(item.cardNumber);
+      item.finish(false);
+    } else {
+      setTimeout(() => {
+        waiting.push(item);
+        startWaiting();
+      }, delay);
+    }
   }
   loading--;
-  preloadCardPhotos([]);
+  startWaiting();
 }
