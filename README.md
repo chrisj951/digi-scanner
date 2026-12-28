@@ -56,7 +56,7 @@ npm run typecheck
 npm run lint
 ```
 
-`npm run test:recordings` replays your own recorded scanning sessions from the git-ignored `recordings/` folder. The format is described in `scripts/replay-recordings.mjs`.
+`npm run test:recordings` replays the recorded scanning sessions in `recordings/`. The format is described in `scripts/replay-recordings.mjs`.
 
 ## Card data
 

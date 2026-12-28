@@ -43,5 +43,5 @@ yarn-error.*
 # test coverage
 coverage/
 
-# personal scanning recordings, see scripts/replay-recordings.mjs
-/recordings/
+# downloaded card data, see scripts/replay-recordings.mjs
+/recordings/card-list.json

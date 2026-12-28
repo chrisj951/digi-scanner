@@ -2,8 +2,10 @@
  * Replays recorded scanning sessions through the real card detection and
  * compares the result with the cards that were actually placed.
  *
- * Recordings are personal and not committed. The recordings folder contains:
- * - card-list.json: all known cards, as [{ number, name }]
+ * The recordings folder contains:
+ * - card-list.json (optional, not committed): all known cards, as
+ *   [{ number, name }]. Without it, only the expected cards are known, so a
+ *   number misread as another card's goes unnoticed.
  * - any other .json file: { expected: [card number], reads: [[time, data]] },
  *   where data is a thumbnail in hexadecimal or [[text, x, y, width, height]].
  */
@@ -37,16 +39,14 @@ function replay(reads, catalog) {
   return counted;
 }
 
-if (!existsSync(new URL(CARD_LIST, folder))) {
-  console.log(`No recordings to replay: recordings/${CARD_LIST} is missing.`);
-  process.exit(1);
-}
-const catalog = new CardCatalog(read(CARD_LIST));
+const allCards = existsSync(new URL(CARD_LIST, folder)) ? read(CARD_LIST) : null;
+if (!allCards) console.log(`Without recordings/${CARD_LIST}, only the expected cards are known.`);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json') && name !== CARD_LIST);
 
 for (const name of names) {
   const { expected, reads } = read(name);
-  const counted = replay(reads, catalog);
+  const cards = allCards ?? expected.map((number) => ({ number, name: number }));
+  const counted = replay(reads, new CardCatalog(cards));
   const wrong = expected.findIndex((number, index) => number !== counted[index]);
   const isCorrect = wrong < 0 && counted.length === expected.length;
   console.log(`${isCorrect ? 'PASS' : 'FAIL'} ${name}: ${counted.length} of ${expected.length}`);
