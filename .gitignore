@@ -42,3 +42,6 @@ yarn-error.*
 
 # test coverage
 coverage/
+
+# personal scanning recordings, see scripts/replay-recordings.mjs
+/recordings/

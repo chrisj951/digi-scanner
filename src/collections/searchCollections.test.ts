@@ -1,0 +1,42 @@
+import type { Card } from '../cards/types';
+import { changeCollection, createCollection } from './collection';
+import { searchCollections } from './searchCollections';
+
+const agumon = { number: 'BT1-010', name: 'Agumon' };
+const otherAgumon = { number: 'ST1-03', name: 'Agumon' };
+const gabumon = { number: 'BT1-029', name: 'Gabumon' };
+
+const collectionOf = (name: string, ...cards: Card[]) =>
+  cards.reduce(
+    (collection, card) => changeCollection(collection, { type: 'scanned', card }),
+    createCollection(name, name),
+  );
+const collections = [
+  collectionOf('Box 1', otherAgumon, agumon, gabumon, agumon),
+  collectionOf('Box 2', agumon),
+  collectionOf('Empty'),
+];
+const search = (query: string) =>
+  searchCollections(collections, query).map(({ card, places }) => [
+    card.number,
+    places.map(({ collection, count }) => `${collection.name}: ${count}`),
+  ]);
+
+test('finds cards by name, with a count for each collection', () => {
+  expect(search(' agu')).toEqual([
+    ['BT1-010', ['Box 1: 2', 'Box 2: 1']],
+    ['ST1-03', ['Box 1: 1']],
+  ]);
+});
+
+test('sorts different cards by name', () => {
+  expect(search('mon').map(([number]) => number)).toEqual(['BT1-010', 'ST1-03', 'BT1-029']);
+});
+
+test.each(['BT1-029', 'bt1 029', 'bt1029', '029'])('finds a card by number: %s', (query) => {
+  expect(search(query)).toEqual([['BT1-029', ['Box 1: 1']]]);
+});
+
+test.each(['', '  ', '-', 'patamon'])('finds nothing for "%s"', (query) => {
+  expect(search(query)).toEqual([]);
+});

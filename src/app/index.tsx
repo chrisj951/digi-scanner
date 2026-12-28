@@ -1,1 +1,1 @@
-export { ScannerScreen as default } from '../screens/ScannerScreen';
+export { CollectionsScreen as default } from '../screens/CollectionsScreen';

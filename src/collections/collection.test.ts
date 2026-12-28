@@ -1,20 +1,22 @@
 import {
+  changeCollection,
   countTopCopies,
-  EMPTY_SESSION,
-  scanSessionReducer,
-  type ScanSessionAction,
-} from './scanSession';
+  createCollection,
+  findPositions,
+  type CollectionChange,
+} from './collection';
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const gabumon = { number: 'BT1-029', name: 'Gabumon' };
 const patamon = { number: 'BT1-048', name: 'Patamon' };
 
-const scanned: ScanSessionAction[] = [agumon, gabumon, agumon].map((card) => ({
+const scanned: CollectionChange[] = [agumon, gabumon, agumon].map((card) => ({
   type: 'scanned',
   card,
 }));
-const run = (...actions: ScanSessionAction[]) => actions.reduce(scanSessionReducer, EMPTY_SESSION);
-const names = (...actions: ScanSessionAction[]) => run(...actions).scans.map((s) => s.card.name);
+const empty = createCollection('box', 'Box 1');
+const run = (...actions: CollectionChange[]) => actions.reduce(changeCollection, empty);
+const names = (...actions: CollectionChange[]) => run(...actions).scans.map((s) => s.card.name);
 
 test('keeps every scan in order, each with its own id', () => {
   expect(run(...scanned).scans).toEqual([
@@ -39,7 +41,7 @@ test('ignores a correction of a card that was already removed', () => {
 });
 
 test('removes only the copies on top, and can add them back', () => {
-  const stack: ScanSessionAction[] = [agumon, gabumon, agumon, patamon, agumon, agumon].map(
+  const stack: CollectionChange[] = [agumon, gabumon, agumon, patamon, agumon, agumon].map(
     (card) => ({ type: 'scanned', card }),
   );
   const remove = { type: 'copyRemoved' } as const;
@@ -53,20 +55,27 @@ test('removes only the copies on top, and can add them back', () => {
     'Agumon',
     'Patamon',
   ]);
-  const restored = scanSessionReducer(removed, { type: 'copyAdded' });
+  const restored = changeCollection(removed, { type: 'copyAdded' });
   expect(countTopCopies(restored)).toBe(1);
   expect(restored.scans.at(-1)).toEqual({ id: 7, card: agumon });
 });
 
 test('has nothing to add or remove before the first scan', () => {
-  expect(run({ type: 'copyAdded' }, { type: 'copyRemoved' })).toEqual(EMPTY_SESSION);
-  expect(countTopCopies(EMPTY_SESSION)).toBe(0);
+  expect(run({ type: 'copyAdded' }, { type: 'copyRemoved' })).toEqual(empty);
+  expect(countTopCopies(empty)).toBe(0);
 });
 
 test('removes one scan and leaves its copies where they are', () => {
-  expect(names(...scanned, { type: 'removed', id: 1 })).toEqual(['Gabumon', 'Agumon']);
+  expect(names(...scanned, { type: 'removed', scanId: 1 })).toEqual(['Gabumon', 'Agumon']);
 });
 
-test('starts over when cleared', () => {
-  expect(run(...scanned, { type: 'cleared' })).toEqual(EMPTY_SESSION);
+test('continues from the card on top when scanning starts again', () => {
+  const session = run(...scanned, { type: 'removed', scanId: 3 }, { type: 'scanningStarted' });
+  expect(session.lastScanned).toEqual(gabumon);
+  expect(run({ type: 'scanningStarted' }).lastScanned).toBeNull();
+});
+
+test('finds the places of a card, counted from the bottom', () => {
+  expect(findPositions(run(...scanned), agumon.number)).toEqual([1, 3]);
+  expect(findPositions(run(...scanned), patamon.number)).toEqual([]);
 });

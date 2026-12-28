@@ -1,0 +1,106 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, SectionList, StyleSheet, Text, View } from 'react-native';
+
+import { searchCollections } from '../collections/searchCollections.ts';
+import { useCollections } from '../collections/CollectionsProvider';
+import { ActionBar } from '../components/ActionBar';
+import { Button } from '../components/Button';
+import { formatCards } from '../components/formatCount.ts';
+import { ListRow } from '../components/ListRow';
+import { TextField } from '../components/TextField';
+
+/** Lists all collections, or while searching, which of them contain a card. */
+export function CollectionsScreen() {
+  const [query, setQuery] = useState('');
+  const isSearching = query.trim() !== '';
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.search}>
+        <TextField
+          accessibilityLabel="Search cards"
+          placeholder="Search by card name or number"
+          value={query}
+          onChangeText={setQuery}
+          returnKeyType="search"
+        />
+      </View>
+      {isSearching ? <SearchResults query={query} /> : <CollectionList />}
+    </View>
+  );
+}
+
+function CollectionList() {
+  const router = useRouter();
+  const { collections } = useCollections();
+  return (
+    <>
+      <FlatList
+        data={collections}
+        keyExtractor={({ id }) => id}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <Text style={styles.empty}>No collections yet. Create one to start scanning.</Text>
+        }
+        renderItem={({ item: { id, name, scans } }) => (
+          <ListRow
+            title={name}
+            detail={formatCards(scans.length)}
+            onPress={() => router.push(`/collection/${id}`)}
+          />
+        )}
+      />
+      <ActionBar>
+        <View />
+        <Button label="New collection" onPress={() => router.push('/new')} />
+      </ActionBar>
+    </>
+  );
+}
+
+function SearchResults({ query }: { query: string }) {
+  const router = useRouter();
+  const { collections } = useCollections();
+  const sections = searchCollections(collections, query).map(({ card, places }) => ({
+    card,
+    data: places,
+  }));
+  return (
+    <SectionList
+      sections={sections}
+      keyExtractor={({ collection }) => collection.id}
+      contentContainerStyle={styles.list}
+      keyboardShouldPersistTaps="handled"
+      stickySectionHeadersEnabled={false}
+      ListEmptyComponent={
+        <Text style={styles.empty}>No matching card in any of your collections.</Text>
+      }
+      renderSectionHeader={({ section: { card } }) => (
+        <View style={styles.card}>
+          <Text style={styles.cardName}>{card.name}</Text>
+          <Text style={styles.cardNumber}>{card.number}</Text>
+        </View>
+      )}
+      renderItem={({ item: { collection, count }, section: { card } }) => (
+        <ListRow
+          title={collection.name}
+          detail={`${count}×`}
+          onPress={() =>
+            router.push(`/collection/${collection.id}/card/${encodeURIComponent(card.number)}`)
+          }
+        />
+      )}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  search: { paddingHorizontal: 20, paddingTop: 12 },
+  list: { paddingHorizontal: 20, paddingBottom: 20 },
+  empty: { color: '#b8c0cc', fontSize: 16, marginTop: 24 },
+  card: { marginTop: 24 },
+  cardName: { color: '#ffffff', fontSize: 20, fontWeight: '600' },
+  cardNumber: { color: '#ffb545', fontSize: 15, marginTop: 2 },
+});

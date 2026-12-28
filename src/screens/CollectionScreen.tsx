@@ -1,0 +1,79 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+
+import { useCollections } from '../collections/CollectionsProvider';
+import { ActionBar } from '../components/ActionBar';
+import { Button } from '../components/Button';
+import { formatCards } from '../components/formatCount.ts';
+import { MissingCollection } from '../components/MissingCollection';
+import { ScanRow } from '../components/ScanRow';
+
+/** Lists every card of a collection in the order they were scanned, like the physical stack. */
+export function CollectionScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { collections, change, remove } = useCollections();
+  const collection = collections.find((other) => other.id === id);
+  if (!collection) return <MissingCollection />;
+
+  const { name, scans } = collection;
+  const total = formatCards(scans.length);
+
+  function confirmDelete() {
+    Alert.alert(`Delete ${name}?`, `This removes the collection with ${total}.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          router.back();
+          remove(id);
+        },
+      },
+    ]);
+  }
+
+  return (
+    <View style={styles.screen}>
+      <Stack.Screen options={{ title: name }} />
+      <FlatList
+        data={scans}
+        keyExtractor={(scan) => String(scan.id)}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.total}>{total}</Text>
+            <Button
+              label="Rename"
+              variant="secondary"
+              onPress={() => router.push(`/collection/${id}/rename`)}
+            />
+          </View>
+        }
+        renderItem={({ item: scan, index }) => (
+          <ScanRow
+            position={index + 1}
+            card={scan.card}
+            onRemove={() => change(id, { type: 'removed', scanId: scan.id })}
+          />
+        )}
+      />
+      <ActionBar>
+        <Button label="Delete" variant="secondary" onPress={confirmDelete} />
+        <Button label="Scan cards" onPress={() => router.push(`/collection/${id}/scan`)} />
+      </ActionBar>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  list: { padding: 20 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  total: { color: '#b8c0cc', fontSize: 16 },
+});

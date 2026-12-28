@@ -1,21 +1,34 @@
-import { act, fireEvent, within } from '@testing-library/react-native';
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent } from '@testing-library/react-native';
+import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import { Alert, Linking } from 'react-native';
 
 import { CardCatalog } from '../cards/CardCatalog';
 import type { Card } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
+import { changeCollection, createCollection, type Collection } from '../collections/collection';
 
 type Detection = { card: Card | null; scanCount: number };
 
 const mockCamera = jest.fn();
 const mockRequestPermission = jest.fn();
 const mockIdentifier = jest.fn();
+const mockAwake = new Set<string>();
+const mockLoad = jest.fn();
+const mockSave = jest.fn();
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
 let mockCatalogState: CardCatalogState;
 
+jest.mock('expo-keep-awake', () => ({
+  useKeepAwake: (tag: string) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(() => {
+      mockAwake.add(tag);
+      return () => mockAwake.delete(tag);
+    }, [tag]);
+  },
+}));
 jest.mock('react-native-vision-camera', () => ({
   useCameraDevice: () => mockDevice,
   useCameraPermission: () => ({ ...mockPermission, requestPermission: mockRequestPermission }),
@@ -38,132 +51,210 @@ jest.mock('../scanner/useCardIdentifier', () => {
   };
 });
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
+jest.mock('../collections/collectionStore', () => ({
+  loadCollections: () => mockLoad(),
+  saveCollections: (collections: unknown) => mockSave(collections),
+}));
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const gabumon = { number: 'BT1-029', name: 'Gabumon' };
+const patamon = { number: 'BT1-048', name: 'Patamon' };
 const catalog = new CardCatalog([agumon, gabumon]);
 
-const openApp = () => renderRouter('./src/app');
+const collectionOf = (id: string, name: string, ...cards: Card[]) =>
+  cards.reduce(
+    (collection, card) => changeCollection(collection, { type: 'scanned', card }),
+    createCollection(id, name),
+  );
+const box1 = collectionOf('box1', 'Box 1', agumon, gabumon, agumon);
+const box2 = collectionOf('box2', 'Box 2', gabumon);
+
+const open = (initialUrl = '/') => renderRouter('./src/app', { initialUrl });
 let scanCount = 0;
 const scan = (card: Card) => act(async () => mockDetect({ card, scanCount: ++scanCount }));
-const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = (name: string | RegExp) => fireEvent.press(button(name));
+const savedCards = (name: string) =>
+  (mockSave.mock.lastCall![0] as Collection[])
+    .find((collection) => collection.name === name)
+    ?.scans.map(({ card }) => card.name);
 
 beforeEach(() => {
   jest.clearAllMocks();
   scanCount = 0;
+  mockLoad.mockReturnValue([box1, box2]);
+  mockSave.mockReset();
   mockDevice = { id: 'back' };
   mockPermission = { hasPermission: true, canRequestPermission: false };
   mockCatalogState = { status: 'ready', catalog };
 });
 
-describe('scanning', () => {
-  test('starts with the camera on and nothing scanned', async () => {
-    await openApp();
+describe('the list of collections', () => {
+  test('shows each collection with its size, and opens it', async () => {
+    await open();
+    expect(button(/Box 1.*3 cards/)).toBeOnTheScreen();
+    await press(/Box 2.*1 card/);
+    expect(screen).toHavePathname('/collection/box2');
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('leads from a new name to scanning, and from there to the collection', async () => {
+    mockLoad.mockReturnValue([]);
+    await open();
+    expect(screen.getByText(/No collections yet/)).toBeOnTheScreen();
+    await press('New collection');
+    await fireEvent.changeText(screen.getByLabelText('Collection name'), ' Binder ');
+    await press('Start scanning');
     expect(screen.getByText('Place a card in view of the camera')).toBeOnTheScreen();
-    expect(screen.getByText('0 scanned in total')).toBeOnTheScreen();
-    expect(mockIdentifier.mock.lastCall[0]).toBe(catalog);
-    expect(mockCamera).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        onRead: 'handleRead',
-        onThumbnail: 'handleThumbnail',
-      }),
-    );
-    expect(mockRequestPermission).not.toHaveBeenCalled();
+    await scan(agumon);
+    await press('Done');
+    expect(button('Remove card 1, Agumon')).toBeOnTheScreen();
+    expect(savedCards('Binder')).toEqual(['Agumon']);
+
+    await testRouter.back();
+    expect(screen).toHavePathname('/');
   });
 
-  test('counts the copies on top of the stack', async () => {
-    await openApp();
-    for (const card of [agumon, gabumon, agumon, agumon]) await scan(card);
-    expect(screen.getByLabelText('2 of Agumon')).toBeOnTheScreen();
-    expect(screen.getByText('4 scanned in total')).toBeOnTheScreen();
+  test('requires a name that is not used yet', async () => {
+    await open('/new');
+    const field = screen.getByLabelText('Collection name');
+    expect(button('Start scanning')).toBeDisabled();
+    await fireEvent.changeText(field, 'box 1');
+    expect(screen.getByText('You already have a collection with this name.')).toBeOnTheScreen();
+    await fireEvent(field, 'submitEditing');
+    expect(screen).toHavePathname('/new');
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('searching', () => {
+  const search = async (query: string) => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), query);
+  };
+
+  test('shows which collections have the card, and then its places', async () => {
+    await search('agumon');
+    expect(screen.queryByText('Box 2')).toBeNull();
+    await press(/Box 1.*2×/);
+    expect(screen).toHavePathname('/collection/box1/card/BT1-010');
+    expect(screen.getByText('Card 1')).toBeOnTheScreen();
+    expect(screen.getByText('2 cards on top of it')).toBeOnTheScreen();
+    expect(screen.getByText('Card 3')).toBeOnTheScreen();
+    expect(screen.getByText('0 cards on top of it')).toBeOnTheScreen();
+    expect(screen.queryByText('Card 2')).toBeNull();
   });
 
-  test('corrects a misread card', async () => {
-    await openApp();
-    await scan(gabumon);
-    await act(async () => mockDetect({ card: agumon, scanCount }));
+  test('says when no collection has the card', async () => {
+    await search('patamon');
+    expect(screen.getByText('No matching card in any of your collections.')).toBeOnTheScreen();
+  });
+
+  test('says when the card has left the collection', async () => {
+    await open('/collection/box2/card/BT1-010');
+    expect(screen.getByText('This card is not in Box 2.')).toBeOnTheScreen();
+  });
+});
+
+describe('a collection', () => {
+  test('lists every card in order and removes only the chosen one', async () => {
+    await open('/collection/box1');
+    expect(screen.getByText('3 cards')).toBeOnTheScreen();
+    await press('Remove card 1, Agumon');
+    expect(button('Remove card 1, Gabumon')).toBeOnTheScreen();
+    expect(button('Remove card 2, Agumon')).toBeOnTheScreen();
+    expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon']);
+    expect(savedCards('Box 2')).toEqual(['Gabumon']);
+  });
+
+  test('can be renamed, but not to a name that is taken', async () => {
+    await open('/collection/box1');
+    await press('Rename');
+    const field = screen.getByLabelText('Collection name');
+    expect(field.props.value).toBe('Box 1');
+    await fireEvent.changeText(field, 'Box 2');
+    expect(button('Save')).toBeDisabled();
+    await fireEvent.changeText(field, 'BOX 1 ');
+    await press('Save');
+    expect(screen).toHavePathname('/collection/box1');
+    expect(mockSave).toHaveBeenLastCalledWith([{ ...box1, name: 'BOX 1' }, box2]);
+  });
+
+  test('is deleted only after confirmation', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await open();
+    await press(/Box 1/);
+    await press('Delete');
+    expect(mockSave).not.toHaveBeenCalled();
+    const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!;
+    await act(async () => confirm.onPress!());
+    expect(screen).toHavePathname('/');
+    expect(screen.queryByText('Box 1')).toBeNull();
+    expect(mockSave).toHaveBeenLastCalledWith([box2]);
+  });
+
+  test.each([
+    '/collection/gone',
+    '/collection/gone/rename',
+    '/collection/gone/scan',
+    '/collection/gone/card/BT1-010',
+  ])(
+    'may no longer exist: %s',
+    async (url) => {
+      await open(url);
+      expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
+    },
+  );
+});
+
+describe('scanning', () => {
+  test('adds cards on top of an existing collection, skipping the top card in view', async () => {
+    await open('/collection/box1');
+    await press('Scan cards');
     expect(screen.getByLabelText('1 of Agumon')).toBeOnTheScreen();
-    expect(screen.getByText('1 scanned in total')).toBeOnTheScreen();
+    expect(mockIdentifier.mock.lastCall![0]).toBe(catalog);
+    expect(mockCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onRead: 'handleRead', onThumbnail: 'handleThumbnail' }),
+    );
+    await scan(agumon);
+    expect(screen.getByText('Box 1: 3 cards')).toBeOnTheScreen();
+    await scan(gabumon);
+    expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon', 'Agumon', 'Gabumon']);
+  });
+
+  test('keeps the screen on, but only while scanning', async () => {
+    await open('/collection/box1');
+    expect(mockAwake).not.toContain('scanning');
+    await press('Scan cards');
+    expect(mockAwake).toContain('scanning');
+    await press('Done');
+    expect(mockAwake).not.toContain('scanning');
   });
 
   test('lets only the copies on top be changed by hand', async () => {
-    await openApp();
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box/scan');
+    expect(screen.getByText('Place a card in view of the camera')).toBeOnTheScreen();
     for (const card of [agumon, gabumon, agumon]) await scan(card);
     await press('Remove one Agumon');
     expect(screen.getByLabelText('0 of Agumon')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Remove one Agumon' })).toBeDisabled();
-    expect(screen.getByText('2 scanned in total')).toBeOnTheScreen();
-
+    expect(button('Remove one Agumon')).toBeDisabled();
     await press('Add one Agumon');
     await press('Add one Agumon');
     expect(screen.getByLabelText('2 of Agumon')).toBeOnTheScreen();
-    expect(screen.getByText('4 scanned in total')).toBeOnTheScreen();
-  });
-});
-
-describe('the list of scanned cards', () => {
-  async function openList(...cards: Card[]) {
-    await openApp();
-    for (const card of cards) await scan(card);
-    await press('Done');
-  }
-  /** The camera screen stays mounted below, so look only at the visible list. */
-  const list = () => within(screen.getByTestId('scanned-cards'));
-  const names = () => list().getAllByText(/mon$/).map((element) => element.props.children);
-
-  test('shows every card in the order it was scanned', async () => {
-    await openList(gabumon, agumon, gabumon);
-    expect(screen).toHavePathname('/scanned');
-    expect(names()).toEqual(['Gabumon', 'Agumon', 'Gabumon']);
-    expect(list().getByText('3 cards')).toBeOnTheScreen();
+    expect(savedCards('Box')).toEqual(['Agumon', 'Gabumon', 'Agumon', 'Agumon']);
   });
 
-  test('removes just the chosen card and renumbers the rest', async () => {
-    await openList(gabumon, agumon, gabumon);
-    await fireEvent.press(list().getByRole('button', { name: 'Remove card 1, Gabumon' }));
-    expect(names()).toEqual(['Agumon', 'Gabumon']);
-    expect(list().getByRole('button', { name: 'Remove card 2, Gabumon' })).toBeOnTheScreen();
-    expect(list().queryByRole('button', { name: /Add/ })).toBeNull();
+  test('corrects a misread card', async () => {
+    await open('/collection/box2/scan');
+    await scan(patamon);
+    await act(async () => mockDetect({ card: agumon, scanCount }));
+    expect(savedCards('Box 2')).toEqual(['Gabumon', 'Agumon']);
   });
 
-  test('is not changed by cards that are detected while it is open', async () => {
-    await openList(agumon);
-    await scan(gabumon);
-    expect(names()).toEqual(['Agumon']);
-  });
-
-  test('says when it is empty', async () => {
-    await openList();
-    expect(screen.getByText('No cards scanned yet.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'New session' })).toBeDisabled();
-  });
-
-  test('keeps the session when scanning continues', async () => {
-    await openList(agumon);
-    expect(list().getByText('1 card')).toBeOnTheScreen();
-    await press('Keep scanning');
-    expect(screen).toHavePathname('/');
-    await scan(agumon);
-    expect(screen.getByLabelText('2 of Agumon')).toBeOnTheScreen();
-  });
-
-  test('starts a new session only after confirmation', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await openList(agumon);
-    await press('New session');
-    expect(names()).toEqual(['Agumon']);
-
-    const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Clear list')!;
-    await act(async () => confirm.onPress!());
-    expect(screen).toHavePathname('/');
-    expect(screen.getByText('0 scanned in total')).toBeOnTheScreen();
-  });
-});
-
-describe('when scanning is not possible', () => {
   test('asks for camera access on launch, and again on request', async () => {
     mockPermission = { hasPermission: false, canRequestPermission: true };
-    await openApp();
+    await open('/collection/box1/scan');
     expect(mockRequestPermission).toHaveBeenCalledTimes(1);
     expect(mockCamera).not.toHaveBeenCalled();
     await press('Allow camera');
@@ -173,30 +264,54 @@ describe('when scanning is not possible', () => {
   test('links to settings when camera access was denied', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
     mockPermission = { hasPermission: false, canRequestPermission: false };
-    await openApp();
+    await open('/collection/box1/scan');
     await press('Open settings');
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
   test('explains when there is no back camera', async () => {
     mockDevice = undefined;
-    await openApp();
+    await open('/collection/box1/scan');
     expect(screen.getByText('No back camera was found on this device.')).toBeOnTheScreen();
     expect(mockCamera).not.toHaveBeenCalled();
   });
 
   test('shows that the card list is loading', async () => {
     mockCatalogState = { status: 'loading' };
-    await openApp();
+    await open('/collection/box1/scan');
     expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
-    expect(mockIdentifier.mock.lastCall[0]).toBeNull();
+    expect(mockIdentifier.mock.lastCall![0]).toBeNull();
   });
 
   test('offers a retry when the card list fails to download', async () => {
     const retry = jest.fn();
     mockCatalogState = { status: 'error', retry };
-    await openApp();
+    await open('/collection/box1/scan');
     await press('Try again');
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('storage problems', () => {
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => {}));
+
+  test('never overwrites collections that cannot be read', async () => {
+    mockLoad.mockImplementation(() => {
+      throw new Error('Damaged');
+    });
+    await open();
+    expect(screen.getByText(/could not be read/)).toBeOnTheScreen();
+    expect(screen.queryByText('New collection')).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('warns when a change could not be saved', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockSave.mockImplementation(() => {
+      throw new Error('Disk full');
+    });
+    await open('/collection/box1');
+    await press('Remove card 1, Agumon');
+    expect(alert).toHaveBeenCalledWith('Could not save', expect.any(String));
   });
 });

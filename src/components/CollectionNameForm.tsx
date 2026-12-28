@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button } from './Button';
+import { TextField } from './TextField';
+
+type Props = {
+  initialName?: string;
+  /** Names of the other collections, which can't be used again. */
+  takenNames: string[];
+  submitLabel: string;
+  onSubmit: (name: string) => void;
+};
+
+export function CollectionNameForm({ initialName = '', takenNames, submitLabel, onSubmit }: Props) {
+  const [text, setText] = useState(initialName);
+  const name = text.trim();
+  const isTaken = takenNames.some((taken) => taken.toLowerCase() === name.toLowerCase());
+  const isValid = name !== '' && !isTaken;
+
+  function submit() {
+    if (isValid) onSubmit(name);
+  }
+
+  return (
+    <View style={styles.form}>
+      <TextField
+        accessibilityLabel="Collection name"
+        placeholder="Name, for example Box 1"
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={submit}
+        autoFocus
+        maxLength={60}
+      />
+      {isTaken && <Text style={styles.error}>You already have a collection with this name.</Text>}
+      <Button label={submitLabel} onPress={submit} disabled={!isValid} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: { padding: 20, gap: 16 },
+  error: { color: '#ff9a8a', fontSize: 15 },
+});

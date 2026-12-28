@@ -1,11 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { ScanSessionProvider } from '../session/ScanSessionProvider';
+import { CollectionsProvider } from '../collections/CollectionsProvider';
 
 export default function RootLayout() {
   return (
-    <ScanSessionProvider>
+    <CollectionsProvider>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: '#10141c' },
@@ -13,10 +13,14 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: '#10141c' },
         }}
       >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="scanned" options={{ title: 'Scanned cards' }} />
+        <Stack.Screen name="index" options={{ title: 'Collections' }} />
+        <Stack.Screen name="new" options={{ title: 'New collection' }} />
+        <Stack.Screen name="collection/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
+        <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />
+        <Stack.Screen name="collection/[id]/card/[number]" options={{ title: '' }} />
       </Stack>
       <StatusBar style="light" />
-    </ScanSessionProvider>
+    </CollectionsProvider>
   );
 }

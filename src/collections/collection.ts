@@ -1,0 +1,83 @@
+import type { Card } from '../cards/types.ts';
+
+/** One physical card in a stack. */
+export type Scan = { id: number; card: Card };
+
+/** A labeled physical stack of cards. */
+export type Collection = {
+  id: string;
+  name: string;
+  /** Every card in order, so a scan's position is its place in the stack. */
+  scans: Scan[];
+  /** The card scanned last. It stays selected even if its scans are removed. */
+  lastScanned: Card | null;
+  nextScanId: number;
+};
+
+/**
+ * Cards are only ever added on top, as anywhere else would no longer match the
+ * physical stack.
+ */
+export type CollectionChange =
+  | { type: 'renamed'; name: string }
+  /** Continues from the card that is on top now. */
+  | { type: 'scanningStarted' }
+  | { type: 'scanned'; card: Card }
+  /** The last scan turned out to be a different card. */
+  | { type: 'corrected'; from: Card; to: Card }
+  /** Adds another copy of the last scanned card. */
+  | { type: 'copyAdded' }
+  /** Removes a copy of the last scanned card, but only from the top of the stack. */
+  | { type: 'copyRemoved' }
+  | { type: 'removed'; scanId: number };
+
+export function createCollection(id: string, name: string): Collection {
+  return { id, name, scans: [], lastScanned: null, nextScanId: 1 };
+}
+
+export function changeCollection(collection: Collection, change: CollectionChange): Collection {
+  const { scans, lastScanned, nextScanId } = collection;
+  const top = scans.at(-1);
+  switch (change.type) {
+    case 'renamed':
+      return { ...collection, name: change.name };
+    case 'scanningStarted':
+      return { ...collection, lastScanned: top?.card ?? null };
+    case 'scanned':
+      return {
+        ...collection,
+        scans: [...scans, { id: nextScanId, card: change.card }],
+        lastScanned: change.card,
+        nextScanId: nextScanId + 1,
+      };
+    case 'corrected':
+      // The wrong card may have been removed by hand already.
+      if (top?.card.number !== change.from.number) return collection;
+      return {
+        ...collection,
+        scans: [...scans.slice(0, -1), { ...top, card: change.to }],
+        lastScanned: change.to,
+      };
+    case 'copyAdded':
+      return lastScanned
+        ? changeCollection(collection, { type: 'scanned', card: lastScanned })
+        : collection;
+    case 'copyRemoved':
+      return countTopCopies(collection) > 0
+        ? { ...collection, scans: scans.slice(0, -1) }
+        : collection;
+    case 'removed':
+      return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
+  }
+}
+
+/** How many copies of the last scanned card lie on top, up to the first other card. */
+export function countTopCopies({ scans, lastScanned }: Collection): number {
+  const lastOther = scans.map(({ card }) => card.number !== lastScanned?.number).lastIndexOf(true);
+  return scans.length - 1 - lastOther;
+}
+
+/** The places of a card in the stack, where 1 was scanned first and lies at the bottom. */
+export function findPositions({ scans }: Collection, cardNumber: string): number[] {
+  return scans.flatMap(({ card }, index) => (card.number === cardNumber ? [index + 1] : []));
+}
