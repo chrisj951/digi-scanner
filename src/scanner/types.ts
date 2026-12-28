@@ -12,3 +12,6 @@ export type TextLine = {
 
 /** A card number that was recognized, and the line it was found in. */
 export type Sighting = { card: Card; line: TextLine };
+
+/** A tiny grayscale version of a camera frame: the brightness (0-255) of each cell. */
+export type Thumbnail = number[];

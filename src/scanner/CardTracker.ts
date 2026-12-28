@@ -1,29 +1,18 @@
 import type { Card } from '../cards/types.ts';
-import { CopyDetector } from './CopyDetector.ts';
-import { distance, findNearest, heightOf, reachOf } from './geometry.ts';
+import { distance } from './geometry.ts';
+import type { Scene } from './PlacementDetector.ts';
 import type { Sighting, TextLine } from './types.ts';
 
-/** Reads of a card in one place needed before it counts as scanned. */
+/** Equal reads needed to be sure of a number. */
 const READS_TO_CONFIRM = 2;
-/**
- * How long a different number must be read while the rest of the card's text is
- * unchanged. That is usually the same card with its number misread.
- */
-const CONFIRM_CHANGED_NUMBER_MS = 1000;
-/** How long a card that was just counted may still be sliding into place. */
-const SETTLING_MS = 700;
-/** How long a card must be unreadable before it counts as taken away. */
-const GONE_AFTER_MS = 350;
-/** How long the rest of a card's text can vouch for it without its number. */
-const MAX_WITHOUT_NUMBER_MS = 2000;
+/** Text recognition lags behind, so reads this soon may still show the previous card. */
+const READ_DELAY_MS = 200;
+/** For the same reason, reads this soon after the picture moves again still count. */
+const READ_GRACE_MS = 250;
+/** How long a new number must be read if no card was seen being placed. */
+const CONFIRM_UNPLACED_MS = 1000;
 /** How long a card stays displayed after it was last seen. */
 const HIDE_AFTER_MS = 1500;
-/** Text further than this from the number belongs to something else. About a card's width. */
-const CARD_SIZE_IN_LINE_HEIGHTS = 40;
-/** More than this share of the card's other text must still be in place to vouch for it. */
-const MIN_LANDMARK_SHARE = 1 / 2;
-/** Shorter lines are too common or unreliable to recognize a card by. */
-const MIN_LANDMARK_LENGTH = 4;
 
 export type ScanState = {
   /** The card in view, or null. */
@@ -32,144 +21,92 @@ export type ScanState = {
   scanCount: number;
 };
 
-type TrackedCard = {
+type CurrentCard = {
   card: Card;
   numberLine: TextLine;
-  /** The card's other text, used to recognize it while the number is unreadable. */
-  landmarks: TextLine[];
-  copies: CopyDetector;
-  isPresent: boolean;
-  countedAt: number;
+  /** All card numbers in view when this card was counted, including neighbors. */
+  knownNumbers: Set<string>;
+  /** Reads of this number while the card lay still. */
+  reads: number;
   lastSeenAt: number;
-  numberSeenAt: number;
 };
 
 /**
- * Follows the card in view across noisy reads and counts each new card.
- *
- * An identical copy has the same number, so it only counts as a new card if the
- * previous one left first (its text disappeared, or its number turned up
- * somewhere it could not have moved to), or if the copy was seen arriving.
+ * Counts each card once it lies still. A card that was placed always counts,
+ * even if it is identical to the previous one. It counts from the first read, as
+ * the next card may follow quickly; if that was a misread, it is corrected.
  */
 export class CardTracker {
-  private tracked: TrackedCard | null = null;
-  private pending: { sighting: Sighting; reads: number; since: number } | null = null;
+  private current: CurrentCard | null = null;
+  private pending: { number: string; reads: number; since: number } | null = null;
+  private countedPlacements = 0;
   private scanCount = 0;
 
   /** Records one read of the camera image and returns the resulting state. */
-  update(lines: TextLine[], sightings: Sighting[], now: number): ScanState {
-    if (this.tracked?.isPresent) this.follow(this.tracked, lines, sightings, now);
-    this.confirmNewCard(lines, sightings, now);
+  update(sightings: Sighting[], scene: Scene, now: number): ScanState {
+    const { still } = scene;
+    const isStill =
+      still !== null &&
+      now - still.since >= READ_DELAY_MS &&
+      now - still.until <= READ_GRACE_MS;
+    if (!isStill) this.pending = null;
+    else if (scene.placements > this.countedPlacements) this.countPlacedCard(sightings, scene, now);
+    else this.checkForOtherCard(sightings, now);
 
-    const isVisible = this.tracked !== null && now - this.tracked.lastSeenAt <= HIDE_AFTER_MS;
-    return { card: isVisible ? this.tracked!.card : null, scanCount: this.scanCount };
+    const { current } = this;
+    if (current && sightings.some(({ card }) => card.number === current.card.number)) {
+      current.lastSeenAt = now;
+      if (isStill) current.reads += 1;
+    }
+    const isVisible = current !== null && now - current.lastSeenAt <= HIDE_AFTER_MS;
+    return { card: isVisible ? current.card : null, scanCount: this.scanCount };
   }
 
-  /** Updates the tracked card's position, or marks it as gone. */
-  private follow(tracked: TrackedCard, lines: TextLine[], sightings: Sighting[], now: number) {
-    const reach = reachOf(tracked.numberLine);
-    const isSettling = now - tracked.countedAt < SETTLING_MS;
-    const sameNumbers = sightings
-      .filter(({ card }) => card.number === tracked.card.number)
-      .map(({ line }) => line);
-
-    const numberLine = findNearest(
-      sameNumbers,
-      tracked.numberLine,
-      isSettling ? Infinity : reach,
-    );
-    let hasCopyLanded = false;
-    if (isSettling) tracked.copies.learn(numberLine ?? tracked.numberLine, lines);
-    else {
-      hasCopyLanded = tracked.copies.update(
-        numberLine ?? tracked.numberLine,
-        numberLine !== null,
-        lines,
-        now,
-      );
-    }
-
-    if (numberLine) {
-      tracked.numberLine = numberLine;
-      tracked.landmarks = findLandmarks(lines, numberLine);
-      tracked.lastSeenAt = now;
-      tracked.numberSeenAt = now;
-      if (hasCopyLanded) this.count({ card: tracked.card, line: numberLine }, lines, now);
-      return;
-    }
-
-    if (now - tracked.numberSeenAt <= MAX_WITHOUT_NUMBER_MS) {
-      let landmarksSeen = 0;
-      const landmarks = tracked.landmarks.map((landmark) => {
-        const sameText = lines.filter((line) => line.text === landmark.text);
-        const match = findNearest(sameText, landmark, reach);
-        if (match) landmarksSeen += 1;
-        return match ?? landmark;
-      });
-      if (landmarksSeen > landmarks.length * MIN_LANDMARK_SHARE) {
-        tracked.landmarks = landmarks;
-        tracked.lastSeenAt = now;
-        return;
-      }
-    }
-
-    const isElsewhere = sameNumbers.length > 0;
-    if (isElsewhere || now - tracked.lastSeenAt >= GONE_AFTER_MS) tracked.isPresent = false;
+  private countPlacedCard(sightings: Sighting[], { placements }: Scene, now: number) {
+    if (sightings.length === 0) return;
+    const { current } = this;
+    // Without a new number, the placed card is a copy of the one it covers.
+    const placed =
+      this.findUnknown(sightings) ??
+      [...sightings].sort(
+        (a, b) => distance(a.line, current!.numberLine) - distance(b.line, current!.numberLine),
+      )[0];
+    this.setCurrent(placed, sightings, now);
+    this.countedPlacements = placements;
+    this.scanCount += 1;
   }
 
-  /** Counts a card once it has been read in the same place often enough. */
-  private confirmNewCard(lines: TextLine[], sightings: Sighting[], now: number) {
-    const candidate = sightings.find((sighting) => this.couldBeNew(sighting));
+  /** Handles a new number although nothing was placed since the last count. */
+  private checkForOtherCard(sightings: Sighting[], now: number) {
+    const candidate = this.findUnknown(sightings);
     if (!candidate) {
       this.pending = null;
       return;
     }
-
-    const isSettled =
-      this.pending?.sighting.card.number === candidate.card.number &&
-      distance(this.pending.sighting.line, candidate.line) <= reachOf(candidate.line);
-    const { reads, since } = isSettled ? this.pending! : { reads: 0, since: now };
-    this.pending = { sighting: candidate, reads: reads + 1, since };
+    const { number } = candidate.card;
+    const { reads, since } =
+      this.pending?.number === number ? this.pending : { reads: 0, since: now };
+    this.pending = { number, reads: reads + 1, since };
     if (this.pending.reads < READS_TO_CONFIRM) return;
 
-    const isTextUnchanged = this.tracked?.isPresent && this.tracked.lastSeenAt === now;
-    if (isTextUnchanged && now - since < CONFIRM_CHANGED_NUMBER_MS) return;
-
-    this.count(candidate, lines, now);
+    const wasMisread = this.current !== null && this.current.reads < READS_TO_CONFIRM;
+    if (!wasMisread && now - since < CONFIRM_UNPLACED_MS) return;
+    this.setCurrent(candidate, sightings, now);
+    if (!wasMisread) this.scanCount += 1;
   }
 
-  private count({ card, line }: Sighting, lines: TextLine[], now: number) {
-    this.tracked = {
+  private setCurrent({ card, line }: Sighting, sightings: Sighting[], now: number) {
+    this.current = {
       card,
       numberLine: line,
-      landmarks: findLandmarks(lines, line),
-      copies: new CopyDetector(),
-      isPresent: true,
-      countedAt: now,
+      knownNumbers: new Set(sightings.map((sighting) => sighting.card.number)),
+      reads: 0,
       lastSeenAt: now,
-      numberSeenAt: now,
     };
     this.pending = null;
-    this.scanCount += 1;
   }
 
-  private couldBeNew({ card, line }: Sighting): boolean {
-    if (!this.tracked?.isPresent) return true;
-    // While a card is present, only a different one in its place can replace it.
-    // Anything further away is a neighboring card.
-    return (
-      card.number !== this.tracked.card.number &&
-      distance(line, this.tracked.numberLine) <= reachOf(this.tracked.numberLine)
-    );
+  private findUnknown(sightings: Sighting[]): Sighting | undefined {
+    return sightings.find(({ card }) => !this.current?.knownNumbers.has(card.number));
   }
-}
-
-function findLandmarks(lines: TextLine[], numberLine: TextLine): TextLine[] {
-  const cardSize = heightOf(numberLine) * CARD_SIZE_IN_LINE_HEIGHTS;
-  return lines.filter(
-    (line) =>
-      line !== numberLine &&
-      line.text.length >= MIN_LANDMARK_LENGTH &&
-      distance(line, numberLine) <= cardSize,
-  );
 }

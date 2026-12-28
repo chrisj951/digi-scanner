@@ -10,12 +10,38 @@ const lines = [
   { text: 'BT1-010 R', x: 150, y: 20, width: 80, height: 10 },
 ];
 
-test('identifies and counts a card after repeated reads', async () => {
+let now = 0;
+
+beforeEach(() => {
+  now = 10_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+test('identifies and counts a card each time one is placed', async () => {
+  const { result } = await renderHook(() => useCardIdentifier(catalog));
+  const show = (brightness: number[]) =>
+    act(async () => {
+      now += 100;
+      result.current.handleThumbnail(brightness);
+      result.current.handleRead(lines);
+    });
+
+  await show([0, 0, 0]);
+  for (let count = 1; count <= 2; count++) {
+    await show([0, 0, 200]);
+    await show([0, 0, 0]);
+    expect(result.current.scanCount).toBe(count - 1);
+    for (let i = 0; i < 5; i++) await show([0, 0, 0]);
+    expect(result.current).toMatchObject({ card: agumon, scanCount: count });
+  }
+});
+
+test('does not count before there is a picture', async () => {
   const { result } = await renderHook(() => useCardIdentifier(catalog));
   await act(async () => result.current.handleRead(lines));
   expect(result.current).toMatchObject({ card: null, scanCount: 0 });
-  await act(async () => result.current.handleRead(lines));
-  expect(result.current).toMatchObject({ card: agumon, scanCount: 1 });
 });
 
 test('ignores text until the catalog is available', async () => {

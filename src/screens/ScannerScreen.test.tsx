@@ -40,10 +40,19 @@ test('shows and counts the card that the camera reads', async () => {
   await render(<ScannerScreen />);
   expect(screen.getByText('Point the camera at a card number')).toBeOnTheScreen();
 
-  const { onRead } = mockTextScannerCamera.mock.lastCall[0];
+  const { onRead, onThumbnail } = mockTextScannerCamera.mock.lastCall[0];
+  let now = 10_000;
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
   const lines = [{ text: 'BT1-010 R', x: 50, y: 20, width: 80, height: 10 }];
-  await act(async () => onRead(lines));
-  await act(async () => onRead(lines));
+  await act(async () => {
+    // A card that lies still from the start.
+    for (let i = 0; i < 20; i++) {
+      now += 100;
+      onThumbnail([0, 0, 0]);
+      onRead(lines);
+    }
+  });
+  clock.mockRestore();
   expect(screen.getByText('Agumon')).toBeOnTheScreen();
   expect(screen.getByLabelText('1 scanned')).toBeOnTheScreen();
   expect(mockRequestPermission).not.toHaveBeenCalled();
