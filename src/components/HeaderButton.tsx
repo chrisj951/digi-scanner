@@ -1,11 +1,21 @@
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
-type Props = { label: string; onPress: () => void };
+type Props = {
+  label: string;
+  /** Read aloud instead of the label, when the label alone is unclear. */
+  accessibilityLabel?: string;
+  onPress: () => void;
+};
 
 /** A text button for the bar at the top of a screen. */
-export function HeaderButton({ label, onPress }: Props) {
+export function HeaderButton({ label, accessibilityLabel, onPress }: Props) {
   return (
-    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.button}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={styles.button}
+    >
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );

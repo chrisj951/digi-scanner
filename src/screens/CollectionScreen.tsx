@@ -2,13 +2,16 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
+import type { CollectionChange } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { DeckList } from '../components/DeckList';
 import { formatCards, formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
+import { HeaderMenu, type MenuItem } from '../components/HeaderMenu';
 import { MissingCollection } from '../components/MissingCollection';
 import { StackList } from '../components/StackList';
 
@@ -19,6 +22,8 @@ export function CollectionScreen() {
   const { collections, change, remove } = useCollections();
   const collection = collections.find((other) => other.id === id);
   const [showPictures, setShowPictures] = useState(false);
+  const [isInverted, setIsInverted] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   // Also loads the pictures of cards that are added while this screen is open.
   const allScans = collection?.scans;
@@ -45,53 +50,42 @@ export function CollectionScreen() {
     ]);
   }
 
-  const header = (
-    <>
-      <View style={styles.headerRow}>
-        <Text style={styles.headerText}>{formatSize(collection)}</Text>
-        <Button label="Delete" variant="secondary" onPress={confirmDelete} />
-        <Button
-          label="Rename"
-          variant="secondary"
-          onPress={() => router.push(`/collection/${id}/rename`)}
-        />
-      </View>
-      {/* Needs no confirmation, as it can be converted back without losing anything. */}
-      <Button
-        label={isDeck ? 'Convert to collection' : 'Convert to deck'}
-        variant="secondary"
-        onPress={() => change(id, { type: 'converted', isDeck: !isDeck })}
-      />
-    </>
-  );
+  const menuItems: MenuItem[] = [
+    {
+      label: showPictures ? 'Show list' : 'Show pictures',
+      onPress: () => setShowPictures(!showPictures),
+    },
+    // Decks are sorted, so there is no order to invert.
+    ...(isDeck ? [] : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
+    { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
+    { label: 'Rename', onPress: () => router.push(`/collection/${id}/rename`) },
+    // Needs no confirmation, as it can be converted back without losing anything.
+    {
+      label: isDeck ? 'Convert to collection' : 'Convert to deck',
+      onPress: () => change(id, { type: 'converted', isDeck: !isDeck }),
+    },
+    { label: 'Delete', isDestructive: true, onPress: confirmDelete },
+  ];
 
-  const CardList = isDeck ? DeckList : StackList;
+  const listProps = {
+    collection,
+    header: <Text style={styles.size}>{formatSize(collection)}</Text>,
+    showPictures,
+    onOpen: (card: Card) => router.push(`/card/${encodeURIComponent(card.number)}`),
+    onChange: (requested: CollectionChange) => change(id, requested),
+  };
   return (
     <View style={styles.screen}>
       <Stack.Screen
         options={{
           title: name,
           headerRight: () => (
-            <View style={styles.headerButtons}>
-              <HeaderButton
-                label={showPictures ? 'List' : 'Pictures'}
-                onPress={() => setShowPictures(!showPictures)}
-              />
-              <HeaderButton
-                label="Export"
-                onPress={() => router.push(`/collection/${id}/export`)}
-              />
-            </View>
+            <HeaderButton label="⋮" accessibilityLabel="Menu" onPress={() => setIsMenuOpen(true)} />
           ),
         }}
       />
-      <CardList
-        collection={collection}
-        header={header}
-        showPictures={showPictures}
-        onOpen={(card) => router.push(`/card/${encodeURIComponent(card.number)}`)}
-        onChange={(requested) => change(id, requested)}
-      />
+      <HeaderMenu isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
+      {isDeck ? <DeckList {...listProps} /> : <StackList {...listProps} isInverted={isInverted} />}
       <ActionBar>
         <Button
           label="Add by name"
@@ -106,7 +100,5 @@ export function CollectionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  headerButtons: { flexDirection: 'row' },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerText: { flex: 1, color: '#b8c0cc', fontSize: 16 },
+  size: { color: '#b8c0cc', fontSize: 16 },
 });

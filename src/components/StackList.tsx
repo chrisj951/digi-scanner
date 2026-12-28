@@ -1,9 +1,8 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
-import { Button } from './Button';
 import { CardTile, useTileColumns } from './CardTile';
 import { ScanRow } from './ScanRow';
 
@@ -12,6 +11,8 @@ type Props = {
   header: ReactElement;
   /** Shows a grid of pictures instead of rows of text. */
   showPictures: boolean;
+  /** Shows the top of the stack first. */
+  isInverted: boolean;
   onOpen: (card: Card) => void;
   onChange: (change: CollectionChange) => void;
 };
@@ -24,11 +25,11 @@ export function StackList({
   collection: { scans },
   header,
   showPictures,
+  isInverted,
   onOpen,
   onChange,
 }: Props) {
   const columns = useTileColumns();
-  const [isInverted, setIsInverted] = useState(false);
   return (
     <FlatList
       key={showPictures ? `pictures-${columns}` : 'rows'} // The number of columns can't change.
@@ -39,16 +40,9 @@ export function StackList({
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
-          <View style={styles.headerRow}>
-            <Text style={styles.headerText}>
-              {isInverted ? 'Top of the stack first' : 'Bottom of the stack first'}
-            </Text>
-            <Button
-              label="Invert list"
-              variant="secondary"
-              onPress={() => setIsInverted(!isInverted)}
-            />
-          </View>
+          <Text style={styles.headerText}>
+            {isInverted ? 'Top of the stack first' : 'Bottom of the stack first'}
+          </Text>
         </View>
       }
       renderItem={({ item: { id, card }, index }) => {
@@ -77,6 +71,5 @@ export function StackList({
 const styles = StyleSheet.create({
   list: { padding: 20 },
   header: { gap: 8, marginBottom: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerText: { flex: 1, color: '#b8c0cc', fontSize: 16 },
+  headerText: { color: '#b8c0cc', fontSize: 16 },
 });
