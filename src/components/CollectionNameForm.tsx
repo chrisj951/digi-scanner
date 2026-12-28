@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { looksLikeCardList } from '../collections/importCards.ts';
 import { Button } from './Button';
 import { TextField } from './TextField';
 
@@ -24,7 +25,9 @@ export function CollectionNameForm({
   const [text, setText] = useState(initialName);
   const name = text.trim();
   const isTaken = takenNames.some((taken) => taken.toLowerCase() === name.toLowerCase());
-  const isValid = name !== '' && !isTaken;
+  // The list is often still copied when an import asks for a name, so it is easily pasted here.
+  const isCardList = looksLikeCardList(name);
+  const isValid = name !== '' && !isTaken && !isCardList;
 
   function submit() {
     if (isValid) onSubmit(name);
@@ -43,6 +46,9 @@ export function CollectionNameForm({
         maxLength={60}
       />
       {isTaken && <Text style={styles.error}>You already have a collection with this name.</Text>}
+      {isCardList && (
+        <Text style={styles.error}>This is a card list. Please enter a name instead.</Text>
+      )}
       {children}
       <Button label={submitLabel} onPress={submit} disabled={!isValid} />
     </View>

@@ -1,6 +1,6 @@
 import { CardCatalog } from '../cards/CardCatalog';
 import { exportCards, type ExportFormat } from './exportCards';
-import { importCards } from './importCards';
+import { importCards, looksLikeCardList } from './importCards';
 
 const agumon = { number: 'BT17-007', name: 'Agumon' };
 const otherAgumon = { number: 'BT17-029', name: 'Agumon' };
@@ -57,6 +57,16 @@ test('reads TCGplayer lines without a number if only one card matches', () => {
     starter,
   ]);
   expect(read('1 Agumon [BT-17]\n1 Agumon').unreadable).toHaveLength(2);
+});
+
+test.each([
+  ['2 Agumon BT17-007 1 Omnimon [BT', true],
+  ['BT17-007,2,Normal BT17-029,1,Normal', true],
+  ['BT17-007 spares', false],
+  ['2 blue decks', false],
+  ['Box 1', false],
+])('tells whether %s is a card list', (text, expected) => {
+  expect(looksLikeCardList(text)).toBe(expected);
 });
 
 test('skips empty lines and comments, and reports what it can’t read', () => {

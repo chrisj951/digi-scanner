@@ -92,6 +92,7 @@ function Summary({ cards, unreadable }: CardImport) {
           {hidden > 0 && <Text style={styles.text}>and {hidden} more</Text>}
         </>
       )}
+      {cards.length > 0 && <Text style={styles.question}>What do you want to name it?</Text>}
     </View>
   );
 }
@@ -100,6 +101,7 @@ const styles = StyleSheet.create({
   screen: { padding: 20, gap: 16 },
   summary: { gap: 8 },
   found: { color: '#ffffff', fontSize: 16 },
+  question: { marginTop: 8, color: '#ffffff', fontSize: 20, fontWeight: '600' },
   text: { color: '#b8c0cc', fontSize: 16 },
   error: { color: '#ff9a8a', fontSize: 16 },
 });

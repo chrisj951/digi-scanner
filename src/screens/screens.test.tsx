@@ -693,8 +693,13 @@ describe('importing', () => {
     expect(screen.getByText('Found 3 cards.')).toBeOnTheScreen();
     expect(screen.queryByText(/not recognized/)).toBeNull();
     expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByText('What do you want to name it?')).toBeOnTheScreen();
     const field = screen.getByLabelText('Collection name');
+    expect(field).toHaveDisplayValue('');
     await fireEvent.changeText(field, 'Box 1');
+    expect(button('Import 3 cards')).toBeDisabled();
+    await fireEvent.changeText(field, '2 Agumon BT1-010 1 Gabumon BT1-029');
+    expect(screen.getByText(/This is a card list/)).toBeOnTheScreen();
     expect(button('Import 3 cards')).toBeDisabled();
     await fireEvent.changeText(field, 'Binder');
     await press('Import 3 cards');

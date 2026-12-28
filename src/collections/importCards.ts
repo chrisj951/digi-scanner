@@ -44,6 +44,12 @@ export function importCards(text: string, catalog: CardCatalog): CardImport {
   return { cards, unreadable };
 }
 
+/** Whether a text is a list like the ones above, even if its line breaks were lost. */
+export function looksLikeCardList(text: string): boolean {
+  const count = text.match(CARD_NUMBER)?.length ?? 0;
+  return count > 1 || (count === 1 && /^\d+\s*x?\s/i.test(text));
+}
+
 function findByNumber(line: string, catalog: CardCatalog): Card | undefined {
   // The set code in brackets can look like a card number. The number comes after the name.
   const number = line
