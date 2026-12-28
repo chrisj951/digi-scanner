@@ -13,6 +13,7 @@ import {
   readDeck,
   type Deck,
 } from '../collections/deck.ts';
+import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
 import { formatCards } from './formatCount.ts';
 import { Notice } from './Notice';
@@ -20,12 +21,15 @@ import { Notice } from './Notice';
 type Props = {
   collection: Collection;
   header: ReactElement;
+  /** Shows a grid of pictures instead of rows of text. */
+  showPictures: boolean;
   onOpen: (card: Card) => void;
   onChange: (change: CollectionChange) => void;
 };
 
 /** Lists each card of a deck once, sorted and with its number of copies. */
-export function DeckList({ collection, header, onOpen, onChange }: Props) {
+export function DeckList({ collection, header, showPictures, onOpen, onChange }: Props) {
+  const columns = useTileColumns();
   const catalogState = useCardCatalog();
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
   const { scans } = collection;
@@ -44,6 +48,8 @@ export function DeckList({ collection, header, onOpen, onChange }: Props) {
 
   return (
     <FlatList
+      key={showPictures ? `pictures-${columns}` : 'rows'} // The number of columns can't change.
+      numColumns={showPictures ? columns : 1}
       data={deck?.entries}
       keyExtractor={({ card }) => card.number}
       contentContainerStyle={styles.list}
@@ -60,20 +66,31 @@ export function DeckList({ collection, header, onOpen, onChange }: Props) {
           )}
         </View>
       }
-      renderItem={({ item: { card, count, problem } }) => (
-        <DeckRow
-          card={card}
-          count={count}
-          problem={problem}
-          canAdd={!refusals!.get(card.number)}
-          onOpen={() => onOpen(card)}
-          onAdd={() => onChange({ type: 'scanned', card })}
-          onRemove={() => {
-            const scan = scans.filter((other) => other.card.number === card.number).at(-1)!;
-            onChange({ type: 'removed', scanId: scan.id });
-          }}
-        />
-      )}
+      renderItem={({ item: { card, count, problem } }) =>
+        showPictures ? (
+          <CardTile
+            card={card}
+            caption={`${count}×`}
+            accessibilityLabel={`Show ${count} of ${card.name}, ${card.number}${problem ? `, ${problem}` : ''}`}
+            columns={columns}
+            problem={problem}
+            onOpen={() => onOpen(card)}
+          />
+        ) : (
+          <DeckRow
+            card={card}
+            count={count}
+            problem={problem}
+            canAdd={!refusals!.get(card.number)}
+            onOpen={() => onOpen(card)}
+            onAdd={() => onChange({ type: 'scanned', card })}
+            onRemove={() => {
+              const scan = scans.filter((other) => other.card.number === card.number).at(-1)!;
+              onChange({ type: 'removed', scanId: scan.id });
+            }}
+          />
+        )
+      }
     />
   );
 }

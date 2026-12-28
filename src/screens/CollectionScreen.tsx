@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
@@ -18,6 +18,7 @@ export function CollectionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { collections, change, remove } = useCollections();
   const collection = collections.find((other) => other.id === id);
+  const [showPictures, setShowPictures] = useState(false);
 
   // Also loads the pictures of cards that are added while this screen is open.
   const allScans = collection?.scans;
@@ -71,13 +72,23 @@ export function CollectionScreen() {
         options={{
           title: name,
           headerRight: () => (
-            <HeaderButton label="Export" onPress={() => router.push(`/collection/${id}/export`)} />
+            <View style={styles.headerButtons}>
+              <HeaderButton
+                label={showPictures ? 'List' : 'Pictures'}
+                onPress={() => setShowPictures(!showPictures)}
+              />
+              <HeaderButton
+                label="Export"
+                onPress={() => router.push(`/collection/${id}/export`)}
+              />
+            </View>
           ),
         }}
       />
       <CardList
         collection={collection}
         header={header}
+        showPictures={showPictures}
         onOpen={(card) => router.push(`/card/${encodeURIComponent(card.number)}`)}
         onChange={(requested) => change(id, requested)}
       />
@@ -95,6 +106,7 @@ export function CollectionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  headerButtons: { flexDirection: 'row' },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerText: { flex: 1, color: '#b8c0cc', fontSize: 16 },
 });

@@ -203,6 +203,31 @@ describe('a collection', () => {
     expect(rows()).toEqual(bottomFirst.slice(0, 2));
   });
 
+  test('can be shown as pictures in the order of the stack, which open the details', async () => {
+    await open('/collection/box1');
+    await press('Pictures');
+    const tiles = screen.getAllByRole('button', { name: /^Show card/ });
+    expect(tiles.map((tile) => tile.props.accessibilityLabel)).toEqual([
+      'Show card 1, Agumon, BT1-010',
+      'Show card 2, Gabumon, BT1-029',
+      'Show card 3, Agumon, BT1-010',
+    ]);
+    const [picture] = tiles[1].queryAll(({ type }) => type === 'Image');
+    expect(picture).toHaveProp('source', {
+      uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-029.png',
+    });
+    expect(screen.queryByRole('button', { name: /^Remove card/ })).toBeNull();
+
+    await press('Invert list');
+    await press('Show card 2, Gabumon, BT1-029');
+    expect(screen).toHavePathname('/card/BT1-029');
+    await testRouter.back();
+
+    await press('List');
+    expect(button('Remove card 3, Agumon')).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
   test('can be renamed, but not to a name that is taken', async () => {
     await open('/collection/box1');
     await press('Rename');
@@ -427,6 +452,20 @@ describe('a deck', () => {
     expect(button('Show 5 of Agumon, BT1-010, At most 4 copies allowed')).toBeOnTheScreen();
     expect(screen.getByText('Agumon')).toHaveStyle(red);
     expect(screen.getByText('Card 0')).not.toHaveStyle(red);
+  });
+
+  test('can be shown as pictures, one per card with its count', async () => {
+    await openDeck([gabumon, ...Array(5).fill(agumon)]);
+    await press('Pictures');
+    expect(rows()).toEqual([
+      'Show 5 of Agumon, BT1-010, At most 4 copies allowed',
+      'Show 1 of Gabumon, BT1-029',
+    ]);
+    expect(screen.getByText('5×')).toHaveStyle(red);
+    expect(screen.getByText('At most 4 copies allowed')).toBeOnTheScreen();
+    expect(screen.getByText('1×')).not.toHaveStyle(red);
+    await press('Show 1 of Gabumon, BT1-029');
+    expect(screen).toHavePathname('/card/BT1-029');
   });
 
   test('says when it is valid', async () => {
