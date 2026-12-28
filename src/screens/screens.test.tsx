@@ -293,6 +293,15 @@ describe('a collection', () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
+  test('has its name cleared with the × while renaming', async () => {
+    await open('/collection/box1');
+    await choose('Rename');
+    await press('Clear collection name');
+    expect(screen.getByLabelText('Collection name').props.value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Clear collection name' })).toBeNull();
+    expect(button('Save')).toBeDisabled();
+  });
+
   test('can be renamed, but not to a name that is taken', async () => {
     await open('/collection/box1');
     await choose('Rename');

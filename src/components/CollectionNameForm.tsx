@@ -37,6 +37,7 @@ export function CollectionNameForm({
         placeholder="Name, for example Box 1"
         value={text}
         onChangeText={setText}
+        onClear={() => setText('')}
         onSubmitEditing={submit}
         autoFocus
         maxLength={60}
