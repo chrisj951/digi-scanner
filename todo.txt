@@ -1,0 +1,2 @@
+- Long press a card in image view to get an option to remove it
+- Get rid of the weird black underline on text boxes
