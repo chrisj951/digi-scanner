@@ -14,7 +14,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **Copy and paste lists.** Export a collection for [TCGplayer](https://www.tcgplayer.com) or [digimoncard.io](https://digimoncard.io), or create one from their lists.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 
-Android is the primary target. iOS is configured but untested.
+Android is the primary target. iOS is configured but untested. There is also a [Windows app](#windows-app), which can do everything except scanning and Google Drive.
 
 ## Getting started
 
@@ -43,6 +43,21 @@ After that, `npm start` is enough. Build again when native dependencies, `app.js
 
 If the phone can't reach your computer over Wi-Fi, connect it by USB, run `adb reverse tcp:8081 tcp:8081` and add `REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1` to `.env.local`.
 
+## Windows app
+
+Only Node.js is needed, on Windows.
+
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `npm run windows`       | Exports the app and opens it in a window                            |
+| `npm run windows:build` | Makes the installer `dist/windows/Digi Scanner Setup <version>.exe` |
+
+The build also leaves the app itself in `dist/windows/win-unpacked`, which runs without installing. The app contains a copy of the code, so run the command again after every change. The installer is not signed, so Windows warns about an unknown publisher.
+
+**What is missing:** scanning, as reading cards needs the camera and text recognition of a phone, and Google Drive, as signing in uses Google's Android library. Add cards by name or import a list instead. Collections don't sync between the phone and the computer. Copied lists can move them, but lose the order of the stack.
+
+Collections are in `%APPDATA%\Digi Scanner\documents`, in the same format as on the phone, and stay there when the app is removed. `npm run windows` uses the same ones as the installed app. Only one copy of the app can be open at a time.
+
 ## Checks
 
 | Command                   | What it does                                                  |
@@ -67,6 +82,8 @@ None of them need a device. `scripts/replay-recordings.mjs` describes the format
 | `src/cards`       | The list of known cards, and matching text to them            |
 | `src/collections` | Collections, searching them and storing them on the device    |
 | `src/drive`       | Saving collections to Google Drive and loading them back      |
+| `src/platform`    | What works differently on Windows than on phones              |
+| `desktop`         | The Windows app around the web version                        |
 | `plugins`         | Expo config plugins that adjust the generated native projects |
 | `recordings`      | Recorded scanning sessions                                    |
 
@@ -98,6 +115,14 @@ Card images come from Bandai's [official card list](https://world.digimoncard.co
 ### Collections
 
 `collection.ts` holds all rules for changing a collection, and `CollectionsProvider` shares collections between screens and saves every change. They are stored as JSON on the device. A new version is written completely before it replaces the old one, so an interrupted save doesn't lose data.
+
+### Windows
+
+The Windows app is the web version of the app (React Native for Web) inside [Electron](https://www.electronjs.org). React Native for Windows is not an option for now: in December 2026 it supports React Native 0.85, while this app uses 0.88, and the camera, sign-in and Expo libraries have no Windows version. Electron was chosen over Tauri because it needs no Rust or C++ tools.
+
+Almost all code is shared. A module that needs something else on Windows has a second file that ends in `.web.ts` or `.web.tsx`, which `metro.config.js` picks for the web only. For smaller differences there is `isWindowsApp`.
+
+`desktop/main.js` opens the window. The page has no access to the computer except through the few functions in `desktop/preload.js`: reading and writing its own files, and showing dialogs. It can only reach the servers of the card list and the images. These don't all allow web pages to read them, so `main.js` adds the header that does.
 
 ### Decks
 

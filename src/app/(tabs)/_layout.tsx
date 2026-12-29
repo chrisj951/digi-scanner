@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabIcon } from '../../components/TabIcon';
+import { isWindowsApp } from '../../platform/isWindowsApp.ts';
 
 /** The app opens with the collections, although their tab is the second one. */
 export const unstable_settings = { anchor: 'index' };
@@ -18,7 +19,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: '#10141c' },
         tabBarStyle: {
           // Without a navigation bar there is no inset, and the default height is too tight.
-          height: 64 + insets.bottom,
+          height: (isWindowsApp ? 76 : 64) + insets.bottom,
           paddingTop: 4,
           paddingBottom: 8 + insets.bottom,
           backgroundColor: '#1a202c',

@@ -12,6 +12,7 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 - **Google Drive uses the `drive.file` scope only.** Don't request a broader one. Saving automatically must never replace a file on Drive that something else changed.
 - **Never commit secrets.** That includes client secrets, API keys, tokens, passwords, release keystores and `.env` files other than `.env.example`. Before every commit, check the staged files and read `git diff --cached` for them. If you find one, stop and tell the user.
 - **Don't commit `recordings/card-list.json` or `.env.local`.** Republishing the card list is not cleared with its source. Check new recordings for text other than card numbers.
+- **The Windows app is the web version in Electron** (see the README). Anything that needs a native library must have a `.web.ts` file or be left out with `isWindowsApp`, or the Windows app stops building or crashes. `Alert` does nothing there: use `showAlert`. Store files with `documentFile`, not `expo-file-system` directly.
 
 ## Where code goes
 
@@ -20,11 +21,14 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 - `src/cards`, `src/scanner`, `src/collections` and `src/drive` each hide their storage, network or native library. Screens don't call those directly.
 - Imports of `.ts` files include the extension, so Node can run them without a build (`scripts/replay-recordings.mjs`). Imports of `.tsx` files don't.
 - `react-native.config.js` leaves the Google library out of iOS, so load it on demand as `googleAccount.ts` does. Don't add its config plugin to `app.json`: it fails without iOS credentials.
+- `src/platform` has what differs between phones and Windows, and `desktop` the Electron part. It has a `package.json` of its own, so that phone packages stay out of the installer.
 - Start simple. Add an abstraction when a second use needs it.
 
 ## Before you are done
 
 Run `npm run typecheck`, `npm run lint` and `npm run test:coverage`. Coverage must stay at 100%. Screen tests render real routes with `expo-router/testing-library` and find elements by role and label. Tests run as iOS by default.
+
+If the change could affect Windows, also run `npm run windows:web`, which fails if something has no web version.
 
 New native dependencies, `app.json` and plugin changes need a rebuilt app. Say so, because reloading is not enough.
 

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
-import { Alert, FlatList, StyleSheet, Switch, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Collection } from '../collections/collection.ts';
@@ -12,6 +12,7 @@ import { Notice } from '../components/Notice';
 import { useDrive } from '../drive/DriveProvider';
 import type { DriveFile } from '../drive/driveFiles.ts';
 import { isGoogleAvailable } from '../drive/googleAccount.ts';
+import { showAlert } from '../platform/showAlert.ts';
 
 /** A collection on this phone, on Google Drive, or both. */
 type Entry = { key: string; name: string; local: Collection | null; file: DriveFile | null };
@@ -53,7 +54,7 @@ function AvailableDrive() {
   function confirm(title: string, message: string, action: string, onConfirm: () => void) {
     // Otherwise, saving automatically could replace what the user is deciding about.
     drive.setIsAsking(true);
-    Alert.alert(title, message, [
+    showAlert(title, message, [
       { text: 'Cancel', style: 'cancel', onPress: () => drive.setIsAsking(false) },
       {
         text: action,

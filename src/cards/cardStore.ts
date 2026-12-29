@@ -1,5 +1,4 @@
-import { File, Paths } from 'expo-file-system';
-
+import { documentFile } from '../platform/documentFile.ts';
 import type { CardSource, ListedCard } from './types.ts';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -9,9 +8,7 @@ const VERSION = 3;
 /** Lists without a version have no card details. */
 export type StoredCards = { version?: number; savedAt: number; cards: ListedCard[] };
 
-function cacheFile(): File {
-  return new File(Paths.document, 'card-list.json');
-}
+const cacheFile = () => documentFile('card-list.json');
 
 /** The copy on the device, or null if there is no usable one. */
 export async function readSavedCards(): Promise<StoredCards | null> {

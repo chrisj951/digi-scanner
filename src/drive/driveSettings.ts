@@ -1,5 +1,4 @@
-import { File, Paths } from 'expo-file-system';
-
+import { documentFile } from '../platform/documentFile.ts';
 import type { SavedVersions } from './autoSave.ts';
 
 export type DriveSettings = {
@@ -10,7 +9,7 @@ export type DriveSettings = {
   deleted: string[];
 };
 
-const settingsFile = () => new File(Paths.document, 'drive-settings.json');
+const settingsFile = () => documentFile('drive-settings.json');
 
 /**
  * Without readable settings, saving automatically is off and nothing is known about earlier

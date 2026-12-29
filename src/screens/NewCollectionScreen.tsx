@@ -5,24 +5,25 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useCollections } from '../collections/CollectionsProvider';
 import { DECK_SIZE, MAX_DIGI_EGGS } from '../collections/deck.ts';
 import { CollectionNameForm } from '../components/CollectionNameForm';
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 export function NewCollectionScreen() {
   const router = useRouter();
   const { collections, create } = useCollections();
   const [isDeck, setIsDeck] = useState(false);
 
-  function startScanning(name: string) {
+  function start(name: string) {
     const id = create(name, { isDeck });
-    // Scanning leads back to the collection.
+    // Adding cards leads back to the collection.
     router.replace(`/collection/${id}`);
-    router.push(`/collection/${id}/scan`);
+    router.push(`/collection/${id}/${isWindowsApp ? 'add' : 'scan'}`);
   }
 
   return (
     <CollectionNameForm
       takenNames={collections.map(({ name }) => name)}
-      submitLabel="Start scanning"
-      onSubmit={startScanning}
+      submitLabel={isWindowsApp ? 'Add cards' : 'Start scanning'}
+      onSubmit={start}
     >
       <View style={styles.setting}>
         <View style={styles.description}>
@@ -38,11 +39,18 @@ export function NewCollectionScreen() {
           onValueChange={setIsDeck}
           trackColor={{ true: '#ffb545' }}
           thumbColor="#ffffff"
+          {...(isWindowsApp && WINDOWS_SWITCH)}
         />
       </View>
     </CollectionNameForm>
   );
 }
+
+/** Without these, the switch is hard to see there. */
+const WINDOWS_SWITCH = {
+  trackColor: { true: '#ffb545', false: '#4a5468' },
+  activeThumbColor: '#ffffff',
+};
 
 const styles = StyleSheet.create({
   setting: { flexDirection: 'row', alignItems: 'center', gap: 12 },

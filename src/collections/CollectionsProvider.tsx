@@ -1,8 +1,9 @@
 import { createContext, use, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 import { Notice } from '../components/Notice';
+import { showAlert } from '../platform/showAlert.ts';
 import {
   changeCollection,
   createCollection,
@@ -81,7 +82,7 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
       saveCollections(collections);
     } catch (error) {
       console.warn('Could not save the collections', error);
-      Alert.alert('Could not save', 'Your last change is not saved. Is the storage full?');
+      showAlert('Could not save', 'Your last change is not saved. Is the storage full?');
     }
   }, [collections]);
 

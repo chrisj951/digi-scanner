@@ -16,6 +16,7 @@ import { HeaderButton } from '../components/HeaderButton';
 import { MissingCollection } from '../components/MissingCollection';
 import { StackList } from '../components/StackList';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 /** Shows a collection as the stack that it is, or as a deck. */
 export function CollectionScreen() {
@@ -76,7 +77,9 @@ export function CollectionScreen() {
           variant="secondary"
           onPress={() => router.push(`/collection/${id}/add`)}
         />
-        <Button label="Scan cards" onPress={() => router.push(`/collection/${id}/scan`)} />
+        {!isWindowsApp && (
+          <Button label="Scan cards" onPress={() => router.push(`/collection/${id}/scan`)} />
+        )}
       </ActionBar>
     </View>
   );

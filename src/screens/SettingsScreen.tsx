@@ -6,6 +6,7 @@ import { useCardListRefresh, type RefreshStatus } from '../cards/useCardListRefr
 import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
 import { formatDate } from '../components/formatDate.ts';
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 const STATUS_MESSAGES: Record<RefreshStatus, string | null> = {
   idle: null,
@@ -46,8 +47,16 @@ export function SettingsScreen() {
       <Text accessibilityRole="header" style={styles.heading}>
         Google Drive
       </Text>
-      <Text style={styles.text}>Save your collections to Google Drive, or load them from it.</Text>
-      <Button label="Open Google Drive" onPress={() => router.push('/drive')} />
+      {isWindowsApp ? (
+        <Text style={styles.text}>Google Drive is only available in the Android app.</Text>
+      ) : (
+        <>
+          <Text style={styles.text}>
+            Save your collections to Google Drive, or load them from it.
+          </Text>
+          <Button label="Open Google Drive" onPress={() => router.push('/drive')} />
+        </>
+      )}
     </ScrollView>
   );
 }

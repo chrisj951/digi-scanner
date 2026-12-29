@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Alert } from 'react-native';
 
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { useDrive } from '../drive/DriveProvider';
+import { showAlert } from '../platform/showAlert.ts';
 import type { MenuItem } from './FlyoutMenu';
 import { formatCards } from './formatCount.ts';
 
@@ -18,7 +18,7 @@ export function useCollectionActions() {
     const message =
       `This removes the ${kind} with ${formatCards(scans.length)}.` +
       (drive.hasOwnFile(id) ? ' Its copy on Google Drive goes to the trash there.' : '');
-    Alert.alert(`Delete ${name}?`, message, [
+    showAlert(`Delete ${name}?`, message, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

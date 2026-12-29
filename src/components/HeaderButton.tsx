@@ -1,5 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
+
 type Props = {
   label: string;
   /** Read aloud instead of the label, when the label alone is unclear. */
@@ -14,7 +16,7 @@ export function HeaderButton({ label, accessibilityLabel, onPress }: Props) {
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={styles.button}
+      style={[styles.button, isWindowsApp && styles.windows]}
     >
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
@@ -23,5 +25,7 @@ export function HeaderButton({ label, accessibilityLabel, onPress }: Props) {
 
 const styles = StyleSheet.create({
   button: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  // Phones already leave room at the edge.
+  windows: { marginRight: 12 },
   label: { color: '#ffb545', fontSize: 16, fontWeight: '600' },
 });

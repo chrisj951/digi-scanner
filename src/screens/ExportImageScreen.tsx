@@ -14,6 +14,7 @@ import { DECK_IMAGE_WIDTH, DeckImage } from '../components/DeckImage';
 import { formatSize } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 /** Makes an image of a collection or deck, which looks like the images of a deck. */
 export function ExportImageScreen() {
@@ -94,10 +95,10 @@ function ImagePreview({ collection, catalog }: { collection: Collection; catalog
           </View>
         </View>
       </ScrollView>
-      {failed && <Text style={styles.error}>Could not share the image.</Text>}
+      {failed && <Text style={styles.error}>Could not {SHARE.toLowerCase()} the image.</Text>}
       <ActionBar>
         <Button
-          label={isLoading ? 'Loading images…' : 'Share image'}
+          label={isLoading ? 'Loading images…' : `${SHARE} image`}
           onPress={() => void share()}
           disabled={isLoading || isSharing}
         />
@@ -107,6 +108,7 @@ function ImagePreview({ collection, catalog }: { collection: Collection; catalog
 }
 
 const PADDING = 20;
+const SHARE = isWindowsApp ? 'Save' : 'Share';
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

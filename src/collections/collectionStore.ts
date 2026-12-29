@@ -1,12 +1,11 @@
-import { File, Paths } from 'expo-file-system';
-
+import { documentFile } from '../platform/documentFile.ts';
 import type { Collection } from './collection.ts';
 
 type StoredCollections = { version: 1; collections: Collection[] };
 
-const mainFile = () => new File(Paths.document, 'collections.json');
+const mainFile = () => documentFile('collections.json');
 /** Written completely before it replaces the main file, so one of them is always intact. */
-const newFile = () => new File(Paths.document, 'collections.new.json');
+const newFile = () => documentFile('collections.new.json');
 
 /** Reads the saved collections. Fails if there are some but they can't be read. */
 export function loadCollections(): Collection[] {

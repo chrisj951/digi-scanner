@@ -11,6 +11,6 @@ module.exports = defineConfig([
     languageOptions: { globals: { expect: 'readonly', test: 'readonly' } },
   },
   {
-    ignores: ['dist/*', 'coverage/*'],
+    ignores: ['dist/*', 'coverage/*', 'desktop/web/*'],
   },
 ]);

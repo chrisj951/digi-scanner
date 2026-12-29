@@ -15,6 +15,7 @@ import { Notice } from '../components/Notice';
 import { TextField } from '../components/TextField';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { useDrive } from '../drive/DriveProvider';
+import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 /** Lists all collections, or while searching, which of them contain a card. */
 export function CollectionsScreen() {
@@ -66,7 +67,9 @@ function CollectionList() {
         keyExtractor={({ id }) => id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={styles.empty}>No collections yet. Create one to start scanning.</Text>
+          <Text style={styles.empty}>
+            No collections yet. Create one to start {isWindowsApp ? 'adding cards' : 'scanning'}.
+          </Text>
         }
         renderItem={({ item: collection }) => (
           <ListRow

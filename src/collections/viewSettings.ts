@@ -1,8 +1,8 @@
-import { File, Paths } from 'expo-file-system';
+import { documentFile } from '../platform/documentFile.ts';
 
 type ViewSettings = { showImages: boolean };
 
-const settingsFile = () => new File(Paths.document, 'view-settings.json');
+const settingsFile = () => documentFile('view-settings.json');
 
 /** Whether collections and decks were last shown as images. Without readable settings, as a list. */
 export function loadShowImages(): boolean {

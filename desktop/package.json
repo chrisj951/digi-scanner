@@ -1,0 +1,9 @@
+{
+  "name": "digi-scanner",
+  "productName": "Digi Scanner",
+  "description": "Remembers where each Digimon card lies in a stack",
+  "author": "Digi Scanner",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js"
+}
