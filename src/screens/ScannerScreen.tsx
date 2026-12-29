@@ -22,6 +22,7 @@ import { Notice } from '../components/Notice';
 import { RefusalMessage } from '../components/RefusalMessage';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { useCardIdentifier } from '../scanner/useCardIdentifier.ts';
+import { useScanFeedback } from '../scanner/useScanFeedback.ts';
 
 export function ScannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,6 +45,7 @@ function CollectionScanner({ collection, onChange }: Props) {
   const catalogState = useCardCatalog();
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
+  const feedback = useScanFeedback(scanCount);
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
   useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
 
@@ -106,12 +108,23 @@ function CollectionScanner({ collection, onChange }: Props) {
   return (
     <View style={styles.screen}>
       {hasPermission && device && (
-        <TextScannerCamera
-          style={StyleSheet.absoluteFill}
-          device={device}
-          onRead={handleRead}
-          onThumbnail={handleThumbnail}
-        />
+        <View style={styles.camera}>
+          <TextScannerCamera
+            style={StyleSheet.absoluteFill}
+            device={device}
+            onRead={handleRead}
+            onThumbnail={(thumbnail) => {
+              handleThumbnail(thumbnail);
+              feedback.handleThumbnail(thumbnail);
+            }}
+          />
+          <View
+            accessible
+            accessibilityLabel={feedback.isScanned ? 'Card scanned' : 'Waiting for a card'}
+            pointerEvents="none"
+            style={[styles.border, feedback.isScanned && styles.scannedBorder]}
+          />
+        </View>
       )}
       <BottomBar>{renderStatus()}</BottomBar>
     </View>
@@ -119,7 +132,11 @@ function CollectionScanner({ collection, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000000' },
+  screen: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#000000' },
+  camera: { flex: 1, overflow: 'hidden' },
+  // Lies over the picture, so that it doesn't change the size of the camera.
+  border: { ...StyleSheet.absoluteFill, borderWidth: 6, borderColor: '#ffffff' },
+  scannedBorder: { borderColor: '#3ddc6f' },
   status: { gap: 16 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   total: { flex: 1, color: '#b8c0cc', fontSize: 16 },

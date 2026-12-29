@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -24,7 +24,7 @@ export function CollectionsScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
+      <Tabs.Screen
         options={{
           headerRight: () => (
             <HeaderButton label="Settings" onPress={() => router.push('/settings')} />
@@ -85,7 +85,7 @@ function CollectionList() {
           onClose={() => setMenu(null)}
         />
       )}
-      <ActionBar>
+      <ActionBar isAboveTabs>
         <Button label="Import" variant="secondary" onPress={() => router.push('/import')} />
         <Button label="New collection" onPress={() => router.push('/new')} />
       </ActionBar>

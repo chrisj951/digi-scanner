@@ -1,5 +1,11 @@
 import { findKeywords } from './keywords.ts';
-import type { CardColor, CardDetails, CardType, EffectKind } from './types.ts';
+import type {
+  AlternateDigivolution,
+  CardColor,
+  CardDetails,
+  CardType,
+  EffectKind,
+} from './types.ts';
 
 type Optional<T> = T | null | undefined;
 
@@ -45,6 +51,7 @@ export function toCardDetails(card: ApiCardDetails): CardDetails {
     dp: card.dp ?? undefined,
     playCost: card.play_cost ?? undefined,
     digivolveCost: card.evolution_cost ?? undefined,
+    alternateDigivolutions: toAlternateDigivolutions(card),
     linkDp: card.link_dp ?? undefined,
     attribute: cleanLabel(card.attribute) || undefined,
     // Some cards have a stray number as a trait.
@@ -68,9 +75,10 @@ function toEffects(card: ApiCardDetails): CardDetails['effects'] {
   let source = readText(card.source_effect, sourceKind(card));
   // The API then repeats the inherited effect, often with words missing.
   if (main.kind === 'inherited' && source.kind === 'inherited') source = { ...source, lines: [] };
-  const requirements = [card.xros_req, card.alt_effect, card.link_requirements].map((text) =>
-    readText(text, 'requirements'),
-  );
+  const requirements = readRequirements(card).map(({ kind, lines }) => ({
+    kind,
+    lines: splitRequirements(lines).others,
+  }));
 
   const linesByKind = new Map<EffectKind, Set<string>>();
   for (const { kind, lines } of [main, source, ...requirements]) {
@@ -82,6 +90,40 @@ function toEffects(card: ApiCardDetails): CardDetails['effects'] {
     }
   }
   return Object.fromEntries([...linesByKind].map(([kind, lines]) => [kind, [...lines].join('\n')]));
+}
+
+/** The API lists most of these twice, but some only in one of its fields. */
+function readRequirements(card: ApiCardDetails) {
+  return [card.xros_req, card.alt_effect, card.link_requirements].map((text) =>
+    readText(text, 'requirements'),
+  );
+}
+
+const DIGIVOLUTION = /^\[(?:(?:DNA |Burst )?Digivolve|App Fusion)\]/;
+
+/** Separates the ways to digivolve, with the lines that explain them, from other requirements. */
+function splitRequirements(lines: string[]) {
+  const digivolutions: string[][] = [];
+  const others: string[] = [];
+  let current = others;
+  for (const line of lines) {
+    if (DIGIVOLUTION.test(line)) digivolutions.push((current = []));
+    else if (line.startsWith('[')) current = others;
+    current.push(line);
+  }
+  return { digivolutions, others };
+}
+
+function toAlternateDigivolutions(card: ApiCardDetails): AlternateDigivolution[] | undefined {
+  const texts = readRequirements(card).flatMap(({ lines }) =>
+    splitRequirements(lines).digivolutions.map((digivolution) => digivolution.join('\n')),
+  );
+  if (texts.length === 0) return undefined;
+  return unique(texts).map((text) => {
+    // One card has a "Cost 1 for each of your security cards".
+    const cost = /\bcost (\d+)(?! for each)/i.exec(text)?.[1];
+    return cost === undefined ? { text } : { cost: Number(cost), text };
+  });
 }
 
 /** What the API's "source effect" is if it has no heading. */

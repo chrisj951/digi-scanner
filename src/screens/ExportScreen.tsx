@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -32,8 +32,9 @@ const FORMATS: { format: ExportFormat; title: string; use: string; copyLabel: st
 
 type Result = { format: ExportFormat; message: string; isProblem: boolean };
 
-/** Copies a collection as a list for another website. */
+/** Copies a collection as a list for another website, or leads to an image of it. */
 export function ExportScreen() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { collections } = useCollections();
   const [result, setResult] = useState<Result | null>(null);
@@ -62,9 +63,20 @@ export function ExportScreen() {
   return (
     <ScrollView contentContainerStyle={styles.screen}>
       <Text style={styles.text}>
-        {collection.name}: {formatCards(cards.length)}. The lists count the copies of each card, so
+        {collection.name}: {formatCards(cards.length)}. Exports count the copies of each card, so
         they don’t keep the order of the stack.
       </Text>
+      <View style={styles.format}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Image
+        </Text>
+        <Text style={styles.text}>Shows each card once with its count, sorted like a deck.</Text>
+        <Button
+          label="Export as image"
+          onPress={() => router.push(`/collection/${id}/image`)}
+          disabled={cards.length === 0}
+        />
+      </View>
       {FORMATS.map(({ format, title, use, copyLabel }) => (
         <View key={format} style={styles.format}>
           <Text accessibilityRole="header" style={styles.heading}>

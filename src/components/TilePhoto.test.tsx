@@ -41,6 +41,35 @@ test('tries a few times to show a downloaded image', async () => {
   expect(photos()).toHaveLength(0);
 });
 
+describe('tells when it is settled', () => {
+  const onSettled = jest.fn();
+  beforeEach(() => onSettled.mockClear());
+
+  test('once the image is shown', async () => {
+    await render(<TilePhoto number="BT1-010" onSettled={onSettled} />);
+    await act(async () => finish(true));
+    expect(onSettled).not.toHaveBeenCalled();
+    await fireEvent(photos()[0], 'load');
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  test('once it is clear that there is none', async () => {
+    await render(<TilePhoto number="BT1-010" onSettled={onSettled} />);
+    await act(async () => finish(false));
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  test('once showing the image failed for good', async () => {
+    await render(<TilePhoto number="BT1-010" onSettled={onSettled} />);
+    await act(async () => finish(true));
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      expect(onSettled).not.toHaveBeenCalled();
+      await fireEvent(photos()[0], 'error');
+    }
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+});
+
 test('may be gone before the image is downloaded', async () => {
   await render(<TilePhoto number="BT1-010" />);
   await screen.unmount();

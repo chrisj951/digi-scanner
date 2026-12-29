@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { CardCatalog } from './CardCatalog.ts';
-import { loadCards } from './cardStore.ts';
+import { loadCards, onCardsRefreshed } from './cardStore.ts';
 import { digimonCardIoSource } from './digimonCardIoSource.ts';
 
 export type CardCatalogState =
@@ -34,6 +34,8 @@ export function useCardCatalog(): CardCatalogState {
     setFailed(false);
     setAttempt((current) => current + 1);
   }, []);
+
+  useEffect(() => onCardsRefreshed(retry), [retry]);
 
   if (catalog) return { status: 'ready', catalog };
   return failed ? { status: 'error', retry } : { status: 'loading' };

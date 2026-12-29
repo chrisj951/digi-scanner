@@ -4,7 +4,7 @@ import type { CardSource, ListedCard } from './types.ts';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Raise this when cards get more or different details, so that they are downloaded again. */
-const VERSION = 2;
+const VERSION = 3;
 
 /** Lists without a version have no card details. */
 export type StoredCards = { version?: number; savedAt: number; cards: ListedCard[] };
@@ -31,9 +31,19 @@ async function saveCards(cards: ListedCard[]): Promise<StoredCards> {
   return stored;
 }
 
+const refreshListeners = new Set<() => void>();
+
+/** Calls the listener after each refresh, for screens that stay open. Returns how to stop that. */
+export function onCardsRefreshed(listener: () => void): () => void {
+  refreshListeners.add(listener);
+  return () => void refreshListeners.delete(listener);
+}
+
 /** Downloads the card list now. If that fails, the copy on the device stays. */
 export async function refreshCards(source: CardSource): Promise<StoredCards> {
-  return saveCards(await source.fetchCards());
+  const stored = await saveCards(await source.fetchCards());
+  refreshListeners.forEach((listener) => listener());
+  return stored;
 }
 
 /**

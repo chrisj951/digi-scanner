@@ -1,9 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { loadCards } from './cardStore';
+import { loadCards, onCardsRefreshed } from './cardStore';
 import { useCardCatalog } from './useCardCatalog';
 
-jest.mock('./cardStore', () => ({ loadCards: jest.fn() }));
+jest.mock('./cardStore', () => ({
+  loadCards: jest.fn(),
+  onCardsRefreshed: jest.fn(() => () => {}),
+}));
 
 const loadCardsMock = jest.mocked(loadCards);
 const cards = [{ number: 'BT1-010', name: 'Agumon' }];
@@ -50,6 +53,17 @@ test('can retry after an error', async () => {
   await act(async () => state.retry());
   await waitFor(() => expect(result.current.status).toBe('ready'));
   expect(loadCardsMock).toHaveBeenCalledTimes(2);
+});
+
+test('loads the list again after a refresh', async () => {
+  loadCardsMock
+    .mockResolvedValueOnce(cards)
+    .mockResolvedValueOnce([...cards, { number: 'BT1-029', name: 'Gabumon' }]);
+  const { result } = await renderHook(() => useCardCatalog());
+  const size = () => result.current.status === 'ready' && result.current.catalog.size;
+  await waitFor(() => expect(size()).toBe(1));
+  await act(async () => jest.mocked(onCardsRefreshed).mock.lastCall![0]());
+  await waitFor(() => expect(size()).toBe(2));
 });
 
 test.each(['succeed', 'fail'] as const)(

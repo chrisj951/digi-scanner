@@ -5,9 +5,12 @@ export type Card = {
 };
 
 /** "Dual" cards are both a Digimon and an Option. */
-export type CardType = 'Digimon' | 'Digi-Egg' | 'Tamer' | 'Option' | 'Dual';
+export type CardType = (typeof CARD_TYPES)[number];
+export const CARD_TYPES = ['Digimon', 'Digi-Egg', 'Tamer', 'Option', 'Dual'] as const;
 
-export type CardColor = 'Red' | 'Blue' | 'Yellow' | 'Green' | 'Black' | 'Purple' | 'White';
+export type CardColor = (typeof CARD_COLORS)[number];
+/** In the order in which card lists usually have them. */
+export const CARD_COLORS = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Purple', 'White'] as const;
 
 export type EffectKind =
   | 'main'
@@ -20,8 +23,16 @@ export type EffectKind =
   | 'link'
   /** The memory that an ACE card costs when it leaves the field. */
   | 'overflow'
-  /** Special ways to play the card, such as DigiXros, DNA Digivolve and Link. */
+  /** Special ways to play the card, such as DigiXros, Assembly and Link. */
   | 'requirements';
+
+/** A special way to digivolve into a card, besides the usual one from the level below. */
+export type AlternateDigivolution = {
+  /** Missing if it is not one fixed number. */
+  cost?: number;
+  /** All of what is printed, including the cost, with one sentence per line. */
+  text: string;
+};
 
 /** What is printed on a card. Values that a card doesn't have are left out. */
 export type CardDetails = {
@@ -33,8 +44,13 @@ export type CardDetails = {
   dp?: number;
   /** The use cost for options and dual cards. */
   playCost?: number;
-  /** Only the first cost, as some cards have several. */
+  /** Only the first of the usual costs, as cards with two colors have one for each. */
   digivolveCost?: number;
+  /**
+   * Such as "[Digivolve] [Agumon]: Cost 2", and DNA and Burst Digivolve. Lists saved by older app
+   * versions have them among the requirements instead.
+   */
+  alternateDigivolutions?: AlternateDigivolution[];
   /** DP that the card adds to the Digimon it is linked to. */
   linkDp?: number;
   /** For example "Vaccine". */

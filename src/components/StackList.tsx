@@ -1,9 +1,10 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
 import { CardTile, useTileColumns } from './CardTile';
+import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { ScanRow } from './ScanRow';
 
 type Props = {
@@ -30,41 +31,63 @@ export function StackList({
   onChange,
 }: Props) {
   const columns = useTileColumns();
+  /** The card that was long pressed, as tiles have no button to remove it. */
+  const [menu, setMenu] = useState<{ scanId: number; position: number; anchor: Point } | null>(
+    null,
+  );
+  const remove = (scanId: number) => onChange({ type: 'removed', scanId });
   return (
-    <FlatList
-      key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
-      numColumns={showImages ? columns : 1}
-      data={isInverted ? [...scans].reverse() : scans}
-      keyExtractor={(scan) => String(scan.id)}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          {header}
-          <Text style={styles.headerText}>
-            {isInverted ? 'Top of the stack first' : 'Bottom of the stack first'}
-          </Text>
-        </View>
-      }
-      renderItem={({ item: { id, card }, index }) => {
-        const position = isInverted ? scans.length - index : index + 1;
-        return showImages ? (
-          <CardTile
-            card={card}
-            caption={String(position)}
-            accessibilityLabel={`Show card ${position}, ${card.name}, ${card.number}`}
-            columns={columns}
-            onOpen={() => onOpen(card)}
-          />
-        ) : (
-          <ScanRow
-            position={position}
-            card={card}
-            onOpen={() => onOpen(card)}
-            onRemove={() => onChange({ type: 'removed', scanId: id })}
-          />
-        );
-      }}
-    />
+    <>
+      <FlatList
+        key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
+        numColumns={showImages ? columns : 1}
+        data={isInverted ? [...scans].reverse() : scans}
+        keyExtractor={(scan) => String(scan.id)}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {header}
+            <Text style={styles.headerText}>
+              {isInverted ? 'Top of the stack first' : 'Bottom of the stack first'}
+            </Text>
+          </View>
+        }
+        renderItem={({ item: { id, card }, index }) => {
+          const position = isInverted ? scans.length - index : index + 1;
+          return showImages ? (
+            <CardTile
+              card={card}
+              caption={String(position)}
+              accessibilityLabel={`Show card ${position}, ${card.name}, ${card.number}`}
+              columns={columns}
+              onOpen={() => onOpen(card)}
+              onLongPress={(anchor) => setMenu({ scanId: id, position, anchor })}
+            />
+          ) : (
+            <ScanRow
+              position={position}
+              card={card}
+              onOpen={() => onOpen(card)}
+              onRemove={() => remove(id)}
+            />
+          );
+        }}
+      />
+      {menu && (
+        <FlyoutMenu
+          isOpen
+          items={[
+            {
+              label: `Remove card ${menu.position}`,
+              isDestructive: true,
+              onPress: () => remove(menu.scanId),
+            },
+          ]}
+          anchor={menu.anchor}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 

@@ -1,0 +1,236 @@
+import { useState } from 'react';
+import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { CardCatalog } from '../cards/CardCatalog.ts';
+import {
+  FIELD_LABELS,
+  type Condition,
+  type ConditionField,
+  type DpComparison,
+} from '../cards/cardFilter.ts';
+import { CARD_COLORS, CARD_TYPES } from '../cards/types.ts';
+import { Button } from './Button';
+import { ChoiceChips } from './ChoiceChips';
+import { HeaderButton } from './HeaderButton';
+import { TextField } from './TextField';
+
+type Props = {
+  catalog: CardCatalog;
+  onPick: (condition: Condition) => void;
+  onClose: () => void;
+};
+
+const FIELDS = Object.entries(FIELD_LABELS).map(([value, label]) => ({
+  value: value as ConditionField,
+  label,
+}));
+
+const toOptions = <T extends string>(values: readonly T[]) =>
+  values.map((value) => ({ value, label: value }));
+
+/** Covers the screen to choose what cards have to be or have. */
+export function ConditionPicker({ catalog, onPick, onClose }: Props) {
+  const insets = useSafeAreaInsets();
+  const [field, setField] = useState<ConditionField>('color');
+
+  function renderValue() {
+    switch (field) {
+      case 'color':
+        return (
+          <ChoiceChips
+            options={toOptions(CARD_COLORS)}
+            onSelect={(value) => onPick({ field, value })}
+          />
+        );
+      case 'type':
+        return (
+          <ChoiceChips
+            options={toOptions(CARD_TYPES)}
+            onSelect={(value) => onPick({ field, value })}
+          />
+        );
+      case 'trait':
+        return (
+          <NamePicker
+            key={field}
+            label="Find a trait"
+            names={catalog.traits}
+            onPick={(value) => onPick({ field, value })}
+          />
+        );
+      case 'keyword':
+        return (
+          <NamePicker
+            key={field}
+            label="Find a keyword"
+            names={catalog.keywords}
+            onPick={(value) => onPick({ field, value })}
+          />
+        );
+      case 'dp':
+        return <DpInput onSubmit={(comparison, value) => onPick({ field, comparison, value })} />;
+      case 'name':
+        return (
+          <TextCondition
+            key={field}
+            label="Part of the name"
+            placeholder="For example Greymon"
+            onSubmit={(value) => onPick({ field, value })}
+          />
+        );
+      case 'text':
+        return (
+          <TextCondition
+            key={field}
+            label="Part of the text"
+            placeholder="For example gain 1 memory"
+            onSubmit={(value) => onPick({ field, value })}
+          />
+        );
+      case 'set':
+        return (
+          <TextCondition
+            key={field}
+            label="Set or card number"
+            placeholder="For example BT1 or BT1-010"
+            onSubmit={(value) => onPick({ field, value })}
+          />
+        );
+    }
+  }
+
+  return (
+    <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            Add a filter
+          </Text>
+          <HeaderButton label="Cancel" onPress={onClose} />
+        </View>
+        <ChoiceChips options={FIELDS} selected={field} onSelect={setField} />
+        <View style={styles.value}>{renderValue()}</View>
+      </View>
+    </Modal>
+  );
+}
+
+type NamePickerProps = { label: string; names: string[]; onPick: (name: string) => void };
+
+/** Picks one of many names, which can be narrowed down by typing. */
+function NamePicker({ label, names, onPick }: NamePickerProps) {
+  const [query, setQuery] = useState('');
+  const wanted = query.trim().toLowerCase();
+  return (
+    <>
+      <TextField
+        accessibilityLabel={label}
+        placeholder={label}
+        value={query}
+        onChangeText={setQuery}
+      />
+      <FlatList
+        style={styles.names}
+        data={names.filter((name) => name.toLowerCase().includes(wanted))}
+        keyExtractor={(name) => name}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={<Text style={styles.hint}>There is none with this name.</Text>}
+        renderItem={({ item: name }) => (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => onPick(name)}
+            style={styles.name}
+          >
+            <Text style={styles.nameText}>{name}</Text>
+          </TouchableOpacity>
+        )}
+      />
+    </>
+  );
+}
+
+type TextConditionProps = { label: string; placeholder: string; onSubmit: (text: string) => void };
+
+function TextCondition({ label, placeholder, onSubmit }: TextConditionProps) {
+  const [text, setText] = useState('');
+  const value = text.trim();
+  // Without a letter or digit, there is nothing to look for.
+  const isValid = /[\p{L}\p{N}]/u.test(value);
+  const submit = () => {
+    if (isValid) onSubmit(value);
+  };
+  return (
+    <>
+      <TextField
+        accessibilityLabel={label}
+        placeholder={placeholder}
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={submit}
+        autoFocus
+      />
+      <Button label="Add" onPress={submit} disabled={!isValid} />
+    </>
+  );
+}
+
+const DP_COMPARISONS: DpComparison[] = ['exactly', 'at least', 'at most'];
+
+type DpInputProps = { onSubmit: (comparison: DpComparison, dp: number) => void };
+
+function DpInput({ onSubmit }: DpInputProps) {
+  const [comparison, setComparison] = useState<DpComparison>('exactly');
+  const [text, setText] = useState('');
+  return (
+    <>
+      <ChoiceChips
+        options={toOptions(DP_COMPARISONS)}
+        selected={comparison}
+        onSelect={setComparison}
+      />
+      <TextField
+        accessibilityLabel="DP"
+        placeholder="For example 5000"
+        value={text}
+        onChangeText={(typed) => setText(typed.replace(/\D/g, ''))}
+        keyboardType="number-pad"
+        maxLength={6}
+        autoFocus
+      />
+      <Button
+        label="Add"
+        onPress={() => onSubmit(comparison, Number(text))}
+        disabled={text === ''}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, paddingHorizontal: 20, backgroundColor: '#10141c' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  title: { color: '#ffffff', fontSize: 20, fontWeight: '600' },
+  value: {
+    flex: 1,
+    gap: 16,
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#2a3242',
+  },
+  names: { flex: 1 },
+  name: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a3242',
+  },
+  nameText: { color: '#ffffff', fontSize: 18 },
+  hint: { color: '#b8c0cc', fontSize: 16 },
+});

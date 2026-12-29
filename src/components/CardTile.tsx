@@ -2,6 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'r
 
 import { CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
+import type { Point } from './FlyoutMenu';
 import { TilePhoto } from './TilePhoto';
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   /** Why the card is not allowed like this, or null if it is. */
   problem?: string | null;
   onOpen: () => void;
+  /** Receives where the tile was pressed, to open a menu there. */
+  onLongPress?: (point: Point) => void;
 };
 
 /** How many tiles fit next to each other: three on a phone, more on wider screens. */
@@ -30,12 +33,17 @@ export function CardTile({
   columns,
   problem = null,
   onOpen,
+  onLongPress,
 }: Props) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onOpen}
+      onLongPress={
+        onLongPress &&
+        (({ nativeEvent }) => onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY }))
+      }
       style={[styles.tile, { width: `${100 / columns}%` }]}
     >
       <View style={[styles.card, problem && styles.wrongCard]}>

@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
@@ -15,6 +15,7 @@ import {
 } from '../collections/deck.ts';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
+import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { formatCards } from './formatCount.ts';
 import { Notice } from './Notice';
 
@@ -46,52 +47,69 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
     };
   }, [scans, catalog]);
 
+  /** The card that was long pressed, as tiles have no button to remove it. */
+  const [menu, setMenu] = useState<{ card: Card; anchor: Point } | null>(null);
+  function removeOne({ number }: Card) {
+    const scan = scans.filter(({ card }) => card.number === number).at(-1)!;
+    onChange({ type: 'removed', scanId: scan.id });
+  }
+
   return (
-    <FlatList
-      key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
-      numColumns={showImages ? columns : 1}
-      data={deck?.entries}
-      keyExtractor={({ card }) => card.number}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          {header}
-          {deck && <DeckSummary deck={deck} />}
-          {catalogState.status === 'loading' && <Notice message="Loading card list…" />}
-          {catalogState.status === 'error' && (
-            <Notice
-              message="Could not download the card list. Check your connection."
-              action={{ label: 'Try again', onPress: catalogState.retry }}
+    <>
+      <FlatList
+        key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
+        numColumns={showImages ? columns : 1}
+        data={deck?.entries}
+        keyExtractor={({ card }) => card.number}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {header}
+            {deck && <DeckSummary deck={deck} />}
+            {catalogState.status === 'loading' && <Notice message="Loading card list…" />}
+            {catalogState.status === 'error' && (
+              <Notice
+                message="Could not download the card list. Check your connection."
+                action={{ label: 'Try again', onPress: catalogState.retry }}
+              />
+            )}
+          </View>
+        }
+        renderItem={({ item: { card, count, problem } }) =>
+          showImages ? (
+            <CardTile
+              card={card}
+              caption={`${count}×`}
+              accessibilityLabel={`Show ${count} of ${card.name}, ${card.number}${problem ? `, ${problem}` : ''}`}
+              columns={columns}
+              problem={problem}
+              onOpen={() => onOpen(card)}
+              onLongPress={(anchor) => setMenu({ card, anchor })}
             />
-          )}
-        </View>
-      }
-      renderItem={({ item: { card, count, problem } }) =>
-        showImages ? (
-          <CardTile
-            card={card}
-            caption={`${count}×`}
-            accessibilityLabel={`Show ${count} of ${card.name}, ${card.number}${problem ? `, ${problem}` : ''}`}
-            columns={columns}
-            problem={problem}
-            onOpen={() => onOpen(card)}
-          />
-        ) : (
-          <DeckRow
-            card={card}
-            count={count}
-            problem={problem}
-            canAdd={!refusals!.get(card.number)}
-            onOpen={() => onOpen(card)}
-            onAdd={() => onChange({ type: 'scanned', card })}
-            onRemove={() => {
-              const scan = scans.filter((other) => other.card.number === card.number).at(-1)!;
-              onChange({ type: 'removed', scanId: scan.id });
-            }}
-          />
-        )
-      }
-    />
+          ) : (
+            <DeckRow
+              card={card}
+              count={count}
+              problem={problem}
+              canAdd={!refusals!.get(card.number)}
+              onOpen={() => onOpen(card)}
+              onAdd={() => onChange({ type: 'scanned', card })}
+              onRemove={() => removeOne(card)}
+            />
+          )
+        }
+      />
+      {menu && (
+        <FlyoutMenu
+          isOpen
+          items={[
+            { label: 'Remove one copy', isDestructive: true, onPress: () => removeOne(menu.card) },
+          ]}
+          anchor={menu.anchor}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 

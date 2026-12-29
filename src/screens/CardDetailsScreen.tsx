@@ -61,7 +61,8 @@ export function CardDetailsScreen() {
 }
 
 function Details({ details }: { details: CardDetails }) {
-  const { effects } = details;
+  const { effects, alternateDigivolutions = [] } = details;
+  const alternateCosts = alternateDigivolutions.flatMap(({ cost }) => cost ?? []);
   const facts: [string, string | number | undefined][] = [
     ['Type', details.type],
     ['Color', details.colors.join(', ')],
@@ -69,6 +70,7 @@ function Details({ details }: { details: CardDetails }) {
     ['DP', details.dp],
     ['Play or use cost', details.playCost],
     ['Digivolve cost', details.digivolveCost],
+    ['Alternate digivolve cost', alternateCosts.join(', ')],
     ['Link DP', details.linkDp],
     ['Attribute', details.attribute],
     ['Traits', details.traits.join(', ')],
@@ -92,18 +94,26 @@ function Details({ details }: { details: CardDetails }) {
           </View>
         );
       })}
-      {EFFECT_TITLES.map(
-        ([kind, title]) =>
-          effects[kind] && (
-            <View key={kind} style={styles.effect}>
-              <Text accessibilityRole="header" style={styles.title}>
-                {title}
-              </Text>
-              <Text style={styles.text}>{effects[kind]}</Text>
-            </View>
-          ),
-      )}
+      <Effect
+        title="Alternate digivolution"
+        text={alternateDigivolutions.map(({ text }) => text).join('\n')}
+      />
+      {EFFECT_TITLES.map(([kind, title]) => (
+        <Effect key={kind} title={title} text={effects[kind]} />
+      ))}
     </>
+  );
+}
+
+function Effect({ title, text }: { title: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <View style={styles.effect}>
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      <Text style={styles.text}>{text}</Text>
+    </View>
   );
 }
 

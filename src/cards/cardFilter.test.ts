@@ -1,0 +1,98 @@
+import { addCondition, matchesFilter, removeCondition, type Condition } from './cardFilter';
+import type { CardDetails } from './types';
+
+const card = { number: 'BT1-010', name: 'Agumon' };
+const details: CardDetails = {
+  type: 'Digimon',
+  colors: ['Red', 'Blue'],
+  dp: 2000,
+  traits: ['Holy Beast'],
+  effects: { main: '＜Blocker＞\nGain 1 memory.' },
+  alternateDigivolutions: [{ cost: 0, text: '[Digivolve] [Koromon]: Cost 0' }],
+  keywords: ['Blocker'],
+};
+const matches = (condition: Condition, changes: Partial<CardDetails> = {}) =>
+  matchesFilter([[condition]], card, { ...details, ...changes });
+
+const red: Condition = { field: 'color', value: 'Red' };
+const blue: Condition = { field: 'color', value: 'Blue' };
+const green: Condition = { field: 'color', value: 'Green' };
+
+test('combines conditions in a group with AND, and groups with OR', () => {
+  expect(matchesFilter([], card, details)).toBe(true);
+  expect(matchesFilter([[red, blue]], card, details)).toBe(true);
+  expect(matchesFilter([[red, green]], card, details)).toBe(false);
+  expect(matchesFilter([[green], [red]], card, details)).toBe(true);
+  expect(matchesFilter([[red, green], [green]], card, details)).toBe(false);
+});
+
+test('adds and removes conditions, without leaving empty groups', () => {
+  expect(addCondition([], 0, red)).toEqual([[red]]);
+  expect(addCondition([[red], [green]], 0, blue)).toEqual([[red, blue], [green]]);
+  expect(addCondition([[red]], 1, blue)).toEqual([[red], [blue]]);
+  expect(removeCondition([[red, blue], [green]], 0, 0)).toEqual([[blue], [green]]);
+  expect(removeCondition([[red], [green]], 0, 0)).toEqual([[green]]);
+});
+
+test('finds part of the name', () => {
+  expect(matches({ field: 'name', value: 'GUM' })).toBe(true);
+  expect(matches({ field: 'name', value: 'Gabu' })).toBe(false);
+});
+
+test('compares whole traits and keywords', () => {
+  expect(matches({ field: 'trait', value: 'Holy Beast' })).toBe(true);
+  expect(matches({ field: 'trait', value: 'Beast' })).toBe(false);
+  expect(matches({ field: 'keyword', value: 'Blocker' })).toBe(true);
+  expect(matches({ field: 'keyword', value: 'Rush' })).toBe(false);
+});
+
+test('finds text in effects and alternate digivolutions', () => {
+  expect(matches({ field: 'text', value: '<blocker> gain' })).toBe(true);
+  expect(matches({ field: 'text', value: 'koromon' })).toBe(true);
+  expect(matches({ field: 'text', value: 'koromon' }, { alternateDigivolutions: undefined })).toBe(
+    false,
+  );
+});
+
+test('compares DP, which not every card has', () => {
+  const dp = (comparison: 'exactly' | 'at least' | 'at most', value: number) =>
+    matches({ field: 'dp', comparison, value });
+  expect([dp('exactly', 2000), dp('at least', 2000), dp('at most', 2000)]).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  expect([dp('exactly', 3000), dp('at least', 3000), dp('at most', 1000)]).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  expect(matches({ field: 'dp', comparison: 'at most', value: 0 }, { dp: undefined })).toBe(false);
+});
+
+test('counts dual cards as both of their types', () => {
+  expect(matches({ field: 'type', value: 'Digimon' })).toBe(true);
+  expect(matches({ field: 'type', value: 'Dual' })).toBe(false);
+  expect(matches({ field: 'type', value: 'Digimon' }, { type: 'Dual' })).toBe(true);
+  expect(matches({ field: 'type', value: 'Option' }, { type: 'Dual' })).toBe(true);
+  expect(matches({ field: 'type', value: 'Tamer' }, { type: 'Dual' })).toBe(false);
+});
+
+test.each([
+  ['BT1', true],
+  ['bt-01', true],
+  ['bt', true],
+  ['BT1-010', true],
+  ['BT1-0', true],
+  ['bt1010', true],
+  ['B', false],
+  ['BT10', false],
+  ['BT1-02', false],
+])('understands the set number %s', (value, isMatch) => {
+  expect(matches({ field: 'set', value })).toBe(isMatch);
+});
+
+test('finds cards without details only by what is known', () => {
+  expect(matchesFilter([[{ field: 'name', value: 'agu' }]], card)).toBe(true);
+  expect(matchesFilter([[red]], card)).toBe(false);
+});

@@ -37,12 +37,31 @@ export class CardCatalog {
     return this.detailsByKey.get(toLookupKey(cardNumber));
   }
 
+  /** Every trait that a card has, sorted. */
+  get traits(): string[] {
+    return this.listAll(({ traits }) => traits);
+  }
+
+  /** Every keyword that is named on a card, sorted. */
+  get keywords(): string[] {
+    return this.listAll(({ keywords }) => keywords);
+  }
+
+  private listAll(read: (details: CardDetails) => string[]): string[] {
+    return [...new Set([...this.detailsByKey.values()].flatMap(read))].sort();
+  }
+
   /** Finds cards by part of their name or number, sorted by name and then number. */
   search(query: string): Card[] {
+    return this.findAll(createCardMatcher(query));
+  }
+
+  /** Finds cards by anything known about them, sorted by name and then number. */
+  findAll(matches: (card: Card, details?: CardDetails) => boolean): Card[] {
     // Plain comparisons, as localeCompare is slow on a list of thousands of cards.
     const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
     return this.cards
-      .filter(createCardMatcher(query))
+      .filter((card) => matches(card, this.findDetails(card.number)))
       .sort((a, b) => compare(a.name, b.name) || compare(a.number, b.number));
   }
 

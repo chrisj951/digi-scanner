@@ -4,11 +4,13 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first. Long press a collection to export, rename, convert or delete it.
-- **See the images.** Switch from a list to a grid of card images. The app remembers the choice for all collections and decks.
+- **See the images.** Switch from a list to a grid of card images. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
 - **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more.
 - **Search.** Find which collections have a card, how many, and at which positions.
+- **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
+- **Export as an image.** Share a picture of a collection or deck, with each card once and its count.
 - **Copy and paste lists.** Export a collection for [TCGplayer](https://www.tcgplayer.com) or [digimoncard.io](https://digimoncard.io), or create one from their lists.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 
@@ -79,13 +81,17 @@ Text alone can't tell two identical cards apart, and a card sliding in reveals t
 3. Meanwhile, text recognition reads the picture. `CardCatalog` matches the text to known card numbers and allows for look-alike characters such as `O` and `0`.
 4. `CardTracker` combines both: each placement counts as one card, using the first number read once the picture is still. Later reads can correct the card without counting it again.
 
+The border around the camera picture is green from each scan until the picture moves, and white otherwise. `useScanFeedback` decides that. It only watches, with a `PlacementDetector` of its own, so it can't affect what is scanned.
+
 The phone has to stay still. A hand passing by or a card being taken away can count as a card, and very fast stacking can miss one. The + and − buttons correct the card on top.
 
 ### Card data
 
 Card names, numbers and details come from the [digimoncard.io](https://digimoncard.io) API. The app downloads the list on first launch and refreshes it weekly, so scanning works offline after that. To get newly released cards sooner, use **Settings > Refresh card list**. Implement `CardSource` to use a different provider.
 
-`CardCatalog.findDetails` returns what is printed on a card: its type, colors, level, DP, costs, attribute, traits, rarity, effects and keywords. `types.ts` describes them. Collections only store a card's number and name, so details are always looked up. They can be missing until the app has downloaded a list that has them. `digimonCardIoDetails.ts` cleans up what the API returns, but not its mistakes: a few cards lack a level or DP, digivolution costs beyond the first are missing, and no card has more than two colors.
+`CardCatalog.findDetails` returns what is printed on a card: its type, colors, level, DP, costs, attribute, traits, rarity, effects and keywords. `types.ts` describes them. Collections only store a card's number and name, so details are always looked up. They can be missing until the app has downloaded a list that has them. `digimonCardIoDetails.ts` cleans up what the API returns, but not its mistakes: a few cards lack a level or DP, the usual digivolution cost for a second color is missing, and no card has more than two colors. Alternate digivolutions, such as `[Digivolve] [Agumon]: Cost 2`, are complete: `alternateDigivolutions` has the cost and text of each.
+
+The Cards tab filters with `cardFilter.ts`. A filter is a list of groups: a card has to meet all conditions of at least one group. That allows "red AND Beast", "red OR blue", and combinations of both.
 
 Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
 
@@ -127,6 +133,8 @@ If Bandai prints a new kind of limit on cards, add its wording to `copyLimits.ts
 | digimoncard.io collection | `BT17-007,2,Normal`         | A `.csv` file for the collection page |
 
 The lists count copies, so the order of the stack is lost. An import always becomes a new collection.
+
+**Export as image** draws the cards with `DeckImage`, sorted like a deck, and captures that view as one long JPEG to share. It has three cards next to each other, and more only if it would get too tall (`imageRows.ts`).
 
 TCGplayer uses its own set codes, and other names for some cards. `tcgplayerCards.json` has them, taken from [tcgcsv.com](https://tcgcsv.com/tcgplayer/63/groups) in December 2026. Add new sets there: until then, their cards are left out of TCGplayer exports, and the app names them.
 

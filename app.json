@@ -45,6 +45,7 @@
         }
       ],
       "./plugins/withDefaultCmakePathLimit",
+      "./plugins/withPlainTextFields",
       "expo-router"
     ]
   }

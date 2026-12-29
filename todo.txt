@@ -1,2 +1,25 @@
 - Long press a card in image view to get an option to remove it
 - Get rid of the weird black underline on text boxes
+- Add a bottom bar with two tabs: Cards and Collection
+  - Collection is what the app shows now
+  - Cards lets you view and search for cards, by:
+    - Name
+    - Color
+    - Trait
+    - Keyword
+    - Text on the card
+    - DP
+    - Set number
+    - Card type
+  - Searches can be combined with both AND and OR, for example:
+    - Red card AND Beast trait
+    - Red card OR blue card
+    - Red card AND blue card (cards that are both colors)
+- Export a collection or deck as an image that looks basically like the deck view
+- Get the alternate digivolution costs of cards, and their text
+- Show a border around the camera image in the scan view as feedback on scanning
+  - Green when a scan has completed
+  - White when the card moves away, for at least 0.1s, and green again only when a card is scanned
+  - Visual feedback only: do NOT change any parameters or behavior of the card detection, movement detection or anything else in the actual scanning. No regressions.
+- In the scan view, show the camera viewport only above the bottom bar with the name, count, etc., not behind it
+  - Visual change only: do NOT change anything related to scanning, detecting card changes, etc.

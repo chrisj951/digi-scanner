@@ -5,14 +5,16 @@ import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos';
-import type { Card } from '../cards/types';
+import type { Card, CardDetails } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
 import { copyText, readCopiedText } from '../collections/clipboard';
+import { shareImage } from '../collections/shareImage';
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
 
 type Detection = { card: Card | null; scanCount: number };
 
 const mockCamera = jest.fn();
+const mockHandleThumbnail = jest.fn();
 const mockRequestPermission = jest.fn();
 const mockIdentifier = jest.fn();
 const mockAwake = new Set<string>();
@@ -50,7 +52,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
       const [detection, setDetection] = useState({ card: null, scanCount: 0 });
       mockIdentifier(catalog);
       mockDetect = setDetection;
-      return { ...detection, handleRead: 'handleRead', handleThumbnail: 'handleThumbnail' };
+      return { ...detection, handleRead: 'handleRead', handleThumbnail: mockHandleThumbnail };
     },
   };
 });
@@ -69,6 +71,7 @@ jest.mock('../collections/viewSettings', () => ({
   saveShowImages: (showImages: boolean) => (mockShowImages = showImages),
 }));
 jest.mock('../collections/clipboard', () => ({ copyText: jest.fn(), readCopiedText: jest.fn() }));
+jest.mock('../collections/shareImage', () => ({ shareImage: jest.fn() }));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),
 }));
@@ -289,6 +292,24 @@ describe('a collection', () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
+  test('lets a card be removed from the images with a long press', async () => {
+    await open('/collection/box1');
+    await choose('Show images');
+    const hold = (name: string) =>
+      fireEvent(button(name), 'longPress', { nativeEvent: { pageX: 100, pageY: 200 } });
+    await hold('Show card 2, Gabumon, BT1-029');
+    expect(screen).toHavePathname('/collection/box1');
+    await press('Close menu');
+    expect(screen.queryByRole('button', { name: 'Remove card 2' })).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+
+    await choose('Invert list');
+    await hold('Show card 3, Agumon, BT1-010');
+    await press('Remove card 3');
+    expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon']);
+    expect(screen.queryByRole('button', { name: 'Close menu' })).toBeNull();
+  });
+
   test('is shown the way that was last chosen for any collection', async () => {
     await open('/collection/box1');
     await choose('Show images');
@@ -353,6 +374,7 @@ describe('a collection', () => {
     '/collection/gone/rename',
     '/collection/gone/add',
     '/collection/gone/export',
+    '/collection/gone/image',
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
   ])('may no longer exist: %s', async (url) => {
@@ -380,6 +402,11 @@ describe('card details', () => {
         colors: ['Red', 'Black'],
         level: 3,
         digivolveCost: 0,
+        alternateDigivolutions: [
+          { cost: 2, text: '[Digivolve] [Koromon]: Cost 2' },
+          { text: '[Digivolve] Lv.2: Cost 1 for each of your security cards' },
+          { cost: 0, text: '[App Fusion] [A] & [B]: Cost 0' },
+        ],
         traits: ['Reptile'],
         effects: { main: '＜Blocker＞', inherited: '[Your Turn] Gain 1 memory.' },
         keywords: ['Blocker'],
@@ -398,12 +425,15 @@ describe('card details', () => {
       'Color: Red, Black',
       'Level: 3',
       'Digivolve cost: 0',
+      'Alternate digivolve cost: 2, 0',
       'DP: none',
       'Rarity: none',
       'Keywords: Blocker',
     ]) {
       expect(screen.getByLabelText(fact)).toBeOnTheScreen();
     }
+    expect(screen.getByRole('header', { name: 'Alternate digivolution' })).toBeOnTheScreen();
+    expect(screen.getByText(/^\[Digivolve\] \[Koromon\]: Cost 2 /)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Inherited effect' })).toBeOnTheScreen();
     expect(screen.getByText('[Your Turn] Gain 1 memory.')).toBeOnTheScreen();
     expect(screen.queryByText('Security effect')).toBeNull();
@@ -562,6 +592,20 @@ describe('a deck', () => {
     expect(screen).toHavePathname('/card/BT1-029');
   });
 
+  test('lets one copy be removed from the images with a long press', async () => {
+    await openDeck([agumon, gabumon, agumon]);
+    await choose('Show images');
+    const hold = (name: string) =>
+      fireEvent(button(name), 'longPress', { nativeEvent: { pageX: 100, pageY: 200 } });
+    await hold('Show 2 of Agumon, BT1-010');
+    await press('Close menu');
+    expect(mockSave).not.toHaveBeenCalled();
+    await hold('Show 2 of Agumon, BT1-010');
+    await press('Remove one copy');
+    expect(rows()).toEqual(['Show 1 of Agumon, BT1-010', 'Show 1 of Gabumon, BT1-029']);
+    expect(savedCards('Deck')).toEqual(['Agumon', 'Gabumon']);
+  });
+
   test('says when it is valid', async () => {
     await openDeck([...numbered(50), egg]);
     expect(screen.getByText('This deck is valid.')).toBeOnTheScreen();
@@ -700,6 +744,208 @@ describe('exporting', () => {
   });
 });
 
+describe('exporting as an image', () => {
+  const photos = () => screen.container.queryAll(({ type }) => type === 'Image');
+  const loadPhotos = async () => {
+    for (const photo of photos()) await fireEvent(photo, 'load');
+  };
+  beforeEach(() => jest.mocked(shareImage).mockReset().mockResolvedValue());
+
+  test('shows each card once with its count, and shares that once all images are there', async () => {
+    await open('/collection/box1/export');
+    await press('Export as image');
+    expect(screen).toHavePathname('/collection/box1/image');
+    await fireEvent(screen.getByLabelText('Preview'), 'layout', {
+      nativeEvent: { layout: { height: 500 } },
+    });
+    expect(screen.getByText('Box 1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2 of Agumon, BT1-010')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 of Gabumon, BT1-029')).toBeOnTheScreen();
+    expect(button('Loading images…')).toBeDisabled();
+    await loadPhotos();
+    await press('Share image');
+    expect(shareImage).toHaveBeenCalledTimes(1);
+    expect(button('Share image')).toBeEnabled();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  test('says when sharing failed', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.mocked(shareImage).mockRejectedValue(new Error('No memory'));
+    await open('/collection/box2/image');
+    await loadPhotos();
+    await press('Share image');
+    expect(screen.getByText('Could not share the image.')).toBeOnTheScreen();
+    warn.mockRestore();
+  });
+
+  test('puts many cards in one image', async () => {
+    const cards = Array.from({ length: 101 }, (_, i) => ({
+      number: `BT2-${100 + i}`,
+      name: `Card ${i}`,
+    }));
+    mockLoad.mockReturnValue([createCollection('box', 'Box', cards)]);
+    await open('/collection/box/image');
+    expect(screen.getByText('101 cards')).toBeOnTheScreen();
+    expect(screen.getAllByLabelText(/^1 of Card/)).toHaveLength(101);
+  });
+
+  test('needs cards', async () => {
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box/image');
+    expect(screen.getByText('There are no cards to show.')).toBeOnTheScreen();
+  });
+
+  test('needs the card list', async () => {
+    mockCatalogState = { status: 'loading' };
+    await open('/collection/box1/image');
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+  });
+
+  test('offers a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await open('/collection/box1/image');
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the cards tab', () => {
+  const detailsOf = (details: Partial<CardDetails>): CardDetails => ({
+    type: 'Digimon',
+    colors: ['Red'],
+    traits: [],
+    effects: {},
+    keywords: [],
+    ...details,
+  });
+  const known = new CardCatalog([
+    { ...agumon, details: detailsOf({ traits: ['Reptile'], keywords: ['Blocker'], dp: 2000 }) },
+    { ...gabumon, details: detailsOf({ colors: ['Blue'], traits: ['Reptile'], dp: 3000 }) },
+    { ...patamon, details: detailsOf({ colors: ['Yellow'], effects: { main: 'Gain 1 memory.' } }) },
+  ]);
+  const shown = () =>
+    screen
+      .queryAllByRole('button', { name: /^Show / })
+      .map((tile) => tile.props.accessibilityLabel.split(' ')[1].replace(',', ''));
+  const tab = (name: string) => press(new RegExp(`^${name}, tab`));
+
+  beforeEach(() => {
+    mockCatalogState = { status: 'ready', catalog: known };
+  });
+
+  test('shows all cards, searches them, and opens their details', async () => {
+    await open();
+    await tab('Cards');
+    expect(screen).toHavePathname('/cards');
+    expect(shown()).toEqual(['Agumon', 'Gabumon', 'Patamon']);
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'bt1-0');
+    expect(screen.getByText('3 cards')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabu');
+    expect(shown()).toEqual(['Gabumon']);
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'nothing');
+    expect(screen.getByText(/^No matching card/)).toBeOnTheScreen();
+    await press('Clear search all cards');
+    await press('Show Agumon, BT1-010');
+    expect(screen).toHavePathname('/card/BT1-010');
+    await testRouter.back();
+    await tab('Collection');
+    expect(screen).toHavePathname('/');
+
+    await tab('Cards');
+    await testRouter.back();
+    expect(screen).toHavePathname('/');
+  });
+
+  test('combines filters with AND and OR', async () => {
+    await open('/cards');
+    await press('Add filter');
+    await press('Red');
+    expect(shown()).toEqual(['Agumon']);
+    await press('Add a filter that cards can match instead');
+    await press('Blue');
+    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    await press('Add a filter that cards must also match, group 2');
+    await press('Red');
+    expect(shown()).toEqual(['Agumon']);
+    expect(screen.getByText('OR')).toBeOnTheScreen();
+    expect(screen.getByText('AND')).toBeOnTheScreen();
+    await press('Remove filter Color: Blue');
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Remove filter Color: Red' })[0]);
+    await press('Remove filter Color: Red');
+    expect(shown()).toEqual(['Agumon', 'Gabumon', 'Patamon']);
+  });
+
+  test('finds traits and keywords in the lists of all of them', async () => {
+    await open('/cards');
+    await press('Add filter');
+    await press('Trait');
+    await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'beast');
+    expect(screen.getByText('There is none with this name.')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'rep');
+    await press('Reptile');
+    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    await press(/^Add a filter that cards must also match/);
+    await press('Keyword');
+    await press('Blocker');
+    expect(shown()).toEqual(['Agumon']);
+  });
+
+  test.each([
+    ['Name', 'Part of the name', 'PATA', ['Patamon']],
+    ['Text', 'Part of the text', 'gain 1', ['Patamon']],
+    ['Set number', 'Set or card number', 'BT1-029', ['Gabumon']],
+  ])('filters by %s', async (field, label, value, found) => {
+    await open('/cards');
+    await press('Add filter');
+    await press(field);
+    await fireEvent.changeText(screen.getByLabelText(label), ' ');
+    await fireEvent(screen.getByLabelText(label), 'submitEditing');
+    expect(button('Add')).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText(label), value);
+    await press('Add');
+    expect(shown()).toEqual(found);
+  });
+
+  test('filters by DP and card type', async () => {
+    await open('/cards');
+    await press('Add filter');
+    await press('DP');
+    await press('at least');
+    await fireEvent.changeText(screen.getByLabelText('DP'), '2,500');
+    await press('Add');
+    expect(button('Remove filter DP: at least 2500')).toBeOnTheScreen();
+    expect(shown()).toEqual(['Gabumon']);
+    await press(/^Add a filter that cards must also match/);
+    await press('Card type');
+    await press('Tamer');
+    expect(shown()).toEqual([]);
+  });
+
+  test('adds no filter when that is cancelled', async () => {
+    await open('/cards');
+    await press('Add filter');
+    await press('Cancel');
+    expect(button('Add filter')).toBeOnTheScreen();
+    expect(shown()).toHaveLength(3);
+  });
+
+  test('needs the card list', async () => {
+    mockCatalogState = { status: 'loading' };
+    await open('/cards');
+    expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+  });
+
+  test('offers a retry when the card list fails to download', async () => {
+    const retry = jest.fn();
+    mockCatalogState = { status: 'error', retry };
+    await open('/cards');
+    await press('Try again');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('importing', () => {
   const paste = async (text: string) => {
     jest.mocked(readCopiedText).mockResolvedValue(text);
@@ -772,13 +1018,25 @@ describe('scanning', () => {
     await press('Scan cards');
     expect(screen.getByLabelText('1 of Agumon')).toBeOnTheScreen();
     expect(mockIdentifier.mock.lastCall![0]).toBe(catalog);
-    expect(mockCamera).toHaveBeenLastCalledWith(
-      expect.objectContaining({ onRead: 'handleRead', onThumbnail: 'handleThumbnail' }),
-    );
+    expect(mockCamera).toHaveBeenLastCalledWith(expect.objectContaining({ onRead: 'handleRead' }));
     await scan(agumon);
     expect(screen.getByText('Box 1: 3 cards')).toBeOnTheScreen();
     await scan(gabumon);
     expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon', 'Agumon', 'Gabumon']);
+  });
+
+  test('shows around the picture when a card was scanned, until the picture moves', async () => {
+    await open('/collection/box1/scan');
+    const sendPicture = (brightness: number[]) =>
+      act(async () => mockCamera.mock.lastCall![0].onThumbnail(brightness));
+    expect(screen.getByLabelText('Waiting for a card')).toHaveStyle({ borderColor: '#ffffff' });
+    await sendPicture([0, 0, 0, 0]);
+    expect(mockHandleThumbnail).toHaveBeenLastCalledWith([0, 0, 0, 0]);
+
+    await scan(agumon);
+    expect(await screen.findByLabelText('Card scanned')).toHaveStyle({ borderColor: '#3ddc6f' });
+    await sendPicture([0, 0, 0, 200]);
+    expect(screen.getByLabelText('Waiting for a card')).toBeOnTheScreen();
   });
 
   test('keeps the screen on, but only while scanning', async () => {

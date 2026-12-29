@@ -1,4 +1,4 @@
-import type { Card, CardColor, CardDetails, CardType } from '../cards/types.ts';
+import { CARD_COLORS, type Card, type CardDetails, type CardType } from '../cards/types.ts';
 
 /** Dual cards count as Digimon. */
 const TYPE_RANKS: Record<CardType, number> = {
@@ -9,9 +9,6 @@ const TYPE_RANKS: Record<CardType, number> = {
   Option: 3,
 };
 const UNKNOWN_TYPE_RANK = 4;
-
-/** The order in which card lists usually have the colors. */
-const COLORS: CardColor[] = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Purple', 'White'];
 
 /**
  * Sorts by type, then Digimon by level, then by color and card number. Digimon without a level
@@ -36,7 +33,7 @@ function toSortKey(cardNumber: string, details: CardDetails | undefined): SortKe
     typeRank,
     isDigimon ? (details?.level ?? Infinity) : 0,
     // By main color, with cards of only that color before those that have a second one.
-    (details?.colors ?? []).map((color) => COLORS.indexOf(color)).join(''),
+    (details?.colors ?? []).map((color) => CARD_COLORS.indexOf(color)).join(''),
     // Padded, so that BT2 comes before BT10.
     cardNumber.replace(/\d+/g, (digits) => digits.padStart(4, '0')),
   ];

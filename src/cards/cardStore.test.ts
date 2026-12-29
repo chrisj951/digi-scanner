@@ -1,4 +1,4 @@
-import { loadCards, refreshCards } from './cardStore';
+import { loadCards, onCardsRefreshed, refreshCards } from './cardStore';
 
 const mockDisk: { content: string | null; failWrites: boolean } = {
   content: null,
@@ -29,7 +29,7 @@ const newCards = [...oldCards, { number: 'BT1-029', name: 'Gabumon' }];
 const fetchCards = jest.fn();
 const source = { fetchCards };
 const saveToDisk = (cards: unknown, ageInDays: number) => {
-  mockDisk.content = JSON.stringify({ version: 2, savedAt: NOW - ageInDays * DAY_MS, cards });
+  mockDisk.content = JSON.stringify({ version: 3, savedAt: NOW - ageInDays * DAY_MS, cards });
 };
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ afterEach(() => jest.restoreAllMocks());
 test('downloads and saves the list on first use', async () => {
   await expect(loadCards(source)).resolves.toEqual(newCards);
   expect(JSON.parse(mockDisk.content!)).toEqual({
-    version: 2,
+    version: 3,
     savedAt: NOW,
     cards: newCards,
   });
@@ -108,12 +108,21 @@ test('still returns cards when saving fails', async () => {
 test('refreshes even a recent copy on request', async () => {
   saveToDisk(oldCards, 1);
   await expect(refreshCards(source)).resolves.toEqual({
-    version: 2,
+    version: 3,
     savedAt: NOW,
     cards: newCards,
   });
   await expect(loadCards(source)).resolves.toEqual(newCards);
   expect(fetchCards).toHaveBeenCalledTimes(1);
+});
+
+test('tells open screens about a refresh, until they stop listening', async () => {
+  const listener = jest.fn();
+  const stop = onCardsRefreshed(listener);
+  await refreshCards(source);
+  stop();
+  await refreshCards(source);
+  expect(listener).toHaveBeenCalledTimes(1);
 });
 
 test('keeps the saved copy when a requested refresh fails', async () => {
