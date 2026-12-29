@@ -21,7 +21,7 @@ jest.mock('../collections/collectionStore', () => ({
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
 jest.mock('../drive/driveSettings', () => ({
-  loadDriveSettings: () => ({ autoSave: false, saved: {} }),
+  loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),
   saveDriveSettings: jest.fn(),
 }));
 jest.mock('./ScannerScreen', () => ({ ScannerScreen: () => null }));

@@ -19,7 +19,7 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
-const off = { autoSave: false, saved: {} };
+const off = { autoSave: false, saved: {}, deleted: [] };
 let warn: jest.SpyInstance;
 
 beforeEach(() => {
@@ -35,9 +35,18 @@ test('does not save automatically at first', () => {
 });
 
 test('loads what was saved', () => {
-  const settings = { autoSave: true, saved: { box1: { savedAt: 1, content: '{}' } } };
+  const settings = {
+    autoSave: true,
+    saved: { box1: { savedAt: 1, content: '{}' } },
+    deleted: ['box2'],
+  };
   saveDriveSettings(settings);
   expect(loadDriveSettings()).toEqual(settings);
+});
+
+test('loads settings from before deletions were remembered', () => {
+  mockContent = '{"autoSave":true,"saved":{}}';
+  expect(loadDriveSettings()).toEqual({ autoSave: true, saved: {}, deleted: [] });
 });
 
 test.each(['{ damaged', '{}'])('is off when the settings are unusable: %s', (content) => {

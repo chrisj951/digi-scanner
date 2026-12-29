@@ -71,7 +71,7 @@ const answerAlert = (action: string) =>
   );
 const savedNames = () => jest.mocked(saveToDrive).mock.calls.map(([{ name }]) => name);
 const start = (saved = {}, autoSave = true) =>
-  jest.mocked(loadDriveSettings).mockReturnValue({ autoSave, saved });
+  jest.mocked(loadDriveSettings).mockReturnValue({ autoSave, saved, deleted: [] });
 /** Changes Box 1 by removing its only card. */
 const removeCard = async () => {
   await press(/Box 1/);
@@ -129,7 +129,11 @@ test('can be switched on, and then saves everything that is not on Drive', async
   await open('/drive');
   const toggle = () => screen.getByRole('switch', { name: 'Save changes automatically' });
   await fireEvent(toggle(), 'valueChange', true);
-  expect(saveDriveSettings).toHaveBeenLastCalledWith({ autoSave: true, saved: {} });
+  expect(saveDriveSettings).toHaveBeenLastCalledWith({
+    autoSave: true,
+    saved: {},
+    deleted: [],
+  });
   expect(screen.getAllByText('Changes not saved yet')).toHaveLength(2);
   await pass(5000);
   expect(savedNames()).toEqual(['Box 1', 'Box 2']);
@@ -137,6 +141,7 @@ test('can be switched on, and then saves everything that is not on Drive', async
   expect(saveDriveSettings).toHaveBeenLastCalledWith({
     autoSave: true,
     saved: { ...savedOf(box1, 101), ...savedOf(box2, 102) },
+    deleted: [],
   });
   await pass(60_000);
   expect(saveToDrive).toHaveBeenCalledTimes(2);
@@ -173,7 +178,11 @@ test('recognizes a file that is already the same', async () => {
   await open();
   await pass(5000);
   expect(saveToDrive).not.toHaveBeenCalled();
-  expect(saveDriveSettings).toHaveBeenLastCalledWith({ autoSave: true, saved: savedOf(box1, 1) });
+  expect(saveDriveSettings).toHaveBeenLastCalledWith({
+    autoSave: true,
+    saved: savedOf(box1, 1),
+    deleted: [],
+  });
 });
 
 test('tries again when the app is opened again, not all the time', async () => {
@@ -198,7 +207,11 @@ test('asks to connect again when the account is gone, and then continues', async
   expect(screen.getByText('Connect Google Drive again to keep saving.')).toBeOnTheScreen();
   jest.mocked(getAccount).mockResolvedValue('tamer@example.com');
   await press('Connect Google Drive');
-  expect(saveDriveSettings).toHaveBeenLastCalledWith({ autoSave: true, saved: {} });
+  expect(saveDriveSettings).toHaveBeenLastCalledWith({
+    autoSave: true,
+    saved: {},
+    deleted: [],
+  });
   await pass(5000);
   expect(savedNames()).toEqual(['Box 1']);
 });
@@ -255,4 +268,121 @@ test('waits while the user decides about replacing something', async () => {
   await answerAlert('Cancel');
   await pass(5000);
   expect(saveToDrive).toHaveBeenCalledTimes(1);
+});
+
+describe('deleting a collection on this phone', () => {
+  const deleteBox1 = async () => {
+    await fireEvent(screen.getByRole('button', { name: /Box 1/ }), 'longPress', {
+      nativeEvent: { pageX: 0, pageY: 0 },
+    });
+    await press('Delete');
+    await answerAlert('Delete');
+  };
+  const lastSettings = () => jest.mocked(saveDriveSettings).mock.lastCall![0];
+
+  beforeEach(() => {
+    drive = [fileOf(box1, 1), fileOf(box2, 1)];
+    mockLoad.mockReturnValue([box1, box2]);
+    start({ ...savedOf(box1, 1), ...savedOf(box2, 1) }, false);
+    jest.mocked(deleteFromDrive).mockImplementation(async ({ fileId }) => {
+      drive = drive.filter((file) => file.fileId !== fileId);
+    });
+  });
+
+  test('also deletes its file, even when changes are not saved automatically', async () => {
+    await open();
+    await deleteBox1();
+    expect(alert.mock.lastCall[1]).toMatch(/copy on Google Drive goes to the trash/);
+    await pass(5000);
+    expect(jest.mocked(deleteFromDrive).mock.calls).toEqual([[fileOf(box1, 1)]]);
+    expect(lastSettings()).toEqual({ autoSave: false, saved: savedOf(box2, 1), deleted: [] });
+    expect(saveToDrive).not.toHaveBeenCalled();
+  });
+
+  test('leaves a file alone that something else has changed', async () => {
+    drive = [fileOf(longerBox1, 2)];
+    await open();
+    await deleteBox1();
+    await pass(60_000);
+    expect(listDriveFiles).toHaveBeenCalledTimes(1);
+    expect(deleteFromDrive).not.toHaveBeenCalled();
+    expect(lastSettings().deleted).toEqual([]);
+  });
+
+  test('does nothing on Drive when it was never saved there', async () => {
+    start({}, false);
+    await open();
+    await deleteBox1();
+    expect(alert.mock.lastCall[1]).toBe('This removes the collection with 1 card.');
+    await pass(60_000);
+    expect(listDriveFiles).not.toHaveBeenCalled();
+  });
+
+  test('is remembered until it works', async () => {
+    jest.mocked(listDriveFiles).mockRejectedValueOnce(new Error('Offline'));
+    await open();
+    await deleteBox1();
+    await pass(60_000);
+    expect(lastSettings().deleted).toEqual(['box1']);
+    expect(screen.getByText(/not saved to Google Drive yet/)).toBeOnTheScreen();
+    await act(async () => changeAppState('active'));
+    await pass(5000);
+    expect(deleteFromDrive).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/not saved to Google Drive yet/)).toBeNull();
+  });
+
+  test('is done right away when Google Drive is opened', async () => {
+    await open();
+    await deleteBox1();
+    await testRouter.push('/drive');
+    expect(deleteFromDrive).toHaveBeenCalledWith(fileOf(box1, 1));
+    expect(screen.queryByText('Box 1')).toBeNull();
+    expect(screen.getByText('Box 2')).toBeOnTheScreen();
+  });
+
+  test('keeps the file if the collection is loaded again before that', async () => {
+    jest.mocked(deleteFromDrive).mockRejectedValue(new Error('Offline'));
+    jest.mocked(loadFromDrive).mockResolvedValue(box1);
+    await open();
+    await deleteBox1();
+    await testRouter.push('/drive');
+    await press('Load Box 1 from Drive');
+    expect(lastSettings().deleted).toEqual([]);
+    await pass(60_000);
+    expect(deleteFromDrive).toHaveBeenCalledTimes(1);
+  });
+
+  test('never deletes the file of a collection that is still here', async () => {
+    jest.mocked(loadDriveSettings).mockReturnValue({
+      autoSave: false,
+      saved: savedOf(box1, 1),
+      deleted: ['box1'],
+    });
+    await open('/drive');
+    await pass(60_000);
+    expect(deleteFromDrive).not.toHaveBeenCalled();
+  });
+
+  test('also deletes a file that was still being saved', async () => {
+    drive = [];
+    start(savedOf(box2, 1));
+    let finish!: () => void;
+    jest.mocked(saveToDrive).mockImplementation(
+      (collection) =>
+        new Promise((resolve) => {
+          finish = () => {
+            drive = [fileOf(collection, 5)];
+            resolve(drive[0]);
+          };
+        }),
+    );
+    await open();
+    await pass(5000);
+    await deleteBox1();
+    await act(async () => finish());
+    expect(deleteFromDrive).not.toHaveBeenCalled();
+    await pass(5000);
+    expect(deleteFromDrive).toHaveBeenCalledWith(fileOf(box1, 5));
+    expect(saveToDrive).toHaveBeenCalledTimes(1);
+  });
 });

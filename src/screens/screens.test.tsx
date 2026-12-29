@@ -70,7 +70,7 @@ jest.mock('../collections/viewSettings', () => ({
 }));
 jest.mock('../collections/clipboard', () => ({ copyText: jest.fn(), readCopiedText: jest.fn() }));
 jest.mock('../drive/driveSettings', () => ({
-  loadDriveSettings: () => ({ autoSave: false, saved: {} }),
+  loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),
 }));
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };

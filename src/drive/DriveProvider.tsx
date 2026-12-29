@@ -69,6 +69,10 @@ function useDriveState() {
     () => (isAutoSaving ? findUnsaved(collections, settings.saved) : []),
     [isAutoSaving, collections, settings.saved],
   );
+  /** Collections deleted on this phone, but not yet on Drive. Ones that are here again stay. */
+  const findDeleted = ({ deleted, saved }: DriveSettings) =>
+    deleted.filter((id) => id in saved && collections.every((collection) => collection.id !== id));
+  const hasChanges = unsaved.length > 0 || findDeleted(settings).length > 0;
   const isUnsaved = (id: string) => unsaved.some((collection) => collection.id === id);
 
   function run(description: string, task: () => Promise<void>): Promise<void> {
@@ -97,13 +101,13 @@ function useDriveState() {
 
   /** Remembers that a collection is now the same on this phone and on Drive. */
   function remember(collection: Collection, file: DriveFile) {
-    const { saved } = latestSettings.current;
-    const stillHere = Object.entries(saved).filter(([key]) =>
-      collections.some(({ id }) => id === key),
+    const { saved, deleted } = latestSettings.current;
+    const stillNeeded = Object.entries(saved).filter(
+      ([key]) => deleted.includes(key) || collections.some(({ id }) => id === key),
     );
     changeSettings({
       saved: {
-        ...Object.fromEntries(stillHere),
+        ...Object.fromEntries(stillNeeded),
         [collection.id]: toSavedVersion(collection, file),
       },
     });
@@ -115,6 +119,24 @@ function useDriveState() {
       file,
       ...current!.filter(({ fileId }) => fileId !== file.fileId && fileId !== replacedId),
     ]);
+  }
+
+  function dropFile({ fileId }: DriveFile) {
+    setFiles((current) => current!.filter((file) => file.fileId !== fileId));
+  }
+
+  /** Deletes the files of deleted collections, unless something else has changed them. */
+  async function deleteFiles(ids: string[], listed: DriveFile[]) {
+    for (const id of ids) {
+      const file = listed.find(({ collectionId }) => collectionId === id);
+      if (file && file.savedAt === latestSettings.current.saved[id]?.savedAt) {
+        await deleteFromDrive(file);
+        dropFile(file);
+      }
+      const { [id]: _, ...saved } = latestSettings.current.saved;
+      const deleted = latestSettings.current.deleted.filter((other) => other !== id);
+      changeSettings({ saved, deleted });
+    }
   }
 
   async function openAccount(found: string | null): Promise<DriveFile[] | null> {
@@ -140,9 +162,11 @@ function useDriveState() {
   }
 
   const saveAutomatically = useEffectEvent(() => {
-    if (unsaved.length === 0 || activity !== null || isAsking) return;
+    if (!hasChanges || activity !== null || isAsking) return;
     setAttempted(collections);
     void run('Saving changes…', async () => {
+      // Those deleted from here on may still be saved below, so they wait for the next time.
+      const deleted = findDeleted(latestSettings.current);
       const listed = await openAccount(await getAccount());
       if (!listed) throw new NotConnectedError();
       const { saved } = latestSettings.current;
@@ -152,10 +176,11 @@ function useDriveState() {
           putFile(file);
         }),
       );
+      await deleteFiles(deleted, listed);
     });
   });
 
-  const isDue = unsaved.length > 0 && activity === null && !isAsking && attempted !== collections;
+  const isDue = hasChanges && activity === null && !isAsking && attempted !== collections;
   useEffect(() => {
     if (!isDue) return;
     const timer = setTimeout(() => saveAutomatically(), AUTO_SAVE_DELAY_MS);
@@ -183,7 +208,7 @@ function useDriveState() {
     /** Why collections are not being saved automatically, if so. */
     problem: conflicts.some(isUnsaved)
       ? 'A collection was also changed on Google Drive. Choose which version to keep.'
-      : failure && unsaved.length > 0
+      : failure && hasChanges
         ? 'Your last changes are not saved to Google Drive yet.'
         : null,
     setIsAsking,
@@ -194,13 +219,19 @@ function useDriveState() {
     isMatched: (collection: Collection, file: DriveFile) =>
       isMatched(collection, file, settings.saved),
     open: () =>
-      run(CONNECTING, async () => recognize((await openAccount(await getAccount())) ?? [])),
+      run(CONNECTING, async () => {
+        const deleted = findDeleted(latestSettings.current);
+        const listed = await openAccount(await getAccount());
+        if (!listed) return;
+        await recognize(listed);
+        await deleteFiles(deleted, listed);
+      }),
     connect: () =>
       run(CONNECTING, async () => {
         const connected = await connectAccount();
         if (connected) {
           // It may be another account, with other files.
-          changeSettings({ saved: {} });
+          changeSettings({ saved: {}, deleted: [] });
           setConflicts([]);
           setAttempted(null);
         }
@@ -208,14 +239,16 @@ function useDriveState() {
       }),
     refresh: () =>
       run('Refreshing…', async () => {
+        const deleted = findDeleted(latestSettings.current);
         const listed = await listDriveFiles();
         setFiles(listed);
         await recognize(listed);
+        await deleteFiles(deleted, listed);
       }),
     disconnect: () =>
       run('Disconnecting…', async () => {
         await disconnectAccount();
-        changeSettings({ autoSave: false, saved: {} });
+        changeSettings({ autoSave: false, saved: {}, deleted: [] });
         setConflicts([]);
         setAccount(null);
         setFiles(null);
@@ -233,14 +266,24 @@ function useDriveState() {
       run(`Loading ${file.name}…`, async () => {
         const collection = await loadFromDrive(file);
         putOnPhone(collection);
+        const { deleted } = latestSettings.current;
+        changeSettings({ deleted: deleted.filter((id) => id !== collection.id) });
         remember(collection, file);
       }),
     remove: (file: DriveFile) =>
       run(`Deleting ${file.name}…`, async () => {
         await deleteFromDrive(file);
         settle(file.collectionId);
-        setFiles((current) => current!.filter(({ fileId }) => fileId !== file.fileId));
+        dropFile(file);
       }),
+    /** Whether deleting a collection on this phone also deletes a file on Drive. */
+    hasOwnFile: (id: string) => id in settings.saved && !conflicts.includes(id),
+    /** Deletes the file of a collection that is deleted on this phone, as soon as possible. */
+    collectionDeleted: (id: string) => {
+      const { saved, deleted } = latestSettings.current;
+      // It may be being saved for the first time right now.
+      if (id in saved || activity !== null) changeSettings({ deleted: [...deleted, id] });
+    },
   };
 }
 

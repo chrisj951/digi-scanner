@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { useDrive } from '../drive/DriveProvider';
 import type { MenuItem } from './FlyoutMenu';
 import { formatCards } from './formatCount.ts';
 
@@ -10,10 +11,14 @@ import { formatCards } from './formatCount.ts';
 export function useCollectionActions() {
   const router = useRouter();
   const { change, remove } = useCollections();
+  const drive = useDrive();
 
   function confirmDelete({ id, name, scans, isDeck }: Collection, beforeDelete?: () => void) {
     const kind = isDeck ? 'deck' : 'collection';
-    Alert.alert(`Delete ${name}?`, `This removes the ${kind} with ${formatCards(scans.length)}.`, [
+    const message =
+      `This removes the ${kind} with ${formatCards(scans.length)}.` +
+      (drive.hasOwnFile(id) ? ' Its copy on Google Drive goes to the trash there.' : '');
+    Alert.alert(`Delete ${name}?`, message, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -21,6 +26,7 @@ export function useCollectionActions() {
         onPress: () => {
           beforeDelete?.();
           remove(id);
+          drive.collectionDeleted(id);
         },
       },
     ]);
