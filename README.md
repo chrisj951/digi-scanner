@@ -163,7 +163,7 @@ Almost all code is shared. A module that needs something else on Windows has a s
 
 ### Decks
 
-A deck is a collection that is marked as one. Its list shows each card once per art with its count, sorted by type, Digimon by level, then color, card number and art (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back. Two cards have the same art if they have the same image (`photoIdOf`). As copies with the same art are listed as one, picking another art in a deck changes all of those, but no copies with other arts.
+A deck is a collection that is marked as one. Its list shows each card once per art with its count, sorted by type, Digimon by level, then color, card number and art (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back. Two cards have the same art if they have the same image (`photoIdOf`). As copies with the same art are listed as one, picking another art in a deck changes all of those or just one, but no copies with other arts.
 
 `deck.ts` has the rules: 50 cards plus up to 5 Digi-Eggs, and at most 4 copies of a card, counting all of its arts together. Cards that would break them can't be added. A converted collection may break them already, which the list shows in red.
 

@@ -1,5 +1,13 @@
-import { useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useRef, useState, type Ref } from 'react';
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+} from 'react-native';
 
 import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import { cardPhotoUrls } from '../cards/photoSources.ts';
@@ -12,8 +20,8 @@ import { StepButton } from './StepButton';
 
 type Props = {
   card: Pick<Card, 'number' | 'stars' | 'art'>;
-  /** Lets the user pick the art on screen for the card. */
-  swap?: { label: string; onSwap: (art: number) => void };
+  /** Ways to pick the art on screen for the card, each with a button. */
+  swaps?: { label: string; onSwap: (art: number) => void }[];
 };
 
 /**
@@ -21,7 +29,7 @@ type Props = {
  * those are found. The buttons do the same, as a mouse can't swipe. They are always there, so that
  * finding arts doesn't move what is below them.
  */
-export function CardPhoto({ card, swap }: Props) {
+export function CardPhoto({ card, swaps = [] }: Props) {
   const { number } = card;
   const cardArt = artOf(card);
   const { arts, isLoading } = useCardArts(card);
@@ -70,29 +78,27 @@ export function CardPhoto({ card, swap }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <Pages
+        // Starts over at the right place once the width is known, and when arts are found that come
+        // before the one on screen. Moving there is not reliable on Android: it ignores `scrollTo`
+        // while the pages have no width, and `maintainVisibleContentPosition` can go too far.
+        key={[width, ...arts].join()}
         ref={pages}
-        testID="arts"
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
+        startX={shownIndex * width}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-        // Arts that are found later can come before the one on screen, which has to stay there.
-        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        // Browsers ignore `startX`.
         onContentSizeChange={() => scrollTo(shownIndex, false)}
         onScroll={({ nativeEvent }) => {
           const index = Math.round(nativeEvent.contentOffset.x / width);
           setShownArt(arts[index] ?? shownArt);
         }}
-        style={styles.pages}
       >
         {arts.map((art, index) => (
           <View key={art} style={[styles.page, { width }]}>
             {renderPhoto(art, index)}
           </View>
         ))}
-      </ScrollView>
+      </Pages>
       <View style={styles.controls}>
         <StepButton
           symbol="‹"
@@ -110,15 +116,35 @@ export function CardPhoto({ card, swap }: Props) {
           onPress={() => scrollTo(shownIndex + 1, true)}
         />
       </View>
-      {swap && (
+      {swaps.map(({ label, onSwap }) => (
         <Button
-          label={swap.label}
+          key={label}
+          label={label}
           variant="secondary"
           disabled={shownArt === cardArt}
-          onPress={() => swap.onSwap(shownArt)}
+          onPress={() => onSwap(shownArt)}
         />
-      )}
+      ))}
     </View>
+  );
+}
+
+type PagesProps = ScrollViewProps & { ref: Ref<ScrollViewInstance>; startX: number };
+
+/** Pages to swipe through. Only the first `startX` counts, as a new one would interrupt a swipe. */
+function Pages({ startX, ...props }: PagesProps) {
+  const [start] = useState({ x: startX, y: 0 });
+  return (
+    <ScrollView
+      testID="arts"
+      horizontal
+      pagingEnabled
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={16}
+      contentOffset={start}
+      style={styles.pages}
+      {...props}
+    />
   );
 }
 

@@ -536,9 +536,9 @@ describe('swapping the art', () => {
     await open('/collection/box');
   };
   const swipeTo = async (index: number) => {
-    const arts = screen.getByTestId('arts');
-    await fireEvent(arts, 'layout', { nativeEvent: { layout: { width: 300 } } });
-    await fireEvent.scroll(arts, { nativeEvent: { contentOffset: { x: index * 300, y: 0 } } });
+    const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
+    await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
+    await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: index * 300, y: 0 } } });
   };
   const savedScans = () => (mockSave.mock.lastCall![0] as Collection[])[0].scans;
 
@@ -582,6 +582,27 @@ describe('swapping the art', () => {
     expect(button('Show 3 of Red Memory Boost!, P-035, alternate art 1')).toBeOnTheScreen();
     await press('Remove one Red Memory Boost!, P-035, alternate art 2');
     expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 1]);
+  });
+
+  test('changes the copies in a deck one at a time', async () => {
+    mockArts = [0, 1, 2, 4];
+    mockLoad.mockReturnValue([createCollection('deck', 'Deck', [boost, boost, boost], true)]);
+    await open('/collection/deck');
+    await press('Show 3 of Red Memory Boost!, P-035');
+    expect(button('Use this art for 1 copy')).toBeDisabled();
+    await swipeTo(1);
+    await press('Use this art for 1 copy');
+    expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, undefined, 1]);
+    // The others are still there to be swapped, but not the one that was.
+    expect(button('Use this art for all 2 copies')).toBeEnabled();
+    await swipeTo(2);
+    await press('Use this art for 1 copy');
+    expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, 2, 1]);
+    expect(screen.queryByRole('button', { name: 'Use this art for 1 copy' })).toBeNull();
+    await swipeTo(3);
+    await press('Use this art');
+    expect(savedScans().map(({ card }) => card.art)).toEqual([4, 2, 1]);
+    expect(button('Use this art')).toBeDisabled();
   });
 
   test('is disabled for a card without alternate arts', async () => {

@@ -54,7 +54,7 @@ test('has disabled buttons while the arts are loading', async () => {
   let finish: (arts: number[]) => void;
   jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
   const swap = { label: 'Use this art', onSwap: jest.fn() };
-  await render(<CardPhoto card={{ number: 'BT1-010', stars: 1 }} swap={swap} />);
+  await render(<CardPhoto card={{ number: 'BT1-010', stars: 1 }} swaps={[swap]} />);
   expect(screen.getByText('Loading')).toBeOnTheScreen();
   expect(screen.queryByText('Alternate art 1')).toBeNull();
   for (const name of ['Previous art', 'Next art', 'Use this art']) {
@@ -79,6 +79,27 @@ test('can be swiped through the saved arts while new ones are looked up', async 
   await act(async () => finish([0, 2])); // The art on screen stays, even if it is gone.
   expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
   expect(button('Next art')).toBeEnabled();
+});
+
+test('starts over at the same art when others are found before it', async () => {
+  let finish: (arts: number[]) => void;
+  jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await show(1);
+  await act(async () => finish([0, 1, 2]));
+  const arts = () => screen.getByTestId('arts');
+  expect(arts()).toHaveProp('contentOffset', { x: 300, y: 0 });
+  // Together with this, Android sometimes went one art too far.
+  expect(arts().props.maintainVisibleContentPosition).toBeUndefined();
+  expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+  await swipeTo(2); // Must not move the pages while they are swiped.
+  expect(arts()).toHaveProp('contentOffset', { x: 300, y: 0 });
+});
+
+test('starts at the opened art when the arts are found before the first layout', async () => {
+  jest.mocked(findArts).mockResolvedValue([0, 1, 2]);
+  await show(1);
+  // Android ignores a `scrollTo` that comes before the pages have a width.
+  expect(screen.getByTestId('arts')).toHaveProp('contentOffset', { x: 300, y: 0 });
 });
 
 test('explains when there is no image', async () => {

@@ -2,8 +2,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
@@ -23,7 +25,7 @@ type Params = {
   number: string;
   /** Where the card was opened from, if it was a collection or deck. */
   collectionId?: string;
-  /** Which copies were opened there, separated by commas. They have the same art. */
+  /** Which copies were opened there, separated by commas. They had the same art then. */
   scanIds?: string;
 };
 
@@ -37,9 +39,27 @@ export function CardDetailsScreen() {
   const { collections, change } = useCollections();
   const collection = collections.find(({ id }) => id === collectionId);
   const openedIds = scanIds.split(',').map(Number);
-  const scans = (collection?.scans ?? []).filter(({ id }) => openedIds.includes(id));
-  const shown = scans[0]?.card ?? { number };
+  const opened = (collection?.scans ?? []).filter(({ id }) => openedIds.includes(id));
+  const shown = opened[0]?.card ?? { number };
+  // Copies that were swapped on their own are left out from then on.
+  const scans = opened.filter(({ card }) => photoIdOf(card) === photoIdOf(shown));
   const catalogState = useCardCatalog();
+
+  const swapTo = (label: string, swapped: Scan[]) => ({
+    label,
+    onSwap: (art: number) =>
+      change(collectionId!, { type: 'artSwapped', scanIds: swapped.map(({ id }) => id), art }),
+  });
+  const swaps =
+    scans.length > 1
+      ? [
+          swapTo(`Use this art for all ${scans.length} copies`, scans),
+          // The last one, so that the others stay on screen.
+          swapTo('Use this art for 1 copy', scans.slice(-1)),
+        ]
+      : scans.length === 1
+        ? [swapTo('Use this art', scans)]
+        : [];
 
   function renderContent() {
     if (catalogState.status === 'loading') return <Notice message="Loading card list…" />;
@@ -61,25 +81,7 @@ export function CardDetailsScreen() {
           </Text>
         )}
         <Text style={styles.number}>{formatCardNumber(shown)}</Text>
-        <CardPhoto
-          card={shown}
-          swap={
-            collection && scans.length > 0
-              ? {
-                  label:
-                    scans.length > 1
-                      ? `Use this art for all ${scans.length} copies`
-                      : 'Use this art',
-                  onSwap: (art) =>
-                    change(collection.id, {
-                      type: 'artSwapped',
-                      scanIds: scans.map(({ id }) => id),
-                      art,
-                    }),
-                }
-              : undefined
-          }
-        />
+        <CardPhoto card={shown} swaps={swaps} />
         {details ? (
           <Details details={details} />
         ) : (
