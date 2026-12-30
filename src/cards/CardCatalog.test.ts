@@ -43,6 +43,11 @@ test('searches by part of a name or number, sorted by name and number', () => {
   expect(search(' ')).toEqual([]);
 });
 
+test('finds cards by anything, newest set and highest number first', () => {
+  const found = catalog.findAll((card) => card.number !== 'ST1-03');
+  expect(found.map((card) => card.number)).toEqual(['BT10-040', 'BT1-010', 'P-021']);
+});
+
 test('lists the sets of all cards in the order of their numbers', () => {
   const numbers = ['ST1-03', 'BT10-040', 'P-021', 'BT2-001', 'BT1-010', 'BT1-029'];
   const { sets } = new CardCatalog(numbers.map((number) => ({ number, name: 'Agumon' })));

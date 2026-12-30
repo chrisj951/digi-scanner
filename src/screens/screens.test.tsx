@@ -954,7 +954,7 @@ describe('the cards tab', () => {
     await open();
     await tab('Cards');
     expect(screen).toHavePathname('/cards');
-    expect(shown()).toEqual(['Agumon', 'Gabumon', 'Patamon']);
+    expect(shown()).toEqual(['Patamon', 'Gabumon', 'Agumon']);
     await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'bt1-0');
     expect(screen.getByText('3 cards')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabu');
@@ -980,7 +980,7 @@ describe('the cards tab', () => {
     expect(shown()).toEqual(['Agumon']);
     await press('Add a filter that cards can match instead');
     await press('Blue');
-    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    expect(shown()).toEqual(['Gabumon', 'Agumon']);
     await press('Add a filter that cards must also match, group 2');
     await press('Red');
     expect(shown()).toEqual(['Agumon']);
@@ -989,7 +989,7 @@ describe('the cards tab', () => {
     await press('Remove filter Color: Blue');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Remove filter Color: Red' })[0]);
     await press('Remove filter Color: Red');
-    expect(shown()).toEqual(['Agumon', 'Gabumon', 'Patamon']);
+    expect(shown()).toEqual(['Patamon', 'Gabumon', 'Agumon']);
   });
 
   test('negates filters with NOT', async () => {
@@ -1003,7 +1003,7 @@ describe('the cards tab', () => {
     await press('Add filter');
     await negate();
     await press('Blue');
-    expect(shown()).toEqual(['Agumon', 'Patamon']);
+    expect(shown()).toEqual(['Patamon', 'Agumon']);
     await press(/^Add a filter that cards must also match/);
     await press('Red');
     expect(shown()).toEqual(['Agumon']);
@@ -1028,7 +1028,7 @@ describe('the cards tab', () => {
     expect(screen.queryByRole('button', { name: /^All containing/ })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'rep ');
     await press('All containing “rep”');
-    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    expect(shown()).toEqual(['Gabumon', 'Agumon']);
     await press('Remove filter Trait contains: rep');
     expect(shown()).toHaveLength(3);
   });
@@ -1041,7 +1041,7 @@ describe('the cards tab', () => {
     expect(screen.getByText('There is none with this name.')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'rep');
     await press('Reptile');
-    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    expect(shown()).toEqual(['Gabumon', 'Agumon']);
     await press(/^Add a filter that cards must also match/);
     await press('Keyword');
     await press('Blocker');
@@ -1077,7 +1077,7 @@ describe('the cards tab', () => {
     expect(screen.queryByRole('button', { name: 'P' })).toBeNull();
     await press('BT1');
     expect(button('Remove filter Set number: BT1')).toBeOnTheScreen();
-    expect(shown()).toEqual(['Agumon', 'Gabumon']);
+    expect(shown()).toEqual(['Gabumon', 'Agumon']);
   });
 
   test('filters by DP and card type', async () => {
