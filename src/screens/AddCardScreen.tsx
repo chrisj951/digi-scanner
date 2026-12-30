@@ -8,11 +8,13 @@ import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import {
   countLastScanned,
+  findLastCopy,
   type Collection,
   type CollectionChange,
 } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { useDeckRules } from '../collections/useDeckRules.ts';
+import { ArtPicker } from '../components/ArtPicker';
 import { CardCounter } from '../components/CardCounter';
 import { CardSummary } from '../components/CardSummary';
 import { formatCards } from '../components/formatCount.ts';
@@ -40,6 +42,7 @@ function CardAdder({ collection, onChange }: Props) {
 
   /** Until then, the last scanned card is one that was not chosen here. */
   const [hasAdded, setHasAdded] = useState(false);
+  const lastCopy = findLastCopy(collection);
 
   function add(card: Card) {
     if (change({ type: 'scanned', card })) setHasAdded(true);
@@ -71,12 +74,21 @@ function CardAdder({ collection, onChange }: Props) {
         {name}: {formatCards(scans.length)}
       </Text>
       {hasAdded && lastScanned && (
-        <CardCounter
-          card={lastScanned}
-          count={countLastScanned(collection)}
-          onAdd={() => change({ type: 'copyAdded' })}
-          onRemove={() => change({ type: 'copyRemoved' })}
-        />
+        <>
+          <CardCounter
+            card={lastScanned}
+            count={countLastScanned(collection)}
+            onAdd={() => change({ type: 'copyAdded' })}
+            onRemove={() => change({ type: 'copyRemoved' })}
+          />
+          <ArtPicker
+            card={lastScanned}
+            // Only the card added last gets the art, as copies below it may have another one.
+            onPick={
+              lastCopy && ((art) => change({ type: 'artSwapped', scanIds: [lastCopy.id], art }))
+            }
+          />
+        </>
       )}
       <RefusalMessage refusal={refusal} />
       {renderSearch()}

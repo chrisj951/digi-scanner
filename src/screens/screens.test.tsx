@@ -590,6 +590,46 @@ describe('adding by name', () => {
     expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon', 'Agumon']);
   });
 
+  test('lets the art of the card added last be picked', async () => {
+    mockArts = [0, 1, 2];
+    const savedArts = () =>
+      (mockSave.mock.lastCall![0] as Collection[])[0].scans.map(({ card }) => card.art);
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', agumon)]);
+    await open('/collection/box/add');
+    expect(screen.queryByRole('button', { name: 'Normal art' })).toBeNull();
+    await search('agu');
+    await press('Add Agumon, BT1-010');
+    expect(button('Normal art')).toBeSelected();
+    await press('Alternate art 2');
+    expect(button('Alternate art 2')).toBeSelected();
+    expect(button('Normal art')).not.toBeSelected();
+    expect(screen.getByText('BT1-010, alternate art 2')).toBeOnTheScreen();
+    // The copy below it keeps its art, so it is another card now.
+    expect(savedArts()).toEqual([undefined, 2]);
+    expect(screen.getByLabelText('1 of Agumon')).toBeOnTheScreen();
+
+    await press('Add one Agumon');
+    expect(savedArts()).toEqual([undefined, 2, 2]);
+    await press('Normal art');
+    expect(savedArts()).toEqual([undefined, 2, undefined]);
+    await press('Remove one Agumon');
+    expect(savedArts()).toEqual([undefined, 2]);
+    expect(button('Alternate art 1')).toBeDisabled();
+  });
+
+  test('shows the arts of each card that is added', async () => {
+    mockArts = [0, 1];
+    await open('/collection/box2/add');
+    for (const { name, number } of [agumon, gabumon]) {
+      await search(name);
+      await press(`Add ${name}, ${number}`);
+      const [image] = button('Alternate art 1').queryAll(({ type }) => type === 'Image');
+      expect(image).toHaveProp('source', {
+        uri: `https://world.digimoncard.com/images/cardlist/card/${number}_P1.png`,
+      });
+    }
+  });
+
   test('works on an empty collection, and says when no card matches', async () => {
     mockLoad.mockReturnValue([createCollection('box', 'Box')]);
     await open('/collection/box/add');
@@ -780,6 +820,16 @@ describe('a deck', () => {
     await press('Add Gabumon, BT1-029');
     expect(screen.queryByText(/was not added/)).toBeNull();
     expect(screen.getByLabelText('2 of Gabumon')).toBeOnTheScreen();
+  });
+
+  test('lets the art of only one copy be picked after adding it by name', async () => {
+    mockArts = [0, 1];
+    await openDeck([gabumon, agumon], '/add');
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabumon');
+    await press('Add Gabumon, BT1-029');
+    await press('Alternate art 1');
+    const [deck] = mockSave.mock.lastCall![0] as Collection[];
+    expect(deck.scans.map(({ card }) => card)).toEqual([gabumon, agumon, { ...gabumon, art: 1 }]);
   });
 
   test('opens from the search results', async () => {

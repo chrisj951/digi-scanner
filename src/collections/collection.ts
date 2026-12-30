@@ -114,8 +114,8 @@ export function changeCollection(collection: Collection, change: CollectionChang
         ? changeCollection(collection, { type: 'scanned', card: lastScanned })
         : collection;
     case 'copyRemoved': {
-      if (countLastScanned(collection) === 0) return collection;
-      const lastCopy = scans.findLast(isCopyOf(lastScanned));
+      const lastCopy = findLastCopy(collection);
+      if (!lastCopy) return collection;
       return { ...collection, scans: scans.filter((scan) => scan !== lastCopy) };
     }
     case 'removed':
@@ -145,6 +145,12 @@ export function countLastScanned({ scans, lastScanned, isDeck }: Collection): nu
   const isCopy = isCopyOf(lastScanned);
   if (isDeck) return scans.filter(isCopy).length;
   return scans.length - 1 - scans.findLastIndex((scan) => !isCopy(scan));
+}
+
+/** The copy of the last scanned card that was added last, out of those that are counted. */
+export function findLastCopy(collection: Collection): Scan | undefined {
+  if (countLastScanned(collection) === 0) return undefined;
+  return collection.scans.findLast(isCopyOf(collection.lastScanned));
 }
 
 /** The places of a card in any art in the stack, where 1 was scanned first and lies at the bottom. */

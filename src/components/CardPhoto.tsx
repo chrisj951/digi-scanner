@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { findArts } from '../cards/cardArts.ts';
 import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import { cardPhotoUrls } from '../cards/photoSources.ts';
 import type { Card } from '../cards/types.ts';
+import { useCardArts } from '../cards/useCardArts.ts';
 import { Button } from './Button';
 import { formatCardNumber, nameOfArt } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
@@ -23,24 +23,12 @@ type Props = {
 export function CardPhoto({ card, swap }: Props) {
   const { number } = card;
   const cardArt = artOf(card);
-  const [foundArts, setFoundArts] = useState<number[]>();
+  const { arts, isLoading } = useCardArts(card);
   const [shownArt, setShownArt] = useState(cardArt);
   const [failedUrls, setFailedUrls] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const pages = useRef<ScrollViewInstance>(null);
 
-  useEffect(() => {
-    let isShown = true;
-    void findArts(number).then((arts) => {
-      if (isShown) setFoundArts(arts);
-    });
-    return () => {
-      isShown = false;
-    };
-  }, [number]);
-
-  // The card's own art may not be found, such as when offline.
-  const arts = [...new Set([...(foundArts ?? []), cardArt])].sort((a, b) => a - b);
   const shownIndex = arts.indexOf(shownArt);
   const scrollTo = (index: number, animated: boolean) =>
     pages.current?.scrollTo({ x: index * width, animated });
@@ -54,7 +42,7 @@ export function CardPhoto({ card, swap }: Props) {
   function renderPhoto(art: number, index: number) {
     const url = cardPhotoUrls(artPhotoId(number, art)).find((url) => !failedUrls.includes(url));
     // Some sources are only asked while looking for the arts.
-    if (!url) return foundArts ? failure : null;
+    if (!url) return isLoading ? null : failure;
     // The others are loaded once they are a swipe away.
     if (Math.abs(index - shownIndex) > 1) return null;
     const name =
@@ -106,7 +94,7 @@ export function CardPhoto({ card, swap }: Props) {
           onPress={() => scrollTo(shownIndex - 1, true)}
         />
         <Text accessibilityLiveRegion="polite" style={styles.art}>
-          {foundArts ? nameOfArt(shownArt) : 'Loading'}
+          {isLoading ? 'Loading' : nameOfArt(shownArt)}
         </Text>
         <StepButton
           symbol="›"
