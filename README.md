@@ -3,7 +3,7 @@
 A mobile app that catalogs Digimon cards as you stack them, so you can later look up where in which stack a card lies. Built with Expo, React Native and TypeScript.
 
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
-- **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first. Long press a collection to export, rename, convert or delete it, or swipe it to the left to delete it.
+- **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first. Long press a collection to export, rename, convert or delete it, or swipe it to either side to delete it.
 - **See the images.** Lists show a small image of each card. Switch to a grid to see them bigger. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it. Then tap the art you have.

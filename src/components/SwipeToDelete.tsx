@@ -11,8 +11,8 @@ type Props = {
 };
 
 /**
- * A row that can be swiped to the left to delete it. It slides back by itself, so that it is in place
- * if the user cancels. Screen readers and mice can't swipe, so offer the same in a menu.
+ * A row that can be swiped to either side to delete it. It slides back by itself, so that it is in
+ * place if the user cancels. Screen readers and mice can't swipe, so offer the same in a menu.
  */
 export function SwipeToDelete({ children, onSwipe }: Props) {
   const swipeable = useRef<SwipeableMethods>(null);
@@ -20,12 +20,10 @@ export function SwipeToDelete({ children, onSwipe }: Props) {
     <Swipeable
       ref={swipeable}
       enabled={!isWindowsApp}
+      overshootLeft={false}
       overshootRight={false}
-      renderRightActions={() => (
-        <View aria-hidden style={styles.action}>
-          <Text style={styles.label}>Delete</Text>
-        </View>
-      )}
+      renderLeftActions={renderAction}
+      renderRightActions={renderAction}
       onSwipeableWillOpen={() => {
         swipeable.current?.close();
         onSwipe();
@@ -36,6 +34,12 @@ export function SwipeToDelete({ children, onSwipe }: Props) {
     </Swipeable>
   );
 }
+
+const renderAction = () => (
+  <View aria-hidden style={styles.action}>
+    <Text style={styles.label}>Delete</Text>
+  </View>
+);
 
 const styles = StyleSheet.create({
   // Hides the action until the row is moved.
