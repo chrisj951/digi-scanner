@@ -7,7 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **See the images.** Switch from a list to a grid of card images. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
-- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once and its count.
@@ -108,7 +108,7 @@ The phone has to stay still. A hand passing by or a card being taken away can co
 
 Cards since about BT16 have stars next to their rarity if they are an alternate art, or "SP" in a box. Text recognition can't read these, so `readStarArea` copies the few pixels below the card number (generously, as text positions come from an earlier frame, and turned upright, as a phone held flat above the cards can't tell which side is up), and `countStars` compares them with the shapes in `starShapes.json`: first to find the rarity, then for the stars or "SP" next to it. These usually are clear in the same color channel as the rarity, but not always, so it tries the others too. A card is only scanned after it lay still for a moment, so `StarReader` keeps the pictures from that time and usually knows the stars as soon as the card is scanned. It needs two reads that agree, or five to be sure that there are no stars, and gives up after 20. Like `useScanFeedback`, it only watches, so it can't affect which cards are counted.
 
-The stars, or "SP", are kept with the card in the collection and shown behind its number. They also select its image. Not every alternate art can be told apart like this: older ones and many promos have no stars, and a card can have several arts with the same number of stars. If the stars can't be read, the card is shown with its normal art.
+The stars, or "SP", are kept with the card in the collection and shown behind its number. They also select its image. Not every alternate art can be told apart like this: older ones and many promos have no stars, and a card can have several arts with the same number of stars. If the stars can't be read, the card is shown with its normal art. The right one can be picked in the card's details.
 
 ### Card data
 
@@ -120,7 +120,7 @@ The Cards tab filters with `cardFilter.ts`. A filter is a list of groups: a card
 
 Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Alternate arts end in `_P1`, `_P2` and so on there, which matched the number of stars for all but about 20 cards in December 2026. Those are in `oneStarPhotos.json`. Arts with "SP" were `_P2` for all but the five in `spPhotos.json`. If an image shows the wrong art of a card with one star or "SP", add it there. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
 
-Nothing lists which arts a card has. When its details are opened, `cardArts.ts` asks the server for `_P1`, `_P2` and so on until there is none, as they are numbered without gaps. Swiping only looks at the arts: it doesn't change which one is in the collection.
+Nothing lists which arts a card has. When its details are opened, `cardArts.ts` asks the server for `_P1`, `_P2` and so on until several in a row are missing, as a few cards have gaps: P-035 has no `_P3`. Swiping only looks at the arts. **Use this art** swaps the card in the collection, which keeps its place in the stack. The number of the picked art is stored as `art` in place of the stars, as nothing tells how many stars it has.
 
 ### Collections
 
@@ -136,7 +136,7 @@ Almost all code is shared. A module that needs something else on Windows has a s
 
 ### Decks
 
-A deck is a collection that is marked as one. Its list shows each card once with its count, sorted by type, Digimon by level, then color and card number (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back.
+A deck is a collection that is marked as one. Its list shows each card once with its count, sorted by type, Digimon by level, then color and card number (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back. As all copies are listed as one, picking an art in a deck changes all of them.
 
 `deck.ts` has the rules: 50 cards plus up to 5 Digi-Eggs, and at most 4 copies of a card. Cards that would break them can't be added. A converted collection may break them already, which the list shows in red.
 

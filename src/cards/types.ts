@@ -9,6 +9,11 @@ export type Card = {
    * Marks alternate arts. Only scanned cards have this, and only if there are stars or "SP".
    */
   stars?: Stars;
+  /**
+   * The alternate art that was picked by hand, as the official card list counts them, from 1. It
+   * replaces the stars, as nothing tells how many of those the picked art has.
+   */
+  art?: number;
 };
 
 /** "Dual" cards are both a Digimon and an Option. */

@@ -1,37 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { findPhotoIds } from '../cards/cardArts.ts';
-import { CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl, photoIdOf } from '../cards/cardPhoto.ts';
+import { findArts } from '../cards/cardArts.ts';
+import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
-import { formatCardNumber } from './formatCardNumber.ts';
+import { Button } from './Button';
+import { formatCardNumber, nameOfArt } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
+
+type Props = {
+  card: Pick<Card, 'number' | 'stars' | 'art'>;
+  /** Lets the user pick the art on screen for the card. */
+  swap?: { label: string; isUsed: (art: number) => boolean; onSwap: (art: number) => void };
+};
 
 /**
  * An image of a card, loaded from the internet. Swiping goes to the other arts of the card, once
  * those are found. The buttons do the same, as a mouse can't swipe.
  */
-export function CardPhoto({ card }: { card: Pick<Card, 'number' | 'stars'> }) {
+export function CardPhoto({ card, swap }: Props) {
   const { number } = card;
-  const openedId = photoIdOf(card);
-  const [foundIds, setFoundIds] = useState<string[]>([]);
-  const [shownId, setShownId] = useState(openedId);
-  const [failedIds, setFailedIds] = useState<string[]>([]);
+  const cardArt = artOf(card);
+  const [foundArts, setFoundArts] = useState<number[]>([]);
+  const [shownArt, setShownArt] = useState(cardArt);
+  const [failedArts, setFailedArts] = useState<number[]>([]);
   const [width, setWidth] = useState(0);
   const pages = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     let isShown = true;
-    void findPhotoIds(number).then((ids) => {
-      if (isShown) setFoundIds(ids);
+    void findArts(number).then((arts) => {
+      if (isShown) setFoundArts(arts);
     });
     return () => {
       isShown = false;
     };
   }, [number]);
 
-  const photoIds = foundIds.includes(openedId) ? foundIds : [...foundIds, openedId];
-  const shownIndex = photoIds.indexOf(shownId);
+  // The card's own art may not be found, such as when offline.
+  const arts = [...new Set([...foundArts, cardArt])].sort((a, b) => a - b);
+  const shownIndex = arts.indexOf(shownArt);
   const scrollTo = (index: number, animated: boolean) =>
     pages.current?.scrollTo({ x: index * width, animated });
 
@@ -40,24 +48,22 @@ export function CardPhoto({ card }: { card: Pick<Card, 'number' | 'stars'> }) {
       No image to show. You may be offline, or there is none for this card yet.
     </Text>
   );
-  if (photoIds.length === 1 && failedIds.includes(openedId)) return failure;
+  if (arts.length === 1 && failedArts.includes(cardArt)) return failure;
 
-  function renderPhoto(photoId: string, index: number) {
-    if (failedIds.includes(photoId)) return failure;
+  function renderPhoto(art: number, index: number) {
+    if (failedArts.includes(art)) return failure;
     // The others are loaded once they are a swipe away.
     if (Math.abs(index - shownIndex) > 1) return null;
     const name =
-      photoId === openedId
-        ? formatCardNumber(card)
-        : `${number}, ${nameOfArt(index).toLowerCase()}`;
+      art === cardArt ? formatCardNumber(card) : `${number}, ${nameOfArt(art).toLowerCase()}`;
     return (
       <Image
         accessible
         accessibilityRole="image"
         accessibilityLabel={`Image of ${name}`}
-        source={{ uri: cardPhotoUrl(photoId) }}
+        source={{ uri: cardPhotoUrl(artPhotoId(number, art)) }}
         resizeMode="contain"
-        onError={() => setFailedIds((ids) => [...ids, photoId])}
+        onError={() => setFailedArts((failed) => [...failed, art])}
         style={styles.photo}
       />
     );
@@ -78,17 +84,17 @@ export function CardPhoto({ card }: { card: Pick<Card, 'number' | 'stars'> }) {
         onContentSizeChange={() => scrollTo(shownIndex, false)}
         onScroll={({ nativeEvent }) => {
           const index = Math.round(nativeEvent.contentOffset.x / width);
-          setShownId(photoIds[index] ?? shownId);
+          setShownArt(arts[index] ?? shownArt);
         }}
         style={styles.pages}
       >
-        {photoIds.map((photoId, index) => (
-          <View key={photoId} style={[styles.page, { width }]}>
-            {renderPhoto(photoId, index)}
+        {arts.map((art, index) => (
+          <View key={art} style={[styles.page, { width }]}>
+            {renderPhoto(art, index)}
           </View>
         ))}
       </ScrollView>
-      {photoIds.length > 1 && (
+      {arts.length > 1 && (
         <View style={styles.controls}>
           <StepButton
             symbol="‹"
@@ -97,22 +103,27 @@ export function CardPhoto({ card }: { card: Pick<Card, 'number' | 'stars'> }) {
             onPress={() => scrollTo(shownIndex - 1, true)}
           />
           <Text accessibilityLiveRegion="polite" style={styles.art}>
-            {nameOfArt(shownIndex)}
+            {nameOfArt(shownArt)}
           </Text>
           <StepButton
             symbol="›"
             label="Next art"
-            disabled={shownIndex === photoIds.length - 1}
+            disabled={shownIndex === arts.length - 1}
             onPress={() => scrollTo(shownIndex + 1, true)}
           />
         </View>
       )}
+      {swap && arts.length > 1 && (
+        // Stays in place when there is nothing to swap, so that swiping doesn't move the text below.
+        <Button
+          label={swap.label}
+          variant="secondary"
+          disabled={swap.isUsed(shownArt)}
+          onPress={() => swap.onSwap(shownArt)}
+        />
+      )}
     </View>
   );
-}
-
-function nameOfArt(index: number): string {
-  return index === 0 ? 'Normal art' : `Alternate art ${index}`;
 }
 
 const styles = StyleSheet.create({

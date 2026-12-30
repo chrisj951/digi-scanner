@@ -57,10 +57,11 @@ export function CollectionScreen() {
     collection,
     header: <Text style={styles.size}>{formatSize(collection)}</Text>,
     showImages,
-    onOpen: (card: Card) =>
+    // Decks list all copies of a card as one, so they have no scan to open.
+    onOpen: (card: Card, scanId?: number) =>
       router.push({
         pathname: '/card/[number]',
-        params: { number: card.number, ...(card.stars && { stars: card.stars }) },
+        params: { number: card.number, collectionId: id, ...(scanId && { scanId }) },
       }),
     onChange: (requested: CollectionChange) => change(id, requested),
   };

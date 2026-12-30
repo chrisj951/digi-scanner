@@ -2,8 +2,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { artOf } from '../cards/cardPhoto.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import { useCollections } from '../collections/CollectionsProvider';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { Notice } from '../components/Notice';
@@ -18,11 +20,27 @@ const EFFECT_TITLES: [EffectKind, string][] = [
   ['overflow', 'ACE overflow'],
 ];
 
-/** Shows an image of one card and everything the card list knows about it. */
+type Params = {
+  number: string;
+  /** Where the card was opened from, if it was a collection or deck. */
+  collectionId?: string;
+  /** Which copy was opened. Without it, that is all of them. */
+  scanId?: string;
+};
+
+/**
+ * Shows an image of one card and everything the card list knows about it. If it was opened from a
+ * collection or deck, it can be swapped to another art there.
+ */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
-  const { number, stars } = useLocalSearchParams<{ number: string; stars?: string }>();
-  const shown = { number, stars: stars === 'SP' ? ('SP' as const) : Number(stars ?? 0) };
+  const { number, collectionId, scanId } = useLocalSearchParams<Params>();
+  const { collections, change } = useCollections();
+  const collection = collections.find(({ id }) => id === collectionId);
+  const scans = (collection?.scans ?? []).filter(({ id, card }) =>
+    scanId ? id === Number(scanId) : card.number === number,
+  );
+  const shown = scans[0]?.card ?? { number };
   const catalogState = useCardCatalog();
 
   function renderContent() {
@@ -45,7 +63,27 @@ export function CardDetailsScreen() {
           </Text>
         )}
         <Text style={styles.number}>{formatCardNumber(shown)}</Text>
-        <CardPhoto card={shown} />
+        <CardPhoto
+          card={shown}
+          swap={
+            collection && scans.length > 0
+              ? {
+                  label:
+                    scans.length > 1
+                      ? `Use this art for all ${scans.length} copies`
+                      : 'Use this art',
+                  // Copies in a deck can have different arts.
+                  isUsed: (art) => scans.every(({ card }) => artOf(card) === art),
+                  onSwap: (art) =>
+                    change(collection.id, {
+                      type: 'artSwapped',
+                      scanIds: scans.map(({ id }) => id),
+                      art,
+                    }),
+                }
+              : undefined
+          }
+        />
         {details ? (
           <Details details={details} />
         ) : (

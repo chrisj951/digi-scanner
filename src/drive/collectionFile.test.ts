@@ -43,6 +43,13 @@ test('keeps the stars of alternate arts, without changing the files of other col
   expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
 });
 
+test('keeps the arts that were picked by hand', () => {
+  const swapped = changeCollection(box, { type: 'artSwapped', scanIds: [1], art: 4 });
+  expect(readCollectionFile(writeCollectionFile(swapped))).toEqual(swapped);
+  const edited = { ...file, cards: [{ ...agumon, art: -1 }] };
+  expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
+});
+
 test('can still scan after cards were removed before saving', () => {
   const saved = writeCollectionFile(changeCollection(box, { type: 'removed', scanId: 1 }));
   const { scans } = changeCollection(readCollectionFile(saved), { type: 'scanned', card: agumon });

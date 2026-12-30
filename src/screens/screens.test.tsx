@@ -22,6 +22,7 @@ const mockLoad = jest.fn();
 const mockSave = jest.fn();
 let mockShowImages: boolean;
 let mockStars: Stars | null;
+let mockArts: number[];
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
@@ -59,7 +60,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
 });
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
-jest.mock('../cards/cardArts', () => ({ findPhotoIds: async (number: string) => [number] }));
+jest.mock('../cards/cardArts', () => ({ findArts: async () => mockArts }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
   loadCardPhoto: async () => true,
@@ -107,6 +108,7 @@ const savedCards = (name: string) =>
     ?.scans.map(({ card }) => card.name);
 
 beforeEach(() => {
+  mockArts = [0];
   jest.clearAllMocks();
   scanCount = 0;
   mockShowImages = false;
@@ -469,6 +471,60 @@ describe('card details', () => {
     await open('/card/BT1-010');
     await press('Try again');
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('swapping the art', () => {
+  // Has no stars or "SP", and there is no third alternate art.
+  const boost = { number: 'P-035', name: 'Red Memory Boost!' };
+  const openWith = async (...cards: Card[]) => {
+    mockArts = [0, 1, 2, 4];
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', ...cards)]);
+    await open('/collection/box');
+  };
+  const swipeTo = async (index: number) => {
+    const arts = screen.getByTestId('arts');
+    await fireEvent(arts, 'layout', { nativeEvent: { layout: { width: 300 } } });
+    await fireEvent.scroll(arts, { nativeEvent: { contentOffset: { x: index * 300, y: 0 } } });
+  };
+  const savedScans = () => (mockSave.mock.lastCall![0] as Collection[])[0].scans;
+
+  test('changes one card of a collection, which keeps its place', async () => {
+    await openWith(boost, agumon, boost);
+    await press('Show card 1, Red Memory Boost!, P-035');
+    expect(button('Use this art')).toBeDisabled();
+    await swipeTo(3);
+    await press('Use this art');
+    expect(savedScans()).toEqual([
+      { id: 1, card: { ...boost, art: 4 } },
+      { id: 2, card: agumon },
+      { id: 3, card: boost },
+    ]);
+    expect(button('Use this art')).toBeDisabled();
+    expect(screen.getByText('P-035, alternate art 4')).toBeOnTheScreen();
+    await act(async () => testRouter.back());
+    expect(button('Show card 1, Red Memory Boost!, P-035, alternate art 4')).toBeOnTheScreen();
+    expect(button('Show card 3, Red Memory Boost!, P-035')).toBeOnTheScreen();
+  });
+
+  test('changes all copies in a deck, as they are listed as one', async () => {
+    mockArts = [0, 1, 2, 4];
+    mockLoad.mockReturnValue([
+      createCollection('deck', 'Deck', [{ ...boost, art: 1 }, agumon, boost], true),
+    ]);
+    await open('/collection/deck');
+    await press('Show 2 of Red Memory Boost!, P-035');
+    // The first copy has this art already, but the other one doesn't.
+    await press('Use this art for all 2 copies');
+    expect(button('Use this art for all 2 copies')).toBeDisabled();
+    expect(savedScans().map(({ card }) => card.art)).toEqual([1, undefined, 1]);
+  });
+
+  test('is not offered for a card that was not opened from a collection', async () => {
+    mockArts = [0, 1];
+    await open('/card/BT1-010');
+    expect(button('Next art')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Use this art/ })).toBeNull();
   });
 });
 

@@ -6,6 +6,11 @@ test('names the image by the number of stars', () => {
   expect(photoIdOf({ number: 'BT17-102', stars: 2 })).toBe('BT17-102_P2');
 });
 
+test('prefers the art that was picked by hand', () => {
+  expect(photoIdOf({ number: 'P-035', art: 4 })).toBe('P-035_P4');
+  expect(photoIdOf({ number: 'BT20-056', art: 1 })).toBe('BT20-056_P1');
+});
+
 test('knows the cards whose first alternate art has no star', () => {
   expect(photoIdOf({ number: 'BT20-056', stars: 1 })).toBe('BT20-056_P5');
 });

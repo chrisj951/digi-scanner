@@ -125,6 +125,34 @@ describe('putting in a collection from elsewhere', () => {
   });
 });
 
+describe('swapping the art', () => {
+  const swapped = (art: number, ...scanIds: number[]): CollectionChange => ({
+    type: 'artSwapped',
+    scanIds,
+    art,
+  });
+
+  test('changes only that card, which keeps its place', () => {
+    const stack = run(...scanned);
+    expect(changeCollection(stack, swapped(4, 1))).toEqual({
+      ...stack,
+      scans: [{ id: 1, card: { ...agumon, art: 4 } }, ...stack.scans.slice(1)],
+    });
+  });
+
+  test('replaces the stars, and can go back to the normal art', () => {
+    const starred = run({ type: 'scanned', card: { ...agumon, stars: 1 } });
+    const other = changeCollection(starred, swapped(2, 1));
+    expect(other.scans).toEqual([{ id: 1, card: { ...agumon, art: 2 } }]);
+    expect(changeCollection(other, swapped(0, 1)).scans).toEqual([{ id: 1, card: agumon }]);
+  });
+
+  test('of the last scan also applies to copies added after it', () => {
+    const { scans } = run(...scanned, swapped(2, 3), { type: 'copyAdded' });
+    expect(scans.map(({ card }) => card.art)).toEqual([undefined, undefined, 2, 2]);
+  });
+});
+
 describe('counted stars', () => {
   const counted = (card: Card, stars: Stars): CollectionChange => ({
     type: 'starsCounted',

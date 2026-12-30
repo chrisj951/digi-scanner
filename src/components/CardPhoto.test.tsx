@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 
-import { findPhotoIds } from '../cards/cardArts';
+import { findArts } from '../cards/cardArts';
 import { CardPhoto } from './CardPhoto';
 
-jest.mock('../cards/cardArts', () => ({ findPhotoIds: jest.fn() }));
+jest.mock('../cards/cardArts', () => ({ findArts: jest.fn() }));
 
 const { scrollTo } = ScrollView.prototype;
 const urlOf = (photoId: string) =>
@@ -23,7 +23,7 @@ const show = async (stars?: number) => {
 };
 
 beforeEach(() => {
-  jest.mocked(findPhotoIds).mockReset().mockResolvedValue(['BT1-010']);
+  jest.mocked(findArts).mockReset().mockResolvedValue([0]);
 });
 
 test('loads the image of a card with one art', async () => {
@@ -47,9 +47,7 @@ test('shows the alternate art of a card with stars, also if no arts are found', 
 
 describe('a card with several arts', () => {
   beforeEach(() => {
-    jest
-      .mocked(findPhotoIds)
-      .mockResolvedValue(['BT1-010', 'BT1-010_P1', 'BT1-010_P2', 'BT1-010_P3']);
+    jest.mocked(findArts).mockResolvedValue([0, 1, 2, 3]);
   });
 
   test('can be swiped through, and loads only the arts next to the one shown', async () => {
@@ -91,11 +89,19 @@ describe('a card with several arts', () => {
   });
 });
 
+test('names arts by their own number if some are missing', async () => {
+  jest.mocked(findArts).mockResolvedValue([0, 1, 2, 4]);
+  await show();
+  await swipeTo(3);
+  expect(screen.getByText('Alternate art 4')).toBeOnTheScreen();
+  expect(photo('BT1-010, alternate art 4')).toHaveProp('source', { uri: urlOf('BT1-010_P4') });
+});
+
 test('ignores arts that are found after the card was closed', async () => {
-  let finish: (photoIds: string[]) => void;
-  jest.mocked(findPhotoIds).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  let finish: (arts: number[]) => void;
+  jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
   await show();
   await screen.unmount();
-  await act(async () => finish(['BT1-010', 'BT1-010_P1']));
+  await act(async () => finish([0, 1]));
   expect(screen.queryByRole('image')).toBeNull();
 });

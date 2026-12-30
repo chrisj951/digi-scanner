@@ -15,7 +15,7 @@ type Props = {
   showImages: boolean;
   /** Shows the top of the stack first. */
   isInverted: boolean;
-  onOpen: (card: Card) => void;
+  onOpen: (card: Card, scanId: number) => void;
   onChange: (change: CollectionChange) => void;
 };
 
@@ -61,14 +61,14 @@ export function StackList({
               caption={String(position)}
               accessibilityLabel={`Show card ${position}, ${card.name}, ${formatCardNumber(card)}`}
               columns={columns}
-              onOpen={() => onOpen(card)}
+              onOpen={() => onOpen(card, id)}
               onLongPress={(anchor) => setMenu({ scanId: id, position, anchor })}
             />
           ) : (
             <ScanRow
               position={position}
               card={card}
-              onOpen={() => onOpen(card)}
+              onOpen={() => onOpen(card, id)}
               onRemove={() => remove(id)}
             />
           );

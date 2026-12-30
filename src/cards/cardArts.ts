@@ -1,42 +1,41 @@
-import { alternatePhotoId, cardPhotoUrl } from './cardPhoto.ts';
+import { artPhotoId, cardPhotoUrl } from './cardPhoto.ts';
 
 /** How many arts to ask for at once. Few cards have more alternate arts than this. */
 const BATCH = 4;
 /** Only keeps this from asking forever. In December 2026, cards had up to about 8. */
 const MAX_ALTERNATE_ARTS = 40;
 
-/** How many alternate arts cards have, of those looked up since the app was started. */
-const artCounts = new Map<string, number>();
+/** The alternate arts of the cards looked up since the app was started. */
+const knownArts = new Map<string, number[]>();
 
 /**
- * The images of all arts of a card, the normal one first. No list has them, but the alternate arts
- * are numbered without gaps, so this asks for one after another until there is none. Without a
- * connection, it returns those found so far, and looks again the next time.
+ * All arts of a card that have an image, starting with 0 for the normal one. No list has them, so
+ * this asks for one after another. A few numbers are missing, such as the third alternate art of
+ * P-035, so it only stops once several in a row are. Without a connection, it returns only the
+ * normal art, and looks again the next time.
  */
-export async function findPhotoIds(number: string): Promise<string[]> {
-  let count = artCounts.get(number) ?? 0;
-  if (!artCounts.has(number)) {
+export async function findArts(number: string): Promise<number[]> {
+  let alternateArts = knownArts.get(number);
+  if (!alternateArts) {
     try {
-      count = await countAlternateArts(number);
-      artCounts.set(number, count);
+      alternateArts = await findAlternateArts(number);
+      knownArts.set(number, alternateArts);
     } catch {
       // Offline, or the server is busy.
     }
   }
-  return [number, ...alternatePhotoIds(number, 1, count)];
+  return [0, ...(alternateArts ?? [])];
 }
 
-async function countAlternateArts(number: string): Promise<number> {
-  for (let count = 0; count < MAX_ALTERNATE_ARTS; count += BATCH) {
-    const exist = await Promise.all(alternatePhotoIds(number, count + 1, BATCH).map(hasPhoto));
-    const missing = exist.indexOf(false);
-    if (missing !== -1) return count + missing;
+async function findAlternateArts(number: string): Promise<number[]> {
+  const found: number[] = [];
+  for (let first = 1; first <= MAX_ALTERNATE_ARTS; first += BATCH) {
+    const arts = Array.from({ length: BATCH }, (_, index) => first + index);
+    const exist = await Promise.all(arts.map((art) => hasPhoto(artPhotoId(number, art))));
+    if (!exist.includes(true)) break;
+    found.push(...arts.filter((_, index) => exist[index]));
   }
-  return MAX_ALTERNATE_ARTS;
-}
-
-function alternatePhotoIds(number: string, first: number, count: number): string[] {
-  return Array.from({ length: count }, (_, index) => alternatePhotoId(number, first + index));
+  return found;
 }
 
 async function hasPhoto(photoId: string): Promise<boolean> {

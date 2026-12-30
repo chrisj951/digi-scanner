@@ -4,7 +4,7 @@ import type { Card } from '../cards/types.ts';
 export type CardDifference = { side: 'left' | 'right'; position: number; card: Card };
 
 const isSame = (a: Card, b: Card) =>
-  a.number === b.number && a.name === b.name && a.stars === b.stars;
+  a.number === b.number && a.name === b.name && a.stars === b.stars && a.art === b.art;
 
 /**
  * Finds the fewest cards that explain how two stacks differ, from the bottom up. A card that

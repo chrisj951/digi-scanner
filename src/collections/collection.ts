@@ -35,7 +35,9 @@ export type CollectionChange =
   | { type: 'copyAdded' }
   /** Removes a copy of the last scanned card. Unless it is a deck, only from the top. */
   | { type: 'copyRemoved' }
-  | { type: 'removed'; scanId: number };
+  | { type: 'removed'; scanId: number }
+  /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
+  | { type: 'artSwapped'; scanIds: number[]; art: number };
 
 /** Creates a collection of the given cards, starting at the bottom of the stack. */
 export function createCollection(
@@ -113,6 +115,21 @@ export function changeCollection(collection: Collection, change: CollectionChang
     }
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
+    case 'artSwapped': {
+      const swap = ({ number, name }: Card): Card => ({
+        number,
+        name,
+        ...(change.art !== 0 && { art: change.art }),
+      });
+      const isSwapped = ({ id }: Scan) => change.scanIds.includes(id);
+      // Copies that are added from now on are like the one that was scanned last.
+      const lastCopy = scans.findLast(({ card }) => card.number === lastScanned?.number);
+      return {
+        ...collection,
+        scans: scans.map((scan) => (isSwapped(scan) ? { ...scan, card: swap(scan.card) } : scan)),
+        lastScanned: lastCopy && isSwapped(lastCopy) ? swap(lastCopy.card) : lastScanned,
+      };
+    }
   }
 }
 

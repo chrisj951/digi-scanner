@@ -29,4 +29,5 @@ test('notices a different name for the same number', () => {
 test('notices another art of the same card', () => {
   const card = { number: 'BT17-102', name: 'Greymon' };
   expect(diffCards([card], [{ ...card, stars: 1 }])).toHaveLength(2);
+  expect(diffCards([card], [{ ...card, art: 1 }])).toHaveLength(2);
 });
