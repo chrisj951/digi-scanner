@@ -1,4 +1,4 @@
-import { PHOTO_SOURCES } from './photoSources.ts';
+import { PHOTO_SOURCES } from './sourceOrder.ts';
 
 /** The arts of the cards looked up since the app was started. */
 const knownArts = new Map<string, number[]>();
@@ -13,6 +13,7 @@ export async function findArts(number: string): Promise<number[]> {
 
   const found = new Set<number>();
   let isComplete = true;
+  // All of them, as a source can have only some arts of a card.
   for (const source of PHOTO_SOURCES) {
     try {
       for (const art of await source.findArts(number)) found.add(art);
@@ -20,8 +21,6 @@ export async function findArts(number: string): Promise<number[]> {
       // Offline, or the server is busy.
       isComplete = false;
     }
-    // A source that has the card has all of its arts.
-    if (found.has(0)) break;
   }
   const arts = [...found.add(0)].sort((a, b) => a - b);
   if (isComplete) knownArts.set(number, arts);

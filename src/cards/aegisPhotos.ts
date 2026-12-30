@@ -1,3 +1,4 @@
+import { documentFile } from '../platform/documentFile.ts';
 import { artPhotoId } from './cardPhoto.ts';
 import type { PhotoSource } from './photoSources.ts';
 
@@ -5,57 +6,106 @@ const REPOSITORY = 'vinicius3333/aegis-digimon-tcg';
 export const AEGIS_FILES_URL = `https://raw.githubusercontent.com/${REPOSITORY}/HEAD`;
 const FOLDER = 'data/card-images';
 const LIST_URL = `https://api.github.com/repos/${REPOSITORY}/git/trees/HEAD:${encodeURIComponent(FOLDER)}?recursive=1`;
-/** Leaves out the Japanese images, which end in "-J". Those in "clean" have no "SAMPLE" on them. */
-const FILE = /^(?:clean\/)?([A-Z0-9]+-\d+(?:_P\d+)?)\.(?:webp|jpeg)$/;
+/** Leaves out the Japanese images, which end in "-J". */
+const FILE = /^(clean\/)?([A-Z0-9]+-\d+(?:_P\d+)?)\.(?:webp|jpeg)$/;
+/** These scans show another version of the card than the official card list. */
+const OTHER_VERSIONS = ['P-194', 'P-195'];
 /** New cards are revealed daily. GitHub allows 60 of these requests an hour. */
 const LIST_AGE_MS = 60 * 60_000;
 const RETRY_DELAY_MS = 5 * 60_000;
+/** Other images wait for the list, so this can't take long. */
+const LIST_TIMEOUT_MS = 5_000;
 
+type Folder = 'scans' | 'previews';
 /** The file of each image, by its ID. */
-let files = new Map<string, string>();
+type Files = Map<string, string>;
+let files: Record<Folder, Files> = { scans: new Map(), previews: new Map() };
 let listing: Promise<void> | undefined;
 let listAgainAt = 0;
 
-/**
- * Previews of cards that are not released yet, from the GitHub repository of the Aegis simulator.
- * It gets them within a day after Bandai reveals a card. Most have "SAMPLE" on them.
+/** The last list, so that images in the cache are found without a connection. */
+const savedList = () => documentFile('aegis-photos.json');
+
+/*
+ * Images from the GitHub repository of the Aegis simulator, in two sources that share one list. That
+ * list is needed first, so that no requests are spent on images that don't exist.
  */
-export const aegisPhotos = {
-  /** Gets the list of images, so that no requests are spent on images that don't exist. */
-  prepare() {
-    if (!listing || Date.now() >= listAgainAt) {
-      listAgainAt = Date.now() + LIST_AGE_MS;
-      listing = listFiles().catch((error: unknown) => {
-        listAgainAt = Date.now() + RETRY_DELAY_MS;
-        throw error;
-      });
-    }
-    return listing;
-  },
 
-  urlOf(photoId: string) {
-    const file = files.get(photoId);
-    return file ? `${AEGIS_FILES_URL}/${FOLDER}/${file}` : null;
-  },
+/** Scans of released cards without the "SAMPLE" that official images have since about BT22. */
+export const aegisScans = createSource('scans');
 
-  async findArts(number: string) {
-    await aegisPhotos.prepare();
-    const arts = [...files.keys()]
-      .filter((photoId) => photoId.startsWith(`${number}_P`))
-      .map((photoId) => Number(photoId.slice(number.length + 2)))
-      .sort((a, b) => a - b);
-    return files.has(artPhotoId(number, 0)) ? [0, ...arts] : arts;
-  },
-} satisfies PhotoSource;
+/**
+ * Has newly revealed cards within a day. Most images have "SAMPLE" on them. A few are Japanese or
+ * have a white margin, so they are only better than nothing.
+ */
+export const aegisPreviews = createSource('previews');
+
+function createSource(folder: Folder): PhotoSource {
+  return {
+    prepare,
+    urlOf(photoId) {
+      const file = files[folder].get(photoId);
+      return file ? `${AEGIS_FILES_URL}/${FOLDER}/${file}` : null;
+    },
+    async findArts(number) {
+      await prepare();
+      const arts = [...files[folder].keys()]
+        .filter((photoId) => photoId.startsWith(`${number}_P`))
+        .map((photoId) => Number(photoId.slice(number.length + 2)))
+        .sort((a, b) => a - b);
+      return files[folder].has(artPhotoId(number, 0)) ? [0, ...arts] : arts;
+    },
+  };
+}
+
+function prepare(): Promise<void> {
+  if (!listing || Date.now() >= listAgainAt) {
+    listAgainAt = Date.now() + LIST_AGE_MS;
+    listing = listFiles().catch(async (error: unknown) => {
+      listAgainAt = Date.now() + RETRY_DELAY_MS;
+      if (files.previews.size === 0) await readSavedList(error);
+    });
+  }
+  return listing;
+}
 
 async function listFiles(): Promise<void> {
-  const response = await fetch(LIST_URL);
-  if (!response.ok) throw new Error(`Could not list the previews: ${response.status}`);
-  const { tree }: { tree: { path: string }[] } = await response.json();
-  const found = new Map<string, string>();
-  for (const { path } of tree) {
-    const photoId = FILE.exec(path)?.[1];
-    if (photoId && (path.startsWith('clean/') || !found.has(photoId))) found.set(photoId, path);
+  const paths = (await fetchTree()).map(({ path }) => path).filter((path) => FILE.test(path));
+  files = sortFiles(paths);
+  try {
+    await savedList().write(JSON.stringify(paths));
+  } catch (error) {
+    console.warn('Could not save the list of images for offline use', error);
   }
-  files = found;
+}
+
+function sortFiles(paths: string[]): typeof files {
+  const sorted: typeof files = { scans: new Map(), previews: new Map() };
+  for (const path of paths) {
+    const [, isScan, photoId] = FILE.exec(path)!;
+    if (!isScan) sorted.previews.set(photoId, path);
+    else if (!OTHER_VERSIONS.includes(photoId)) sorted.scans.set(photoId, path);
+  }
+  return sorted;
+}
+
+async function fetchTree(): Promise<{ path: string }[]> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), LIST_TIMEOUT_MS);
+  try {
+    const response = await fetch(LIST_URL, { signal: timeout.signal });
+    if (!response.ok) throw new Error(`Could not list the images: ${response.status}`);
+    return (await response.json()).tree;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fails with the reason why there is no newer list if there is no saved one either. */
+async function readSavedList(reason: unknown): Promise<void> {
+  try {
+    files = sortFiles(JSON.parse(await savedList().text()));
+  } catch {
+    throw reason;
+  }
 }

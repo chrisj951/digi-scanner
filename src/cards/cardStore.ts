@@ -3,7 +3,7 @@ import type { CardSource, ListedCard } from './types.ts';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Raise this when the list gets other cards or details, so that it is downloaded again. */
-const VERSION = 4;
+const VERSION = 5;
 
 /** Lists without a version have no card details. */
 export type StoredCards = { version?: number; savedAt: number; cards: ListedCard[] };

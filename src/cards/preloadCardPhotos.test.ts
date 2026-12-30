@@ -1,9 +1,11 @@
 import { Image } from 'react-native';
 
-import { cardPhotoUrls, PHOTO_SOURCES } from './photoSources';
+import { officialPhotos } from './officialPhotos';
+import { cardPhotoUrls } from './photoSources';
 import { loadCardPhoto, preloadCardPhotos } from './preloadCardPhotos';
+import { PHOTO_SOURCES } from './sourceOrder';
 
-PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
+PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
 const cardPhotoUrl = (photoId: string) => cardPhotoUrls(photoId)[0];
 let finish: { resolve: (loaded: boolean) => void; reject: (error: Error) => void }[];
 const prefetch = jest.spyOn(Image, 'prefetch');

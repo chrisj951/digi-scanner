@@ -30,7 +30,7 @@ test('converts a Digimon, with all of its colors', async () => {
   const card = await read({
     level: 7,
     attributes: ['Vaccine'],
-    types: ['Shambala', 'SW'],
+    types: ['Shambala', 'SW', '9000'],
     effectText:
       '[Digivolve] Lv.6 w/[Shambala] trait: Cost 4\n\n[Security] [All Turns] Play\xa01 card.\n' +
       '＜Decode (Lv.6 or lower)＞\n[On Play] Return 1 Digimon.\n＜Assembly -6＞ 5 [SW] trait cards',
@@ -64,6 +64,7 @@ test('converts a Digimon, with all of its colors', async () => {
 test('leaves out what a Digi-Egg does not have', async () => {
   const { details } = await read({
     kinds: ['DigiEgg'],
+    attributes: ['-'],
     playCost: -1,
     dp: 0,
     evoCosts: [],
@@ -74,7 +75,7 @@ test('leaves out what a Digi-Egg does not have', async () => {
     traits: [],
     effects: { inherited: '[When Attacking] Draw 1.' },
   });
-  for (const key of ['playCost', 'dp', 'digivolveCost'] as const) {
+  for (const key of ['playCost', 'dp', 'digivolveCost', 'attribute'] as const) {
     expect(details?.[key]).toBeUndefined();
   }
 });

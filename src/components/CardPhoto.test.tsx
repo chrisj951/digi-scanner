@@ -2,12 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 
 import { findArts } from '../cards/cardArts';
-import { PHOTO_SOURCES } from '../cards/photoSources';
+import { officialPhotos } from '../cards/officialPhotos';
+import { PHOTO_SOURCES } from '../cards/sourceOrder';
 import { CardPhoto } from './CardPhoto';
 
 jest.mock('../cards/cardArts', () => ({ findArts: jest.fn() }));
 
-PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
+PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
 const { scrollTo } = ScrollView.prototype;
 const urlOf = (photoId: string) =>
   `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`;

@@ -1,6 +1,6 @@
 import { Image } from 'react-native';
 
-import { PHOTO_SOURCES } from './photoSources.ts';
+import { PHOTO_SOURCES } from './sourceOrder.ts';
 
 /** Keeps a big collection from sending hundreds of requests at once. */
 const MAX_PARALLEL = 4;

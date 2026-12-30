@@ -1,5 +1,6 @@
 import cardServers from '../../desktop/cardServers.json';
-import { cardPhotoUrls, PHOTO_SOURCES, type PhotoSource } from './photoSources';
+import { cardPhotoUrls, type PhotoSource } from './photoSources';
+import { PHOTO_SOURCES } from './sourceOrder';
 
 const source = (urlOf: PhotoSource['urlOf']): PhotoSource => ({ urlOf, findArts: async () => [] });
 const sources = [...PHOTO_SOURCES];

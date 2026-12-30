@@ -5,7 +5,7 @@ import type { CardColor, CardDetails, CardSource, CardType, ListedCard } from '.
 
 const CARDS_URL = `${AEGIS_FILES_URL}/packages/shared/src/cards/data/cards.json`;
 
-/** These sets are only in the digital game Digimon Alysion. */
+/** Aegis has cards of these sets that are only in the digital game Digimon Alysion. */
 const DIGITAL_SET = /^(?:BD|ED|SD)\d/;
 const REQUIREMENT = /^[[＜](?:Assembly|DigiXros)\b/;
 
@@ -35,8 +35,9 @@ type AegisCard = {
 };
 
 /**
- * The card list of the Aegis simulator, which has newly revealed cards sooner than digimoncard.io.
- * It is part of the same GitHub repository as the previews in `aegisPhotos.ts`.
+ * The card list of the Aegis simulator. It has newly revealed cards sooner than digimoncard.io, but
+ * the effects of older cards in outdated wording and without line breaks. It is in the same GitHub
+ * repository as the images in `aegisPhotos.ts`.
  */
 export const aegisSource: CardSource = {
   async fetchCards(): Promise<ListedCard[]> {
@@ -76,14 +77,19 @@ function toDetails(card: AegisCard): CardDetails {
     alternateDigivolutions:
       digivolutions.length > 0 ? digivolutions.map(toAlternateDigivolution) : undefined,
     linkDp: card.linkDp,
-    attribute: card.attributes?.[0],
-    traits: card.types ?? [],
+    attribute: card.attributes?.find(isLabel),
+    traits: card.types?.filter(isLabel) ?? [],
     rarity: card.rarity,
     effects: Object.fromEntries(effects.map(([kind, texts]) => [kind, texts.join('\n')])),
     keywords: findKeywords(
       effects.filter(([kind]) => kind !== 'requirements').flatMap(([, texts]) => texts),
     ),
   };
+}
+
+/** Some cards have "-" or a stray number instead. */
+function isLabel(label: string): boolean {
+  return !/^(?:-|\d+)$/.test(label);
 }
 
 function toType(kinds: AegisCard['kinds']): CardType {

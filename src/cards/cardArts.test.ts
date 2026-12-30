@@ -1,7 +1,9 @@
 import { findArts } from './cardArts';
-import { cardPhotoUrls, PHOTO_SOURCES } from './photoSources';
+import { officialPhotos } from './officialPhotos';
+import { cardPhotoUrls } from './photoSources';
+import { PHOTO_SOURCES } from './sourceOrder';
 
-PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
+PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
 const cardPhotoUrl = (photoId: string) => cardPhotoUrls(photoId)[0];
 const originalFetch = globalThis.fetch;
 const fetchMock = jest.fn();
@@ -58,10 +60,10 @@ describe('with a second source', () => {
   });
   afterEach(() => void PHOTO_SOURCES.pop());
 
-  test('does not ask it for cards that the first one has', async () => {
+  test('combines the arts of both', async () => {
     hasArts('A-06', 'A-06_P1');
-    expect(await findArts('A-06')).toEqual([0, 1]);
-    expect(findInSecond).not.toHaveBeenCalled();
+    findInSecond.mockResolvedValue([0, 2]);
+    expect(await findArts('A-06')).toEqual([0, 1, 2]);
   });
 
   test('finds arts that only that one has', async () => {

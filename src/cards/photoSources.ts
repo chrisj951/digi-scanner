@@ -1,5 +1,4 @@
-import { aegisPhotos } from './aegisPhotos.ts';
-import { officialPhotos } from './officialPhotos.ts';
+import { PHOTO_SOURCES } from './sourceOrder.ts';
 
 /**
  * Anywhere images of cards can come from. IDs of images are those of the official card list, such
@@ -14,12 +13,6 @@ export interface PhotoSource {
   /** All arts of a card that the source has, where 0 is the normal one. Fails if it can't tell. */
   findArts(number: string): Promise<number[]>;
 }
-
-/**
- * The first one that has an image is used. The Windows app can only reach servers that are in
- * `desktop/cardServers.json`.
- */
-export const PHOTO_SOURCES: PhotoSource[] = [officialPhotos, aegisPhotos];
 
 /** All places to look for an image, best one first. Leaves out sources that are not prepared. */
 export function cardPhotoUrls(photoId: string): string[] {
