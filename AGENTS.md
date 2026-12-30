@@ -25,6 +25,16 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 - `src/platform` has what differs between phones and Windows, and `desktop` the Electron part. It has a `package.json` of its own, so that phone packages stay out of the installer.
 - Start simple. Add an abstraction when a second use needs it.
 
+## Building the release app
+
+Only when the user says "release"; otherwise use the dev build. On this Windows computer, don't run `npm run android:release` or a release Gradle build in this folder: its paths exceed Windows' limit of 260 characters, and it fails after minutes with `Filename longer than 260 characters`. Build in the Git worktree `C:\ds` instead, which keeps its native build cache:
+
+1. Commit first, as the worktree only gets committed code. Check that `git status` in `C:\ds` is clean, then run `git checkout --detach main` there. If the worktree is missing, create it with `git worktree add --detach C:\ds main`, and copy `.env.local` into it.
+2. Run `npm ci` there if `package-lock.json` changed or `node_modules` is missing.
+3. Run `npx expo prebuild --platform android --no-install` there, so that changes to `app.json` and `plugins/` are included.
+4. Set `JAVA_HOME` to JDK 17 (the default here is a newer one) and `ANDROID_HOME` to the Android SDK. In `C:\ds\android`, run `./gradlew.bat app:assembleRelease -PreactNativeArchitectures=arm64-v8a --parallel --build-cache`. It takes about five minutes, so run it in the background.
+5. Install it with `adb -s <phone> install -r C:/ds/android/app/build/outputs/apk/release/app-release.apk`. `-r` keeps the collections. If it reports a different signature, stop and ask: **never uninstall the app, as that deletes them**.
+
 ## Before you are done
 
 Run `npm run typecheck`, `npm run lint` and `npm run test:coverage`. Coverage must stay at 100%. Screen tests render real routes with `expo-router/testing-library` and find elements by role and label. Tests run as iOS by default.
