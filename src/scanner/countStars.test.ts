@@ -11,7 +11,6 @@ const decode = (pixels: string) => Uint8Array.from(Buffer.from(pixels, 'base64')
 test.each(starAreas.map(({ card, stars, pixels }) => [card, stars, pixels] as const))(
   'counts the stars on %s: %s',
   (_card, stars, pixels) => {
-    // BT17-018 has "SP" where others have their stars.
     expect(countStars(decode(pixels))).toBe(stars);
   },
 );
@@ -30,6 +29,15 @@ test('finds no stars on a perfectly plain background', () => {
   // Everything left of the rarity, which starts about here.
   const plain = area.map((value, i) => (Math.floor(i / 3) % STAR_AREA_WIDTH < 32 ? 200 : value));
   expect(countStars(plain)).toBe(0);
+});
+
+test('does not guess when something else is in the place of the stars', () => {
+  const { pixels } = starAreas.find(({ card }) => card === 'BT17-102')!;
+  const covered = decode(pixels).map((value, i) => {
+    const x = Math.floor(i / 3) % STAR_AREA_WIDTH;
+    return x < 32 ? (x % 4 < 2 ? 0 : 255) : value;
+  });
+  expect(countStars(covered)).toBeNull();
 });
 
 test('does not guess without a rarity', () => {

@@ -1,12 +1,14 @@
+/** How many stars are printed next to a card's rarity, or "SP" if that is in their place. */
+export type Stars = number | 'SP';
+
 export type Card = {
   /** Printed card number, for example "BT1-010". Unique per card. */
   number: string;
   name: string;
   /**
-   * Stars printed next to the rarity, which mark alternate arts. Only scanned cards have this, and
-   * only if there are any.
+   * Marks alternate arts. Only scanned cards have this, and only if there are stars or "SP".
    */
-  stars?: number;
+  stars?: Stars;
 };
 
 /** "Dual" cards are both a Digimon and an Option. */

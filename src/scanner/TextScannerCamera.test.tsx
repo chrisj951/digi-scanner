@@ -51,7 +51,7 @@ const lineOf = (text: string) => ({ text, x: 50, y: 20, width: 80, height: 10 })
 let hasCorners = true;
 
 function sendFrame(...texts: string[]): Frame {
-  const frame = { dispose: jest.fn() };
+  const frame = { dispose: jest.fn(), orientation: 'left' };
   const lineFrame = { x: 0, y: 0, boundingCenterX: 50, boundingCenterY: 20, width: 80, height: 10 };
   mockScanText.mockReturnValueOnce({
     blocks: texts.map((lineText) => ({
@@ -265,6 +265,17 @@ describe('the area with the stars', () => {
     now += 50;
     sendFrame('BT17-102');
     expect(onStarArea).toHaveBeenCalledTimes(2);
+  });
+
+  test('is found on Android, where the corners lie like the sensor', async () => {
+    Platform.OS = 'android';
+    await show();
+    sendFrame('BT17-102');
+    expect(mockReadStarArea).toHaveBeenCalledWith(expect.anything(), {
+      text: 'BT17-102',
+      left: { x: 52, y: -20 },
+      right: { x: 48, y: 60 },
+    });
   });
 
   test('is left out if the position of the number is not known exactly', async () => {

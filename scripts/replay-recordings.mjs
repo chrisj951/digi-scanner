@@ -95,11 +95,11 @@ function checkStars(expected, expectedStars, stars) {
     const found = stars[index] ?? { count: 0, delay: 0 };
     const card = `  card ${index + 1}, ${expected[index]}:`;
     if (found.count !== count) return [`${card} expected ${count} stars, found ${found.count}`];
-    const isLate = count > 0 && found.delay > MAX_STARS_DELAY_MS;
+    const isLate = count !== 0 && found.delay > MAX_STARS_DELAY_MS;
     return isLate ? [`${card} stars only known after ${found.delay} ms`] : [];
   });
   const delays = expectedStars.flatMap((count, index) =>
-    count > 0 && stars[index] ? [stars[index].delay] : [],
+    count !== 0 && stars[index] ? [stars[index].delay] : [],
   );
   console.log(
     `${problems.length === 0 ? 'PASS' : 'FAIL'} its stars, known up to ${Math.max(...delays)} ms after the card`,
