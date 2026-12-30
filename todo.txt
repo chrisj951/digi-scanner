@@ -29,3 +29,6 @@
   - Find out which kind of client works without a client secret, as that must not be committed
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
+- Let conditions in the card filters be negated with NOT, combined with AND and OR, for example:
+  - Red card AND NOT Beast trait
+  - NOT blue card
