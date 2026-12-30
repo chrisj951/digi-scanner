@@ -161,7 +161,7 @@ If Bandai prints a new kind of limit on cards, add its wording to `copyLimits.ts
 
 The Cards tab shows the newest set first, and the highest number first within a set. The card list has no release dates, so `src/cards/setReleases.json` lists the sets in the order of their English releases, taken from [tcgcsv.com](https://tcgcsv.com/tcgplayer/63/groups) in December 2026. Add new sets at the end of `oldestFirst`. Until then they are shown on top. The sets in `running` (promos and limited cards) keep getting new cards, so they have no date of their own and come last.
 
-The dates of SD01 to SD03, ED01 and BD03 to BD06 are not known. They are placed next to ST25 and ST26, which have some of the same cards.
+SD01 to SD03, ED01 and BD01 to BD06 were released together with ST25 and ST26, so they are listed next to them.
 
 ### Exporting and importing
 
