@@ -5,7 +5,10 @@ import type { Card } from './types.ts';
 /** Width divided by height of the images. */
 export const CARD_PHOTO_ASPECT_RATIO = 430 / 600;
 
-/** What the official card list calls the image of a card's art, such as "BT17-102_P1". */
+/**
+ * Tells the arts of all cards apart, such as "BT17-102_P1". This is what the official card list
+ * calls the image, and `photoSources.ts` knows where to load it from.
+ */
 export function photoIdOf(card: Pick<Card, 'number' | 'stars' | 'art'>): string {
   return artPhotoId(card.number, artOf(card));
 }
@@ -29,13 +32,4 @@ export function artOf({ number, stars = 0, art }: Pick<Card, 'number' | 'stars' 
 
 function exceptionOf(photos: Record<string, number>, number: string): number | undefined {
   return photos[number];
-}
-
-/**
- * Where to load an image of a card from: Bandai's official card list. The
- * newest and some special cards have none there. digimoncard.io has images
- * too, but only lets browsers load them.
- */
-export function cardPhotoUrl(photoId: string): string {
-  return `https://world.digimoncard.com/images/cardlist/card/${encodeURIComponent(photoId)}.png`;
 }

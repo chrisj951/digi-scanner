@@ -1,8 +1,10 @@
 import { Image } from 'react-native';
 
-import { cardPhotoUrl } from './cardPhoto';
+import { cardPhotoUrls, PHOTO_SOURCES } from './photoSources';
 import { loadCardPhoto, preloadCardPhotos } from './preloadCardPhotos';
 
+PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
+const cardPhotoUrl = (photoId: string) => cardPhotoUrls(photoId)[0];
 let finish: { resolve: (loaded: boolean) => void; reject: (error: Error) => void }[];
 const prefetch = jest.spyOn(Image, 'prefetch');
 
@@ -40,8 +42,8 @@ test('copies of a card share one download, also once it is loaded', async () => 
   preloadCardPhotos(['B-01']);
   const copies = [1, 2, 3, 4].map(() => loadCardPhoto('B-01'));
   finish[0].resolve(true);
-  expect(await Promise.all(copies)).toEqual([true, true, true, true]);
-  expect(await loadCardPhoto('B-01')).toBe(true);
+  expect(await Promise.all(copies)).toEqual(Array(4).fill(cardPhotoUrl('B-01')));
+  expect(await loadCardPhoto('B-01')).toBe(cardPhotoUrl('B-01'));
   expect(prefetch).toHaveBeenCalledTimes(1);
 });
 
@@ -66,7 +68,18 @@ test('tries again after a failure, without holding up other images', async () =>
   await wait(2_000);
   expect(loaded()).toEqual(['D-01', 'D-02', 'D-01'].map(cardPhotoUrl));
   finish[2].resolve(true);
-  expect(await photo).toBe(true);
+  expect(await photo).toBe(cardPhotoUrl('D-01'));
+});
+
+test('falls back to the next source, and tells which one had the image', async () => {
+  PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
+  const photo = loadCardPhoto('F-01');
+  finish[0].reject(new Error('Not found'));
+  await wait();
+  finish[1].resolve(true);
+  expect(await photo).toBe('https://second.test/F-01');
+  expect(loaded()).toEqual([cardPhotoUrl('F-01'), 'https://second.test/F-01']);
+  PHOTO_SOURCES.pop();
 });
 
 test('gives up after a few failures, until the image is asked for again', async () => {
@@ -75,7 +88,7 @@ test('gives up after a few failures, until the image is asked for again', async 
     finish[index].reject(new Error('Offline'));
     await wait(10_000);
   }
-  expect(await photo).toBe(false);
+  expect(await photo).toBeNull();
   expect(prefetch).toHaveBeenCalledTimes(3);
   void loadCardPhoto('E-01');
   expect(prefetch).toHaveBeenCalledTimes(4);

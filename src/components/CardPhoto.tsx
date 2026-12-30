@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { findArts } from '../cards/cardArts.ts';
-import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl } from '../cards/cardPhoto.ts';
+import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
+import { cardPhotoUrls } from '../cards/photoSources.ts';
 import type { Card } from '../cards/types.ts';
 import { Button } from './Button';
 import { formatCardNumber, nameOfArt } from './formatCardNumber.ts';
@@ -24,7 +25,7 @@ export function CardPhoto({ card, swap }: Props) {
   const cardArt = artOf(card);
   const [foundArts, setFoundArts] = useState<number[]>();
   const [shownArt, setShownArt] = useState(cardArt);
-  const [failedArts, setFailedArts] = useState<number[]>([]);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const pages = useRef<ScrollViewInstance>(null);
 
@@ -51,19 +52,21 @@ export function CardPhoto({ card, swap }: Props) {
   );
 
   function renderPhoto(art: number, index: number) {
-    if (failedArts.includes(art)) return failure;
+    const url = cardPhotoUrls(artPhotoId(number, art)).find((url) => !failedUrls.includes(url));
+    if (!url) return failure;
     // The others are loaded once they are a swipe away.
     if (Math.abs(index - shownIndex) > 1) return null;
     const name =
       art === cardArt ? formatCardNumber(card) : `${number}, ${nameOfArt(art).toLowerCase()}`;
     return (
       <Image
+        key={url}
         accessible
         accessibilityRole="image"
         accessibilityLabel={`Image of ${name}`}
-        source={{ uri: cardPhotoUrl(artPhotoId(number, art)) }}
+        source={{ uri: url }}
         resizeMode="contain"
-        onError={() => setFailedArts((failed) => [...failed, art])}
+        onError={() => setFailedUrls((failed) => [...failed, url])}
         style={styles.photo}
       />
     );

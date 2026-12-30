@@ -5,7 +5,7 @@ module.exports = {
   appId: expo.android.package,
   extraMetadata: { version: expo.version },
   directories: { app: 'desktop', output: 'dist/windows' },
-  files: ['main.js', 'preload.js', 'documents.js', 'webFiles.js', 'web/**'],
+  files: ['main.js', 'preload.js', 'documents.js', 'webFiles.js', 'cardServers.json', 'web/**'],
   // The export has everything in it. Otherwise, all packages of the phone app are added.
   beforeBuild: async () => false,
   electronLanguages: ['en-US'],

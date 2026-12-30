@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 
 import { findArts } from '../cards/cardArts';
+import { PHOTO_SOURCES } from '../cards/photoSources';
 import { CardPhoto } from './CardPhoto';
 
 jest.mock('../cards/cardArts', () => ({ findArts: jest.fn() }));
 
+PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
 const { scrollTo } = ScrollView.prototype;
 const urlOf = (photoId: string) =>
   `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`;
@@ -56,6 +58,16 @@ test('explains when there is no image', async () => {
   expect(photo('BT1-010')).toBeNull();
   expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
   expect(button('Next art')).toBeDisabled();
+});
+
+test('tries the next source before it says that there is no image', async () => {
+  PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
+  await show();
+  await fireEvent(photo('BT1-010')!, 'error');
+  expect(photo('BT1-010')).toHaveProp('source', { uri: 'https://second.test/BT1-010' });
+  await fireEvent(photo('BT1-010')!, 'error');
+  expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
+  PHOTO_SOURCES.pop();
 });
 
 test('shows the alternate art of a card with stars, also if no arts are found', async () => {

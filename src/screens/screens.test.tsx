@@ -63,7 +63,8 @@ jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogS
 jest.mock('../cards/cardArts', () => ({ findArts: async () => mockArts }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
-  loadCardPhoto: async () => true,
+  loadCardPhoto: async (photoId: string) =>
+    `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`,
 }));
 jest.mock('../cards/cardStore', () => ({ readSavedCards: jest.fn(), refreshCards: jest.fn() }));
 jest.mock('../collections/collectionStore', () => ({

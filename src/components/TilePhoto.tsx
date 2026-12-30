@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 
-import { cardPhotoUrl } from '../cards/cardPhoto.ts';
 import { loadCardPhoto } from '../cards/preloadCardPhotos.ts';
 
 const MAX_FAILURES = 3;
@@ -15,28 +14,28 @@ type Props = {
 
 /** The image of a card in a grid. Shows nothing until it is downloaded, once for all copies. */
 export function TilePhoto({ photoId, onSettled }: Props) {
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
   const [failures, setFailures] = useState(0);
 
-  const finishLoading = useEffectEvent((loaded: boolean) => {
-    setIsLoaded(loaded);
-    if (!loaded) onSettled?.();
+  const finishLoading = useEffectEvent((loadedUrl: string | null) => {
+    setUrl(loadedUrl);
+    if (!loadedUrl) onSettled?.();
   });
   useEffect(() => {
     let isShown = true;
-    void loadCardPhoto(photoId).then((loaded) => {
-      if (isShown) finishLoading(loaded);
+    void loadCardPhoto(photoId).then((loadedUrl) => {
+      if (isShown) finishLoading(loadedUrl);
     });
     return () => {
       isShown = false;
     };
   }, [photoId]);
 
-  if (!isLoaded || failures === MAX_FAILURES) return null;
+  if (!url || failures === MAX_FAILURES) return null;
   return (
     <Image
       key={failures} // A new image, as one that failed does not try again.
-      source={{ uri: cardPhotoUrl(photoId) }}
+      source={{ uri: url }}
       resizeMode="cover"
       // Otherwise it is still see-through when it counts as loaded.
       fadeDuration={onSettled ? 0 : undefined}

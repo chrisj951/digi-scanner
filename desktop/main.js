@@ -2,13 +2,13 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } = require('electron');
 
+const CARD_SERVERS = require('./cardServers.json');
 const { openDocuments } = require('./documents.js');
 const { findWebFile } = require('./webFiles.js');
 
 const ORIGIN = 'app://digi-scanner';
 const WEB_ROOT = path.join(__dirname, 'web');
-/** The card list and the card images. The page can't load anything else from the internet. */
-const CARD_SERVERS = ['https://digimoncard.io', 'https://world.digimoncard.com'];
+// The page can't load anything from the internet except the card list and the card images.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "style-src 'self' 'unsafe-inline'",

@@ -1,4 +1,5 @@
-import { artPhotoId, cardPhotoUrl } from './cardPhoto.ts';
+import { artPhotoId } from './cardPhoto.ts';
+import { cardPhotoUrls } from './photoSources.ts';
 
 /** How many arts to ask for at once. Few cards have more alternate arts than this. */
 const BATCH = 4;
@@ -38,8 +39,22 @@ async function findAlternateArts(number: string): Promise<number[]> {
   return found;
 }
 
+/** Whether any source has the image. Fails if none is known to, but one could not be asked. */
 async function hasPhoto(photoId: string): Promise<boolean> {
-  const { ok, status } = await fetch(cardPhotoUrl(photoId), { method: 'HEAD' });
+  let failure: unknown;
+  for (const url of cardPhotoUrls(photoId)) {
+    try {
+      if (await exists(url)) return true;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  if (failure) throw failure;
+  return false;
+}
+
+async function exists(url: string): Promise<boolean> {
+  const { ok, status } = await fetch(url, { method: 'HEAD' });
   if (!ok && status !== 404) throw new Error(`Could not look up an image: ${status}`);
   return ok;
 }

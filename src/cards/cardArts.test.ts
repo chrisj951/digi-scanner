@@ -1,6 +1,8 @@
 import { findArts } from './cardArts';
-import { cardPhotoUrl } from './cardPhoto';
+import { cardPhotoUrls, PHOTO_SOURCES } from './photoSources';
 
+PHOTO_SOURCES.splice(1); // Tests add a second one where they need it.
+const cardPhotoUrl = (photoId: string) => cardPhotoUrls(photoId)[0];
 const originalFetch = globalThis.fetch;
 const fetchMock = jest.fn();
 
@@ -46,6 +48,32 @@ test.each([
   expect(await findArts(reason)).toEqual([0]);
   hasArts(`${reason}_P1`);
   expect(await findArts(reason)).toEqual([0, 1]);
+});
+
+describe('with a second source', () => {
+  beforeEach(() => {
+    PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
+  });
+  afterEach(() => void PHOTO_SOURCES.pop());
+
+  const answer = (first: number, secondArts: string[]) =>
+    fetchMock.mockImplementation(async (url: string) => {
+      const isSecond = url.startsWith('https://second.test/');
+      const status = !isSecond ? first : secondArts.includes(url.split('/').pop()!) ? 200 : 404;
+      return { ok: status === 200, status };
+    });
+
+  test('finds arts that only that one has', async () => {
+    answer(404, ['A-04_P1']);
+    expect(await findArts('A-04')).toEqual([0, 1]);
+  });
+
+  test('looks again the next time if one source could not be asked', async () => {
+    answer(503, []);
+    expect(await findArts('A-05')).toEqual([0]);
+    answer(404, ['A-05_P1']);
+    expect(await findArts('A-05')).toEqual([0, 1]);
+  });
 });
 
 test('stops if the server claims to have every image', async () => {
