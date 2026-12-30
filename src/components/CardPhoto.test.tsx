@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Image, ScrollView } from 'react-native';
 
-import { findArts } from '../cards/cardArts';
+import { findArts, findSavedArts } from '../cards/cardArts';
 import { officialPhotos } from '../cards/officialPhotos';
 import { loadCardPhoto } from '../cards/preloadCardPhotos';
 import { PHOTO_SOURCES } from '../cards/sourceOrder';
 import { CardPhoto } from './CardPhoto';
 
-jest.mock('../cards/cardArts', () => ({ findArts: jest.fn() }));
+jest.mock('../cards/cardArts', () => ({ findArts: jest.fn(), findSavedArts: jest.fn() }));
 
 PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
 const { scrollTo } = ScrollView.prototype;
@@ -28,6 +28,7 @@ const show = async (stars?: number) => {
 
 beforeEach(() => {
   jest.mocked(findArts).mockReset().mockResolvedValue([0]);
+  jest.mocked(findSavedArts).mockReset().mockResolvedValue(null);
 });
 
 test('loads the image of a card with one art', async () => {
@@ -63,6 +64,21 @@ test('has disabled buttons while the arts are loading', async () => {
   expect(screen.queryByText('Loading')).toBeNull();
   expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
   expect(button('Previous art')).toBeEnabled();
+});
+
+test('can be swiped through the saved arts while new ones are looked up', async () => {
+  let finish: (arts: number[]) => void;
+  jest.mocked(findSavedArts).mockResolvedValue([0, 1]);
+  jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await show();
+  expect(screen.queryByText('Loading')).toBeNull();
+  expect(button('Next art')).toBeEnabled();
+  await swipeTo(1);
+  expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+  expect(button('Next art')).toBeDisabled();
+  await act(async () => finish([0, 2])); // The art on screen stays, even if it is gone.
+  expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+  expect(button('Next art')).toBeEnabled();
 });
 
 test('explains when there is no image', async () => {

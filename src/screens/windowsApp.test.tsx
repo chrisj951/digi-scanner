@@ -14,7 +14,10 @@ jest.mock('./ScannerScreen', () => jest.requireActual('./ScannerScreen.web'));
 jest.mock('../cards/useCardCatalog', () => ({
   useCardCatalog: () => ({ status: 'ready', catalog: mockCatalog }),
 }));
-jest.mock('../cards/cardArts', () => ({ findArts: async () => [0] }));
+jest.mock('../cards/cardArts', () => ({
+  findArts: async () => [0],
+  findSavedArts: async () => null,
+}));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
   findLoadedPhoto: () => undefined,
