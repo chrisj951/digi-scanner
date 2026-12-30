@@ -32,6 +32,15 @@ test('keeps decks apart, without changing the files of other collections', () =>
   expect(file).not.toHaveProperty('isDeck');
 });
 
+test('keeps the stars of alternate arts, without changing the files of other collections', () => {
+  const alternate = changeCollection(box, { type: 'starsCounted', card: agumon, stars: 1 });
+  expect(readCollectionFile(writeCollectionFile(alternate))).toEqual(alternate);
+  expect(Object.keys(file.cards[0])).toEqual(['number', 'name']);
+
+  const edited = { ...file, cards: [{ ...agumon, stars: 'many' }] };
+  expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
+});
+
 test('can still scan after cards were removed before saving', () => {
   const saved = writeCollectionFile(changeCollection(box, { type: 'removed', scanId: 1 }));
   const { scans } = changeCollection(readCollectionFile(saved), { type: 'scanned', card: agumon });

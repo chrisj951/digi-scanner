@@ -29,6 +29,8 @@ export type CollectionChange =
   | { type: 'scanned'; card: Card }
   /** The last scan turned out to be a different card. */
   | { type: 'corrected'; from: Card; to: Card }
+  /** The stars on the last scan were counted, which takes longer than reading its number. */
+  | { type: 'starsCounted'; card: Card; stars: number }
   /** Adds another copy of the last scanned card. */
   | { type: 'copyAdded' }
   /** Removes a copy of the last scanned card. Unless it is a deck, only from the top. */
@@ -92,6 +94,14 @@ export function changeCollection(collection: Collection, change: CollectionChang
         scans: [...scans.slice(0, -1), { ...top, card: change.to }],
         lastScanned: change.to,
       };
+    case 'starsCounted': {
+      // The card may have been removed by hand already.
+      if (top?.card.number !== change.card.number) return collection;
+      const { number, name, stars = 0 } = top.card;
+      if (stars === change.stars) return collection;
+      const card = { number, name, ...(change.stars > 0 && { stars: change.stars }) };
+      return { ...collection, scans: [...scans.slice(0, -1), { ...top, card }], lastScanned: card };
+    }
     case 'copyAdded':
       return lastScanned
         ? changeCollection(collection, { type: 'scanned', card: lastScanned })

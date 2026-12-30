@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { CardPhoto } from '../components/CardPhoto';
+import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { Notice } from '../components/Notice';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
@@ -20,7 +21,8 @@ const EFFECT_TITLES: [EffectKind, string][] = [
 /** Shows an image of one card and everything the card list knows about it. */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
-  const { number } = useLocalSearchParams<{ number: string }>();
+  const { number, stars } = useLocalSearchParams<{ number: string; stars?: string }>();
+  const shown = { number, stars: Number(stars ?? 0) };
   const catalogState = useCardCatalog();
 
   function renderContent() {
@@ -42,8 +44,8 @@ export function CardDetailsScreen() {
             {card.name}
           </Text>
         )}
-        <Text style={styles.number}>{number}</Text>
-        <CardPhoto number={number} />
+        <Text style={styles.number}>{formatCardNumber(shown)}</Text>
+        <CardPhoto card={shown} />
         {details ? (
           <Details details={details} />
         ) : (

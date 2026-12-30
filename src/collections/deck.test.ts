@@ -181,6 +181,19 @@ describe('changing a deck', () => {
     });
   });
 
+  test('gives stars to a card that was added, but not to another copy if it was refused', () => {
+    const starsCounted = { type: 'starsCounted', card: agumon, stars: 1 } as const;
+    expect(applyDeckRules(deckOf(agumon), starsCounted, null, findDetails)).toEqual({
+      change: starsCounted,
+      refusal: null,
+    });
+    const refusal = { card: agumon, reason: 'At most 4 copies allowed' };
+    expect(applyDeckRules(deckOf(...four), starsCounted, refusal, findDetails)).toEqual({
+      change: null,
+      refusal,
+    });
+  });
+
   test('ignores a correction of a card that was already removed', () => {
     expect(apply(four, corrected(gabumon, egg)).numbers).toEqual(numbersOf(...four));
   });

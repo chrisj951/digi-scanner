@@ -1,3 +1,4 @@
+import type { Card } from '../cards/types';
 import {
   changeCollection,
   countLastScanned,
@@ -121,5 +122,32 @@ describe('putting in a collection from elsewhere', () => {
       id: '4',
     });
     expect([first.name, second.name]).toEqual(['box 1 (2)', 'box 1 (3)']);
+  });
+});
+
+describe('counted stars', () => {
+  const counted = (card: Card, stars: number): CollectionChange => ({
+    type: 'starsCounted',
+    card,
+    stars,
+  });
+
+  test('belong to the last scan only, and to copies of it', () => {
+    const { scans } = run(...scanned, counted(agumon, 1), { type: 'copyAdded' });
+    expect(scans.map(({ card }) => card.stars)).toEqual([undefined, undefined, 1, 1]);
+  });
+
+  test('can be corrected, but change nothing if they are the same', () => {
+    const none = run(...scanned);
+    expect(changeCollection(none, counted(agumon, 0))).toBe(none);
+    const one = changeCollection(none, counted(agumon, 1));
+    expect(changeCollection(one, counted(agumon, 1))).toBe(one);
+    expect(changeCollection(one, counted(agumon, 0))).toEqual(none);
+  });
+
+  test('are ignored if the card was already removed', () => {
+    const stack = run(...scanned);
+    expect(changeCollection(stack, counted(patamon, 1))).toBe(stack);
+    expect(changeCollection(empty, counted(patamon, 1))).toBe(empty);
   });
 });

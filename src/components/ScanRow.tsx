@@ -2,6 +2,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 
+import { formatCardNumber } from './formatCardNumber.ts';
+
 type Props = {
   /** The card's place in the stack, where 1 was scanned first. */
   position: number;
@@ -16,12 +18,12 @@ export function ScanRow({ position, card, onOpen, onRemove }: Props) {
       <Text style={styles.position}>{position}</Text>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Show card ${position}, ${card.name}, ${card.number}`}
+        accessibilityLabel={`Show card ${position}, ${card.name}, ${formatCardNumber(card)}`}
         onPress={onOpen}
         style={styles.details}
       >
         <Text style={styles.name}>{card.name}</Text>
-        <Text style={styles.number}>{card.number}</Text>
+        <Text style={styles.number}>{formatCardNumber(card)}</Text>
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"

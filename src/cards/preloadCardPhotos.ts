@@ -7,7 +7,7 @@ const MAX_PARALLEL = 4;
 /** How long to wait before each new attempt, as the server may refuse when it is busy. */
 const RETRY_DELAYS_MS = [2_000, 10_000];
 
-type Download = { cardNumber: string; finish: (isLoaded: boolean) => void; failures: number };
+type Download = { photoId: string; finish: (isLoaded: boolean) => void; failures: number };
 
 /** Images that are waiting, loading or loaded since the app was started. */
 const photos = new Map<string, Promise<boolean>>();
@@ -19,23 +19,23 @@ let loading = 0;
  * copies of a card share one download. Resolves to whether there is an image to show. One that
  * failed is tried again the next time it is asked for.
  */
-export function loadCardPhoto(cardNumber: string): Promise<boolean> {
+export function loadCardPhoto(photoId: string): Promise<boolean> {
   // This image is on screen, so it goes before those that are preloaded.
-  const isNext = (download: Download) => download.cardNumber === cardNumber;
+  const isNext = (download: Download) => download.photoId === photoId;
   waiting = [...waiting.filter(isNext), ...waiting.filter((other) => !isNext(other))];
-  return request(cardNumber);
+  return request(photoId);
 }
 
 /** Downloads images in the background, so that they are there once they are shown. */
-export function preloadCardPhotos(cardNumbers: string[]): void {
-  for (const cardNumber of cardNumbers) void request(cardNumber);
+export function preloadCardPhotos(photoIds: string[]): void {
+  for (const photoId of photoIds) void request(photoId);
 }
 
-function request(cardNumber: string): Promise<boolean> {
-  let photo = photos.get(cardNumber);
+function request(photoId: string): Promise<boolean> {
+  let photo = photos.get(photoId);
   if (!photo) {
-    photo = new Promise((finish) => waiting.push({ cardNumber, finish, failures: 0 }));
-    photos.set(cardNumber, photo);
+    photo = new Promise((finish) => waiting.push({ photoId, finish, failures: 0 }));
+    photos.set(photoId, photo);
     startWaiting();
   }
   return photo;
@@ -48,13 +48,13 @@ function startWaiting(): void {
 async function download(item: Download): Promise<void> {
   loading++;
   try {
-    await Image.prefetch(cardPhotoUrl(item.cardNumber));
+    await Image.prefetch(cardPhotoUrl(item.photoId));
     item.finish(true);
   } catch {
     // Offline, refused, or there is no image of this card.
     const delay = RETRY_DELAYS_MS[item.failures++];
     if (delay === undefined) {
-      photos.delete(item.cardNumber);
+      photos.delete(item.photoId);
       item.finish(false);
     } else {
       setTimeout(() => {

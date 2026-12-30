@@ -37,6 +37,11 @@ let now = 0;
 let changeAppState: (state: AppStateStatus) => void;
 const removeListener = jest.fn();
 const onThumbnail = jest.fn();
+const onStarArea = jest.fn();
+const mockReadStarArea = jest.fn();
+jest.mock('./readStarArea', () => ({
+  readStarArea: (...args: unknown[]) => mockReadStarArea(...args),
+}));
 
 const frameOutputOptions = (): FrameOutputOptions => mockUseFrameOutput.mock.lastCall[0];
 const isCameraActive = () => mockCamera.mock.lastCall[0].isActive;
@@ -47,7 +52,17 @@ function sendFrame(...texts: string[]): Frame {
   const frame = { dispose: jest.fn() };
   const lineFrame = { x: 0, y: 0, boundingCenterX: 50, boundingCenterY: 20, width: 80, height: 10 };
   mockScanText.mockReturnValueOnce({
-    blocks: texts.map((lineText) => ({ lines: [{ lineText, lineFrame }] })),
+    blocks: texts.map((lineText) => ({
+      lines: [
+        {
+          lineText,
+          lineFrame,
+          elements: lineText
+            .split(' ')
+            .map((elementText) => ({ elementText, elementFrame: lineFrame })),
+        },
+      ],
+    })),
   });
   frameOutputOptions().onFrame(frame);
   return frame;
@@ -56,7 +71,9 @@ function sendFrame(...texts: string[]): Frame {
 beforeEach(() => {
   jest.clearAllMocks();
   now = 10_000;
-  delete (globalThis as { lastThumbnailAt?: number }).lastThumbnailAt;
+  const memory = globalThis as { lastThumbnailAt?: number; lastStarsAt?: number };
+  delete memory.lastThumbnailAt;
+  delete memory.lastStarsAt;
   AppState.currentState = 'active';
   mockUseFrameOutput.mockReturnValue('frame-output');
   jest.spyOn(Date, 'now').mockImplementation(() => now);
@@ -73,7 +90,14 @@ afterEach(() => {
 });
 
 test('passes the device and frame output to the camera', async () => {
-  await render(<TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />);
+  await render(
+    <TextScannerCamera
+      device={device}
+      onRead={jest.fn()}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
   expect(mockCamera).toHaveBeenLastCalledWith(
     expect.objectContaining({ device, isActive: true, outputs: ['frame-output'] }),
   );
@@ -81,7 +105,14 @@ test('passes the device and frame output to the camera', async () => {
 
 test('reports new text at once but limits repeats, and releases every frame', async () => {
   const onRead = jest.fn();
-  await render(<TextScannerCamera device={device} onRead={onRead} onThumbnail={onThumbnail} />);
+  await render(
+    <TextScannerCamera
+      device={device}
+      onRead={onRead}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
 
   const frames = [sendFrame('first', 'line')];
   now += 100;
@@ -99,7 +130,14 @@ test('reports new text at once but limits repeats, and releases every frame', as
 
 test('reports a thumbnail at most ten times a second', async () => {
   mockReadThumbnail.mockReturnValue([1, 2, 3]);
-  await render(<TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />);
+  await render(
+    <TextScannerCamera
+      device={device}
+      onRead={jest.fn()}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
   for (let i = 0; i < 7; i++) {
     sendFrame();
     now += 33;
@@ -111,9 +149,21 @@ test('uses the latest callback', async () => {
   const first = jest.fn();
   const second = jest.fn();
   const { rerender } = await render(
-    <TextScannerCamera device={device} onRead={first} onThumbnail={onThumbnail} />,
+    <TextScannerCamera
+      device={device}
+      onRead={first}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
   );
-  await rerender(<TextScannerCamera device={device} onRead={second} onThumbnail={onThumbnail} />);
+  await rerender(
+    <TextScannerCamera
+      device={device}
+      onRead={second}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
   sendFrame('BT1-010');
   expect(first).not.toHaveBeenCalled();
   expect(second).toHaveBeenCalledWith([lineOf('BT1-010')]);
@@ -122,7 +172,14 @@ test('uses the latest callback', async () => {
 test('survives a frame that cannot be read', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const onRead = jest.fn();
-  await render(<TextScannerCamera device={device} onRead={onRead} onThumbnail={onThumbnail} />);
+  await render(
+    <TextScannerCamera
+      device={device}
+      onRead={onRead}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
 
   const frame = { dispose: jest.fn() };
   mockScanText.mockImplementationOnce(() => {
@@ -140,13 +197,25 @@ test.each([
   ['ios', 'yuv'],
 ] as const)('requests the right frame format on %s', async (platform, pixelFormat) => {
   Platform.OS = platform;
-  await render(<TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />);
+  await render(
+    <TextScannerCamera
+      device={device}
+      onRead={jest.fn()}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
+  );
   expect(frameOutputOptions().pixelFormat).toBe(pixelFormat);
 });
 
 test('runs the camera only while the app is in the foreground', async () => {
   const { unmount } = await render(
-    <TextScannerCamera device={device} onRead={jest.fn()} onThumbnail={onThumbnail} />,
+    <TextScannerCamera
+      device={device}
+      onRead={jest.fn()}
+      onThumbnail={onThumbnail}
+      onStarArea={onStarArea}
+    />,
   );
   await act(async () => changeAppState('background'));
   expect(isCameraActive()).toBe(false);
@@ -154,4 +223,50 @@ test('runs the camera only while the app is in the foreground', async () => {
   expect(isCameraActive()).toBe(true);
   await unmount();
   expect(removeListener).toHaveBeenCalledTimes(1);
+});
+
+describe('the area with the stars', () => {
+  const show = () =>
+    render(
+      <TextScannerCamera
+        device={device}
+        onRead={jest.fn()}
+        onThumbnail={onThumbnail}
+        onStarArea={onStarArea}
+      />,
+    );
+
+  test('is passed on a few times a second, for card numbers only', async () => {
+    mockReadStarArea.mockReturnValue([1, 2, 3]);
+    await show();
+    sendFrame('Greymon');
+    expect(onStarArea).not.toHaveBeenCalled();
+    const frame = sendFrame('DIGI-EGG', 'Greymon BT17-102', 'BT17-1020');
+    expect(mockReadStarArea).toHaveBeenCalledWith(frame, lineOf('BT17-102'));
+    now += 100;
+    sendFrame('BT17-102');
+    expect(onStarArea.mock.calls).toEqual([['BT17-102', [1, 2, 3]]]);
+    now += 100;
+    sendFrame('BT17-102');
+    expect(onStarArea).toHaveBeenCalledTimes(2);
+  });
+
+  test('does not keep the text from being read if it fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockReadStarArea.mockImplementation(() => {
+      throw new Error('No pixels');
+    });
+    const onRead = jest.fn();
+    await render(
+      <TextScannerCamera
+        device={device}
+        onRead={onRead}
+        onThumbnail={onThumbnail}
+        onStarArea={onStarArea}
+      />,
+    );
+    const frame = sendFrame('BT17-102');
+    expect(onRead).toHaveBeenCalledWith([lineOf('BT17-102')]);
+    expect(frame.dispose).toHaveBeenCalled();
+  });
 });

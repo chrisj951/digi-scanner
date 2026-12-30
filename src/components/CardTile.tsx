@@ -1,8 +1,9 @@
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
-import { CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
+import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import type { Point } from './FlyoutMenu';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { TilePhoto } from './TilePhoto';
 
 type Props = {
@@ -51,8 +52,8 @@ export function CardTile({
         <Text style={styles.name} numberOfLines={4}>
           {card.name}
         </Text>
-        <Text style={styles.number}>{card.number}</Text>
-        <TilePhoto key={card.number} number={card.number} />
+        <Text style={styles.number}>{formatCardNumber(card)}</Text>
+        <TilePhoto key={photoIdOf(card)} photoId={photoIdOf(card)} />
       </View>
       <Text style={[styles.caption, problem && styles.wrongText]}>{caption}</Text>
       {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}

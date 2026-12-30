@@ -23,6 +23,7 @@ import { RefusalMessage } from '../components/RefusalMessage';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { useCardIdentifier } from '../scanner/useCardIdentifier.ts';
 import { useScanFeedback } from '../scanner/useScanFeedback.ts';
+import { useStarReader } from '../scanner/useStarReader.ts';
 
 export function ScannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,6 +49,10 @@ function CollectionScanner({ collection, onChange }: Props) {
   const feedback = useScanFeedback(scanCount);
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
   useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
+
+  const handleStarArea = useStarReader(catalog, { card, scanCount }, (scanned, stars) =>
+    change({ type: 'starsCounted', card: scanned, stars }),
+  );
 
   const start = useRef(() => change({ type: 'scanningStarted' }));
   useEffect(() => void start.current(), []);
@@ -113,6 +118,7 @@ function CollectionScanner({ collection, onChange }: Props) {
             style={StyleSheet.absoluteFill}
             device={device}
             onRead={handleRead}
+            onStarArea={handleStarArea}
             onThumbnail={(thumbnail) => {
               handleThumbnail(thumbnail);
               feedback.handleThumbnail(thumbnail);
