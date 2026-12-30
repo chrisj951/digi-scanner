@@ -1,3 +1,4 @@
+import { artOf } from '../cards/cardPhoto.ts';
 import type { Card, Stars } from '../cards/types.ts';
 
 /** One physical card in a stack. */
@@ -116,11 +117,10 @@ export function changeCollection(collection: Collection, change: CollectionChang
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
     case 'artSwapped': {
-      const swap = ({ number, name }: Card): Card => ({
-        number,
-        name,
-        ...(change.art !== 0 && { art: change.art }),
-      });
+      const swap = ({ number, name, stars }: Card): Card => {
+        const scanned = { number, name, ...(stars && { stars }) };
+        return artOf(scanned) === change.art ? scanned : { ...scanned, art: change.art };
+      };
       const isSwapped = ({ id }: Scan) => change.scanIds.includes(id);
       // Copies that are added from now on are like the one that was scanned last.
       const lastCopy = scans.findLast(({ card }) => card.number === lastScanned?.number);

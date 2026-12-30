@@ -21,7 +21,7 @@ export function writeCollectionFile({ id, name, scans, isDeck }: Collection): st
     name,
     // Left out without any, so that files from before stars were read stay the same.
     ...(stars && { stars }),
-    ...(art && { art }),
+    ...(art !== undefined && { art }),
   }));
   const file: CollectionFile = { version: 1, id, name, cards, ...(isDeck && { isDeck }) };
   return JSON.stringify(file);
@@ -47,7 +47,7 @@ export function readCollectionFile(content: string): Collection {
           number,
           name,
           ...((isCount(stars) || stars === 'SP') && { stars }),
-          ...(isCount(art) && { art }),
+          ...((isCount(art) || art === 0) && { art }),
         },
       }),
     createCollection(file.id!, file.name!, [], file.isDeck),

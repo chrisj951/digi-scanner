@@ -46,6 +46,8 @@ test('keeps the stars of alternate arts, without changing the files of other col
 test('keeps the arts that were picked by hand', () => {
   const swapped = changeCollection(box, { type: 'artSwapped', scanIds: [1], art: 4 });
   expect(readCollectionFile(writeCollectionFile(swapped))).toEqual(swapped);
+  const normal = createCollection('box', 'Box', [{ ...agumon, stars: 1, art: 0 }]);
+  expect(readCollectionFile(writeCollectionFile(normal))).toEqual(normal);
   const edited = { ...file, cards: [{ ...agumon, art: -1 }] };
   expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
 });

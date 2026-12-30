@@ -2,15 +2,16 @@ import type { Card } from '../cards/types.ts';
 
 /**
  * The number of a card with the stars of its art, such as "BT17-102 ★" or "BT17-018 SP", or with
- * the art that was picked by hand, such as "P-035, alternate art 2".
+ * the art that was picked by hand if it has no known stars, such as "P-035, alternate art 2".
  */
 export function formatCardNumber({
   number,
   stars = 0,
   art,
 }: Pick<Card, 'number' | 'stars' | 'art'>): string {
-  if (art) return `${number}, ${nameOfArt(art).toLowerCase()}`;
-  if (stars === 0) return number;
+  // The normal art never has stars.
+  if (art === 0) return number;
+  if (stars === 0) return art ? `${number}, ${nameOfArt(art).toLowerCase()}` : number;
   return `${number} ${stars === 'SP' ? stars : '★'.repeat(stars)}`;
 }
 

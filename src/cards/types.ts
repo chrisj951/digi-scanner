@@ -10,8 +10,9 @@ export type Card = {
    */
   stars?: Stars;
   /**
-   * The alternate art that was picked by hand, as the official card list counts them, from 1. It
-   * replaces the stars, as nothing tells how many of those the picked art has.
+   * The art that was picked by hand, as the official card list counts them, where 0 is the normal
+   * one. It selects the image instead of the stars, which are kept. Left out if it makes no
+   * difference.
    */
   art?: number;
 };
