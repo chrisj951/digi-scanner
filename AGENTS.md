@@ -31,6 +31,8 @@ Run `npm run typecheck`, `npm run lint` and `npm run test:coverage`. Coverage mu
 
 If the change could affect Windows, also run `npm run windows:web`, which fails if something has no web version.
 
+`todo.txt` lists only open work. When you finish an item, remove it in the same commit.
+
 New native dependencies, `app.json` and plugin changes need a rebuilt app. Say so, because reloading is not enough.
 
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.

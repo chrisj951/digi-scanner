@@ -2,17 +2,22 @@ import type { Card, CardColor, CardDetails, CardType } from './types.ts';
 
 export type DpComparison = 'exactly' | 'at least' | 'at most';
 
-/** One thing that a card has to be or have. */
-export type Condition =
+/** One thing that a card can be or have. */
+type Criterion =
   /** Part of the name, or of any effect on the card. */
   | { field: 'name' | 'text'; value: string }
-  /** The whole trait or keyword, as there are both "Beast" and "Holy Beast". */
-  | { field: 'trait' | 'keyword'; value: string }
+  /** The whole trait, as there are both "Beast" and "Holy Beast", or part of one. */
+  | { field: 'trait'; value: string; isPartial?: boolean }
+  /** The whole keyword. */
+  | { field: 'keyword'; value: string }
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
   | { field: 'dp'; value: number; comparison: DpComparison }
   /** A set such as "BT1", or a card number or the start of one. */
   | { field: 'set'; value: string };
+
+/** What a card has to be or have, or must not when negated. */
+export type Condition = Criterion & { isNegated?: boolean };
 
 export type ConditionField = Condition['field'];
 
@@ -36,7 +41,9 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
 export function describeCondition(condition: Condition): string {
   const value =
     condition.field === 'dp' ? `${condition.comparison} ${condition.value}` : condition.value;
-  return `${FIELD_LABELS[condition.field]}: ${value}`;
+  const isPartial = condition.field === 'trait' && condition.isPartial;
+  const label = `${FIELD_LABELS[condition.field]}${isPartial ? ' contains' : ''}`;
+  return `${condition.isNegated ? 'NOT ' : ''}${label}: ${value}`;
 }
 
 /** Adds a condition to a group, or in a new group if there is none at that index. */
@@ -62,9 +69,20 @@ export function matchesFilter(filter: CardFilter, card: Card, details?: CardDeta
 }
 
 function meetsCondition(condition: Condition, card: Card, details?: CardDetails): boolean {
+  const isMet = meetsCriterion(condition, card, details);
+  // A card with missing details matches neither the condition nor its negation.
+  return isMet !== undefined && isMet !== Boolean(condition.isNegated);
+}
+
+/** Returns undefined if that takes details that are missing. */
+function meetsCriterion(
+  condition: Criterion,
+  card: Card,
+  details?: CardDetails,
+): boolean | undefined {
   if (condition.field === 'name') return contains(card.name, condition.value);
   if (condition.field === 'set') return isInSet(card.number, condition.value);
-  if (!details) return false;
+  if (!details) return undefined;
   switch (condition.field) {
     case 'color':
       return details.colors.includes(condition.value);
@@ -75,7 +93,9 @@ function meetsCondition(condition: Condition, card: Card, details?: CardDetails)
         (details.type === 'Dual' && ['Digimon', 'Option'].includes(condition.value))
       );
     case 'trait':
-      return details.traits.includes(condition.value);
+      return condition.isPartial
+        ? details.traits.some((trait) => contains(trait, condition.value))
+        : details.traits.includes(condition.value);
     case 'keyword':
       return details.keywords.includes(condition.value);
     case 'text':
@@ -88,7 +108,7 @@ function meetsCondition(condition: Condition, card: Card, details?: CardDetails)
   }
 }
 
-function compareDp(dp: number, { comparison, value }: Extract<Condition, { field: 'dp' }>) {
+function compareDp(dp: number, { comparison, value }: Extract<Criterion, { field: 'dp' }>) {
   if (comparison === 'at least') return dp >= value;
   if (comparison === 'at most') return dp <= value;
   return dp === value;

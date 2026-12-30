@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
@@ -29,10 +29,12 @@ const FIELDS = Object.entries(FIELD_LABELS).map(([value, label]) => ({
 const toOptions = <T extends string>(values: readonly T[]) =>
   values.map((value) => ({ value, label: value }));
 
-/** Covers the screen to choose what cards have to be or have. */
+/** Covers the screen to choose what cards have to be or have, or must not. */
 export function ConditionPicker({ catalog, onPick, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const [field, setField] = useState<ConditionField>('color');
+  const [isNegated, setIsNegated] = useState(false);
+  const pick = (condition: Condition) => onPick({ ...condition, isNegated });
 
   function renderValue() {
     switch (field) {
@@ -40,14 +42,14 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
         return (
           <ChoiceChips
             options={toOptions(CARD_COLORS)}
-            onSelect={(value) => onPick({ field, value })}
+            onSelect={(value) => pick({ field, value })}
           />
         );
       case 'type':
         return (
           <ChoiceChips
             options={toOptions(CARD_TYPES)}
-            onSelect={(value) => onPick({ field, value })}
+            onSelect={(value) => pick({ field, value })}
           />
         );
       case 'trait':
@@ -56,7 +58,8 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             key={field}
             label="Find a trait"
             names={catalog.traits}
-            onPick={(value) => onPick({ field, value })}
+            onPick={(value) => pick({ field, value })}
+            onPickPart={(value) => pick({ field, value, isPartial: true })}
           />
         );
       case 'keyword':
@@ -65,18 +68,18 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             key={field}
             label="Find a keyword"
             names={catalog.keywords}
-            onPick={(value) => onPick({ field, value })}
+            onPick={(value) => pick({ field, value })}
           />
         );
       case 'dp':
-        return <DpInput onSubmit={(comparison, value) => onPick({ field, comparison, value })} />;
+        return <DpInput onSubmit={(comparison, value) => pick({ field, comparison, value })} />;
       case 'name':
         return (
           <TextCondition
             key={field}
             label="Part of the name"
             placeholder="For example Greymon"
-            onSubmit={(value) => onPick({ field, value })}
+            onSubmit={(value) => pick({ field, value })}
           />
         );
       case 'text':
@@ -85,7 +88,7 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             key={field}
             label="Part of the text"
             placeholder="For example gain 1 memory"
-            onSubmit={(value) => onPick({ field, value })}
+            onSubmit={(value) => pick({ field, value })}
           />
         );
       case 'set':
@@ -94,7 +97,7 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             key={field}
             label="Set or card number"
             placeholder="For example BT1 or BT1-010"
-            onSubmit={(value) => onPick({ field, value })}
+            onSubmit={(value) => pick({ field, value })}
           />
         );
     }
@@ -109,6 +112,16 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
           </Text>
           <HeaderButton label="Cancel" onPress={onClose} />
         </View>
+        <View style={styles.negation}>
+          <Text style={styles.negationLabel}>NOT: only cards without this</Text>
+          <Switch
+            accessibilityLabel="NOT: only cards without this"
+            value={isNegated}
+            onValueChange={setIsNegated}
+            trackColor={{ true: '#ffb545' }}
+            thumbColor="#ffffff"
+          />
+        </View>
         <ChoiceChips options={FIELDS} selected={field} onSelect={setField} />
         <View style={styles.value}>{renderValue()}</View>
       </View>
@@ -116,12 +129,19 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
   );
 }
 
-type NamePickerProps = { label: string; names: string[]; onPick: (name: string) => void };
+type NamePickerProps = {
+  label: string;
+  names: string[];
+  onPick: (name: string) => void;
+  /** Offers to pick the typed text itself, for all names that contain it. */
+  onPickPart?: (part: string) => void;
+};
 
 /** Picks one of many names, which can be narrowed down by typing. */
-function NamePicker({ label, names, onPick }: NamePickerProps) {
+function NamePicker({ label, names, onPick, onPickPart }: NamePickerProps) {
   const [query, setQuery] = useState('');
-  const wanted = query.trim().toLowerCase();
+  const part = query.trim();
+  const found = names.filter((name) => name.toLowerCase().includes(part.toLowerCase()));
   return (
     <>
       <TextField
@@ -130,9 +150,12 @@ function NamePicker({ label, names, onPick }: NamePickerProps) {
         value={query}
         onChangeText={setQuery}
       />
+      {onPickPart && part !== '' && found.length > 0 && (
+        <Button label={`All containing “${part}”`} onPress={() => onPickPart(part)} />
+      )}
       <FlatList
         style={styles.names}
-        data={names.filter((name) => name.toLowerCase().includes(wanted))}
+        data={found}
         keyExtractor={(name) => name}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={styles.hint}>There is none with this name.</Text>}
@@ -216,6 +239,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   title: { color: '#ffffff', fontSize: 20, fontWeight: '600' },
+  negation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 48,
+    marginBottom: 8,
+  },
+  negationLabel: { flexShrink: 1, color: '#ffffff', fontSize: 16 },
   value: {
     flex: 1,
     gap: 16,

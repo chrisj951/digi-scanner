@@ -26,6 +26,18 @@ test('combines conditions in a group with AND, and groups with OR', () => {
   expect(matchesFilter([[red, green], [green]], card, details)).toBe(false);
 });
 
+test('negates conditions with NOT, within AND and OR', () => {
+  const not = (condition: Condition): Condition => ({ ...condition, isNegated: true });
+  expect(matches(not(blue))).toBe(false);
+  expect(matches(not(green))).toBe(true);
+  expect(matchesFilter([[red, not({ field: 'trait', value: 'Beast' })]], card, details)).toBe(true);
+  expect(matchesFilter([[red, not(blue)]], card, details)).toBe(false);
+  expect(matchesFilter([[red, not(blue)], [not(green)]], card, details)).toBe(true);
+  // A card without DP has no DP of at least 1000.
+  const strong: Condition = { field: 'dp', comparison: 'at least', value: 1000 };
+  expect(matches(not(strong), { dp: undefined })).toBe(true);
+});
+
 test('adds and removes conditions, without leaving empty groups', () => {
   expect(addCondition([], 0, red)).toEqual([[red]]);
   expect(addCondition([[red], [green]], 0, blue)).toEqual([[red, blue], [green]]);
@@ -44,6 +56,17 @@ test('compares whole traits and keywords', () => {
   expect(matches({ field: 'trait', value: 'Beast' })).toBe(false);
   expect(matches({ field: 'keyword', value: 'Blocker' })).toBe(true);
   expect(matches({ field: 'keyword', value: 'Rush' })).toBe(false);
+});
+
+test('finds part of a trait', () => {
+  const beast: Condition = { field: 'trait', value: 'beast', isPartial: true };
+  const notSeaBeast: Condition = { field: 'trait', value: 'Sea Beast', isNegated: true };
+  const find = (...traits: string[]) =>
+    matchesFilter([[beast, notSeaBeast]], card, { ...details, traits });
+  expect(find('Beast')).toBe(true);
+  expect(find('Beastkin')).toBe(true);
+  expect(find('Sea Beast')).toBe(false);
+  expect(find('Reptile')).toBe(false);
 });
 
 test('finds text in effects and alternate digivolutions', () => {
@@ -95,4 +118,6 @@ test.each([
 test('finds cards without details only by what is known', () => {
   expect(matchesFilter([[{ field: 'name', value: 'agu' }]], card)).toBe(true);
   expect(matchesFilter([[red]], card)).toBe(false);
+  expect(matchesFilter([[{ ...red, isNegated: true }]], card)).toBe(false);
+  expect(matchesFilter([[{ field: 'name', value: 'gabu', isNegated: true }]], card)).toBe(true);
 });
