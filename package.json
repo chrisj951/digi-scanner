@@ -51,7 +51,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
+    "android": "expo run:android --app-id com.chrisj951.digimoncardscanner.dev",
+    "android:release": "expo run:android --variant release --no-bundler",
     "ios": "expo run:ios",
     "windows": "npm run windows:web && electron desktop",
     "windows:web": "expo export --platform web --output-dir desktop/web",
