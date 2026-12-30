@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
-import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
+import { Alert, Dimensions, Keyboard, Linking, StyleSheet } from 'react-native';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
@@ -1114,6 +1114,42 @@ describe('the cards tab', () => {
     await press('Add');
     expect(button('Remove filter Play or use cost: at most 3')).toBeOnTheScreen();
     expect(shown()).toEqual(['Agumon']);
+  });
+
+  test('leaves only what is being typed while the keyboard is open', async () => {
+    const listeners = new Map<string, () => void>();
+    const addListener = jest
+      .spyOn(Keyboard, 'addListener')
+      .mockImplementation((event, listener) => {
+        listeners.set(event, listener as () => void);
+        return { remove: () => listeners.delete(event) } as ReturnType<typeof Keyboard.addListener>;
+      });
+    const dismiss = jest
+      .spyOn(Keyboard, 'dismiss')
+      .mockImplementation(() => listeners.get('keyboardDidHide')?.());
+    const isNegated = () => screen.queryByRole('switch', { name: 'NOT: only cards without this' });
+
+    await open('/cards');
+    await press('Add filter');
+    await press('Trait');
+    await act(async () => listeners.get('keyboardDidShow')?.());
+    await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'rep');
+    expect(screen.getByRole('header', { name: 'Trait' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Keyword' })).toBeNull();
+    expect(isNegated()).toBeNull();
+    expect(button('Reptile')).toBeOnTheScreen();
+
+    await press('All filters');
+    expect(dismiss).toHaveBeenCalled();
+    expect(button('Keyword')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Find a trait')).toHaveDisplayValue('rep');
+    await fireEvent(isNegated()!, 'valueChange', true);
+    await act(async () => listeners.get('keyboardDidShow')?.());
+    expect(screen.getByRole('header', { name: 'NOT Trait' })).toBeOnTheScreen();
+    await press('Reptile');
+    expect(shown()).toEqual(['Patamon']);
+    addListener.mockRestore();
+    dismiss.mockRestore();
   });
 
   test('adds no filter when that is cancelled', async () => {

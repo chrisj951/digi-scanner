@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { FlatList, Modal, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import {
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
@@ -14,6 +24,7 @@ import { Button } from './Button';
 import { ChoiceChips } from './ChoiceChips';
 import { HeaderButton } from './HeaderButton';
 import { TextField } from './TextField';
+import { useKeyboardVisible } from './useKeyboardVisible.ts';
 
 type Props = {
   catalog: CardCatalog;
@@ -32,6 +43,7 @@ const toOptions = <T extends string>(values: readonly T[]) =>
 /** Covers the screen to choose what cards have to be or have, or must not. */
 export function ConditionPicker({ catalog, onPick, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const isTyping = useKeyboardVisible();
   const [field, setField] = useState<ConditionField>('color');
   const [isNegated, setIsNegated] = useState(false);
   const pick = (condition: Condition) => onPick({ ...condition, isNegated });
@@ -123,26 +135,40 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Add a filter
-          </Text>
-          <HeaderButton label="Cancel" onPress={onClose} />
+      <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+        <View
+          style={[
+            styles.content,
+            // The keyboard already covers the edge of the screen.
+            { paddingTop: insets.top, paddingBottom: isTyping ? 0 : insets.bottom },
+          ]}
+        >
+          <View style={styles.header}>
+            <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+              {isTyping ? `${isNegated ? 'NOT ' : ''}${FIELD_LABELS[field]}` : 'Add a filter'}
+            </Text>
+            {isTyping && <HeaderButton label="All filters" onPress={Keyboard.dismiss} />}
+            <HeaderButton label="Cancel" onPress={onClose} />
+          </View>
+          {/* Makes room for what is being typed, and for the names that it finds. */}
+          {!isTyping && (
+            <>
+              <View style={styles.negation}>
+                <Text style={styles.negationLabel}>NOT: only cards without this</Text>
+                <Switch
+                  accessibilityLabel="NOT: only cards without this"
+                  value={isNegated}
+                  onValueChange={setIsNegated}
+                  trackColor={{ true: '#ffb545' }}
+                  thumbColor="#ffffff"
+                />
+              </View>
+              <ChoiceChips options={FIELDS} selected={field} onSelect={setField} />
+            </>
+          )}
+          <View style={[styles.value, !isTyping && styles.divided]}>{renderValue()}</View>
         </View>
-        <View style={styles.negation}>
-          <Text style={styles.negationLabel}>NOT: only cards without this</Text>
-          <Switch
-            accessibilityLabel="NOT: only cards without this"
-            value={isNegated}
-            onValueChange={setIsNegated}
-            trackColor={{ true: '#ffb545' }}
-            thumbColor="#ffffff"
-          />
-        </View>
-        <ChoiceChips options={FIELDS} selected={field} onSelect={setField} />
-        <View style={styles.value}>{renderValue()}</View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -254,14 +280,14 @@ function NumberCondition({ label, placeholder, maxLength, onSubmit }: NumberCond
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20, backgroundColor: '#10141c' },
+  screen: { flex: 1, backgroundColor: '#10141c' },
+  content: { flex: 1, paddingHorizontal: 20 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingVertical: 8,
   },
-  title: { color: '#ffffff', fontSize: 20, fontWeight: '600' },
+  title: { flex: 1, color: '#ffffff', fontSize: 20, fontWeight: '600' },
   negation: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -271,9 +297,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   negationLabel: { flexShrink: 1, color: '#ffffff', fontSize: 16 },
-  value: {
-    flex: 1,
-    gap: 16,
+  value: { flex: 1, gap: 16 },
+  divided: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
