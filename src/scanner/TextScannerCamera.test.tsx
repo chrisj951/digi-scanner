@@ -48,6 +48,8 @@ const isCameraActive = () => mockCamera.mock.lastCall[0].isActive;
 
 const lineOf = (text: string) => ({ text, x: 50, y: 20, width: 80, height: 10 });
 
+let hasCorners = true;
+
 function sendFrame(...texts: string[]): Frame {
   const frame = { dispose: jest.fn() };
   const lineFrame = { x: 0, y: 0, boundingCenterX: 50, boundingCenterY: 20, width: 80, height: 10 };
@@ -57,9 +59,19 @@ function sendFrame(...texts: string[]): Frame {
         {
           lineText,
           lineFrame,
-          elements: lineText
-            .split(' ')
-            .map((elementText) => ({ elementText, elementFrame: lineFrame })),
+          elements: lineText.split(' ').map((elementText) => ({
+            elementText,
+            elementFrame: lineFrame,
+            // Slightly tilted. The plugin has none if the text recognition doesn't know them.
+            elementCornerPoints: hasCorners
+              ? [
+                  { x: 10, y: 10 },
+                  { x: 90, y: 14 },
+                  { x: 88, y: 24 },
+                  { x: 8, y: 20 },
+                ]
+              : [],
+          })),
         },
       ],
     })),
@@ -242,13 +254,25 @@ describe('the area with the stars', () => {
     sendFrame('Greymon');
     expect(onStarArea).not.toHaveBeenCalled();
     const frame = sendFrame('DIGI-EGG', 'Greymon BT17-102', 'BT17-1020');
-    expect(mockReadStarArea).toHaveBeenCalledWith(frame, lineOf('BT17-102'));
-    now += 100;
+    expect(mockReadStarArea).toHaveBeenCalledWith(frame, {
+      text: 'BT17-102',
+      left: { x: 10, y: 18 },
+      right: { x: 90, y: 22 },
+    });
+    now += 50;
     sendFrame('BT17-102');
     expect(onStarArea.mock.calls).toEqual([['BT17-102', [1, 2, 3]]]);
-    now += 100;
+    now += 50;
     sendFrame('BT17-102');
     expect(onStarArea).toHaveBeenCalledTimes(2);
+  });
+
+  test('is left out if the position of the number is not known exactly', async () => {
+    await show();
+    hasCorners = false;
+    sendFrame('BT17-102');
+    hasCorners = true;
+    expect(onStarArea).not.toHaveBeenCalled();
   });
 
   test('does not keep the text from being read if it fails', async () => {

@@ -71,7 +71,7 @@ Collections are in `%APPDATA%\Digi Scanner\documents`, in the same format as on 
 | `npm run lint`            | Checks formatting, code style and common mistakes             |
 | `npm run format`          | Formats all files with Prettier                               |
 
-None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings.
+None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings. Each is marked as `stable` (the phone was on a stand) or `unstable` (it moved, for example in a hand), as these may need different settings one day.
 
 ## Project structure
 
@@ -106,7 +106,7 @@ The phone has to stay still. A hand passing by or a card being taken away can co
 
 #### Alternate arts
 
-Cards since about BT16 have stars next to their rarity if they are an alternate art. Text recognition can't read these, so `readStarArea` copies the few pixels below the card number, and `countStars` compares them with the shapes in `starShapes.json`: first to find the rarity, then for the stars next to it. `useStarReader` reports the stars of a scanned card once three reads agree, and gives up after ten. Like `useScanFeedback`, it only watches, so it can't affect which cards are counted.
+Cards since about BT16 have stars next to their rarity if they are an alternate art. Text recognition can't read these, so `readStarArea` copies the few pixels below the card number (generously, as text positions come from an earlier frame, and turned upright), and `countStars` compares them with the shapes in `starShapes.json`: first to find the rarity, then for the stars next to it. A card is only scanned after it lay still for a moment, so `StarReader` keeps the pictures from that time and usually knows the stars as soon as the card is scanned. It needs two reads that agree, or five to be sure that there are no stars, and gives up after 20. Like `useScanFeedback`, it only watches, so it can't affect which cards are counted.
 
 The stars are kept with the card in the collection and shown behind its number. They also select its image. Not every alternate art can be told apart like this: older ones and many promos have no stars, some have "SP" instead, and a card can have several arts with the same number of stars. If the stars can't be read, the card is shown with its normal art.
 

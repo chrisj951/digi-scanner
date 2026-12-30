@@ -655,6 +655,27 @@ describe('a deck', () => {
     expect(screen.getByLabelText('3 of Agumon')).toBeOnTheScreen();
   });
 
+  test('keeps refusing a card whose stars are known right away', async () => {
+    await openDeck([agumon, agumon, agumon, agumon], '/scan');
+    await scan(gabumon);
+    const saved = mockSave.mock.lastCall![0];
+    mockStars = 1;
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await act(async () => {
+      for (let i = 0; i < 4; i++) {
+        now += 100;
+        const { onThumbnail, onStarArea } = mockCamera.mock.lastCall![0];
+        onThumbnail(Array(192).fill(0));
+        onStarArea('BT1-010', []);
+      }
+    });
+    await scan(agumon);
+    clock.mockRestore();
+    expect(screen.getByText(/^Agumon \(BT1-010\) was not added/)).toBeOnTheScreen();
+    expect(mockSave.mock.lastCall![0]).toEqual(saved);
+  });
+
   test('refuses cards added by name that break the rules', async () => {
     await openDeck([gabumon, agumon, agumon, agumon, agumon], '/add');
     expect(screen.getByText('The card you choose is added to the deck.')).toBeOnTheScreen();

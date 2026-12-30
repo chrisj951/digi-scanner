@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import type { Collection, CollectionChange } from './collection.ts';
@@ -14,6 +14,8 @@ export function useDeckRules(
   onChange: (change: CollectionChange) => void,
 ) {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  /** Up to date at once, as a card and its stars can be reported before the next render. */
+  const lastRefusal = useRef<Refusal | null>(null);
 
   /** Returns whether the change was made as asked. */
   function change(requested: CollectionChange): boolean {
@@ -21,9 +23,10 @@ export function useDeckRules(
       onChange(requested);
       return true;
     }
-    const result = applyDeckRules(collection, requested, refusal, (cardNumber) =>
+    const result = applyDeckRules(collection, requested, lastRefusal.current, (cardNumber) =>
       catalog.findDetails(cardNumber),
     );
+    lastRefusal.current = result.refusal;
     setRefusal(result.refusal);
     if (result.change) onChange(result.change);
     return !result.refusal;

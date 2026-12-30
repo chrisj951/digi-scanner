@@ -50,7 +50,7 @@ function CollectionScanner({ collection, onChange }: Props) {
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
   useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
 
-  const handleStarArea = useStarReader(catalog, { card, scanCount }, (scanned, stars) =>
+  const starReader = useStarReader(catalog, { card, scanCount }, (scanned, stars) =>
     change({ type: 'starsCounted', card: scanned, stars }),
   );
 
@@ -118,10 +118,11 @@ function CollectionScanner({ collection, onChange }: Props) {
             style={StyleSheet.absoluteFill}
             device={device}
             onRead={handleRead}
-            onStarArea={handleStarArea}
+            onStarArea={starReader.handleStarArea}
             onThumbnail={(thumbnail) => {
               handleThumbnail(thumbnail);
               feedback.handleThumbnail(thumbnail);
+              starReader.handleThumbnail(thumbnail);
             }}
           />
           <View

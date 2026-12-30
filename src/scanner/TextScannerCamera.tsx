@@ -10,7 +10,8 @@ import {
 import { useTextRecognition } from 'react-native-vision-camera-ocr-plus';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { readStarArea, type StarArea } from './readStarArea.ts';
+import { locateNumber } from './locateNumber.ts';
+import { type NumberPosition, readStarArea, type StarArea } from './readStarArea.ts';
 import { readThumbnail } from './readThumbnail.ts';
 import type { TextLine, Thumbnail } from './types.ts';
 
@@ -21,7 +22,7 @@ const REPEAT_INTERVAL_MS = 250;
 const THUMBNAIL_INTERVAL_MS = 100;
 
 /** How often to look for stars next to card numbers. */
-const STARS_INTERVAL_MS = 200;
+const STARS_INTERVAL_MS = 100;
 /** Usually only one card is in view, and more would take too long. */
 const MAX_STAR_AREAS = 2;
 /** Text that is nothing but a card number, or almost, as letters and digits can be mixed up. */
@@ -90,7 +91,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
 
         const lines: TextLine[] = [];
         /** Single words, as a line may also have the name of the card. */
-        const cardNumbers: TextLine[] = [];
+        const cardNumbers: NumberPosition[] = [];
         for (const block of scanText(frame).blocks) {
           for (const { lineText, lineFrame, elements } of block.lines) {
             lines.push({
@@ -100,15 +101,11 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
               width: lineFrame.width,
               height: lineFrame.height,
             });
-            for (const { elementText, elementFrame } of elements) {
+            for (const { elementText, elementFrame, elementCornerPoints } of elements) {
               if (!CARD_NUMBER.test(elementText)) continue;
-              cardNumbers.push({
-                text: elementText,
-                x: elementFrame.boundingCenterX,
-                y: elementFrame.boundingCenterY,
-                width: elementFrame.width,
-                height: elementFrame.height,
-              });
+              const center = { x: elementFrame.boundingCenterX, y: elementFrame.boundingCenterY };
+              const position = locateNumber(elementText, center, elementCornerPoints);
+              if (position) cardNumbers.push(position);
             }
           }
         }

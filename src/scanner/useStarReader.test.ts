@@ -2,14 +2,13 @@ import { renderHook } from '@testing-library/react-native';
 
 import { CardCatalog } from '../cards/CardCatalog';
 import type { Card } from '../cards/types';
+import type { StarArea } from './readStarArea';
 import { useStarReader } from './useStarReader';
 
-const mockCountStars = jest.fn();
-jest.mock('./countStars', () => ({ countStars: () => mockCountStars() }));
+jest.mock('./countStars', () => ({ countStars: ([stars]: StarArea) => stars }));
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
-const gabumon = { number: 'BT1-029', name: 'Gabumon' };
-const catalog = new CardCatalog([agumon, gabumon]);
+const catalog = new CardCatalog([agumon]);
 
 type Props = { catalog: CardCatalog | null; card: Card | null; scanCount: number };
 
@@ -19,43 +18,36 @@ async function start(initialProps: Props) {
     ({ catalog, ...detection }: Props) => useStarReader(catalog, detection, onStars),
     { initialProps },
   );
-  const read = (text: string, times = 3) => {
-    for (let i = 0; i < times; i++) result.current(text, []);
+  let now = 10_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  const show = (stars: number, times: number) => {
+    for (let i = 0; i < times; i++) {
+      now += 100;
+      result.current.handleThumbnail(Array(192).fill(0));
+      result.current.handleStarArea('BT1-010', Uint8Array.of(stars));
+    }
   };
-  return { onStars, rerender, read };
+  return { onStars, rerender, show };
 }
 
-beforeEach(() => mockCountStars.mockReset().mockReturnValue(1));
+afterEach(() => jest.restoreAllMocks());
 
-test('reports the stars of every scan once', async () => {
-  const { onStars, rerender, read } = await start({ catalog, card: agumon, scanCount: 1 });
-  read('BT1-O10', 10);
-  expect(onStars.mock.calls).toEqual([[agumon, 1]]);
-  // Nothing is left to find out, so it doesn't look at the picture anymore.
-  expect(mockCountStars).toHaveBeenCalledTimes(3);
-
-  mockCountStars.mockReturnValue(0);
-  await rerender({ catalog, card: agumon, scanCount: 2 });
-  read('BT1-010');
-  expect(onStars.mock.lastCall).toEqual([agumon, 0]);
-});
-
-test('starts again when a card was corrected', async () => {
-  const { onStars, rerender, read } = await start({ catalog, card: agumon, scanCount: 1 });
-  read('BT1-010', 2);
-  await rerender({ catalog, card: gabumon, scanCount: 1 });
-  read('BT1-029', 2);
+test('reports the stars of a card that was seen before it is scanned', async () => {
+  const { onStars, rerender, show } = await start({ catalog, card: null, scanCount: 0 });
+  show(1, 4);
   expect(onStars).not.toHaveBeenCalled();
-  read('BT1-029', 1);
-  expect(onStars.mock.calls).toEqual([[gabumon, 1]]);
+  await rerender({ catalog, card: agumon, scanCount: 1 });
+  expect(onStars.mock.calls).toEqual([[agumon, 1]]);
 });
 
-test('ignores other cards, and everything while no card is scanned', async () => {
-  const { onStars, rerender, read } = await start({ catalog, card: agumon, scanCount: 1 });
-  read('BT1-029');
-  await rerender({ catalog, card: null, scanCount: 1 });
-  read('BT1-010');
-  await rerender({ catalog: null, card: agumon, scanCount: 1 });
-  read('BT1-010');
+test('reports the stars of a card that is scanned already', async () => {
+  const { onStars, show } = await start({ catalog, card: agumon, scanCount: 1 });
+  show(2, 4);
+  expect(onStars.mock.calls).toEqual([[agumon, 2]]);
+});
+
+test('does nothing without a card list', async () => {
+  const { onStars, show } = await start({ catalog: null, card: null, scanCount: 0 });
+  show(1, 4);
   expect(onStars).not.toHaveBeenCalled();
 });
