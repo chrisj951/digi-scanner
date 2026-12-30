@@ -2,16 +2,21 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabIcon } from '../../components/TabIcon';
+import { useLastTab } from '../../components/useLastTab.ts';
 import { isWindowsApp } from '../../platform/isWindowsApp.ts';
 
-/** The app opens with the collections, although their tab is the second one. */
+/** Collections are the default, although their tab is the second one. `useLastTab` can open Cards. */
 export const unstable_settings = { anchor: 'index' };
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const handleTabShown = useLastTab();
   return (
     <Tabs
       backBehavior="initialRoute"
+      screenListeners={({ route }) => ({
+        focus: () => handleTabShown(route.name === 'cards' ? 'cards' : 'index'),
+      })}
       screenOptions={{
         headerStyle: { backgroundColor: '#10141c' },
         headerTintColor: '#ffffff',

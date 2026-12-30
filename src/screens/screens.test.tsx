@@ -21,6 +21,7 @@ const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 let mockShowImages: boolean;
+let mockLastTab: string;
 let mockStars: Stars | null;
 let mockArts: number[];
 let mockDetect: (detection: Detection) => void;
@@ -74,6 +75,8 @@ jest.mock('../collections/collectionStore', () => ({
 jest.mock('../collections/viewSettings', () => ({
   loadShowImages: () => mockShowImages,
   saveShowImages: (showImages: boolean) => (mockShowImages = showImages),
+  loadLastTab: () => mockLastTab,
+  saveLastTab: (tab: string) => (mockLastTab = tab),
 }));
 jest.mock('../collections/clipboard', () => ({ copyText: jest.fn(), readCopiedText: jest.fn() }));
 jest.mock('../collections/shareImage', () => ({ shareImage: jest.fn() }));
@@ -113,6 +116,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   scanCount = 0;
   mockShowImages = false;
+  mockLastTab = 'index';
   mockLoad.mockReturnValue([box1, box2]);
   mockSave.mockReset();
   mockDevice = { id: 'back' };
@@ -1028,6 +1032,26 @@ describe('the cards tab', () => {
     await tab('Cards');
     await testRouter.back();
     expect(screen).toHavePathname('/');
+  });
+
+  test('the app opens on the tab that was last open', async () => {
+    const { unmount } = await open();
+    expect(screen).toHavePathname('/');
+    await tab('Cards');
+    await unmount();
+
+    await open();
+    expect(screen).toHavePathname('/cards');
+    expect(mockLastTab).toBe('cards');
+    await testRouter.back();
+    expect(screen).toHavePathname('/');
+    expect(mockLastTab).toBe('index');
+  });
+
+  test('a link to another screen is not replaced by the last tab', async () => {
+    mockLastTab = 'cards';
+    await open('/collection/box2');
+    expect(screen).toHavePathname('/collection/box2');
   });
 
   test('combines filters with AND and OR', async () => {

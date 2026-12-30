@@ -5,4 +5,3 @@
   - Find out which kind of client works without a client secret, as that must not be committed
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
-- Open the app on the tab the user was last on, Cards or Collections, instead of always on Collections

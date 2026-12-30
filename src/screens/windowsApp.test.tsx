@@ -24,7 +24,11 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockCollections,
   saveCollections: jest.fn(),
 }));
-jest.mock('../collections/viewSettings', () => ({ loadShowImages: () => false }));
+jest.mock('../collections/viewSettings', () => ({
+  loadShowImages: () => false,
+  loadLastTab: () => 'index',
+  saveLastTab: () => {},
+}));
 jest.mock('../collections/shareImage', () => ({ shareImage: jest.fn() }));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),

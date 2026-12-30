@@ -1,4 +1,4 @@
-import { loadShowImages, saveShowImages } from './viewSettings';
+import { loadLastTab, loadShowImages, saveLastTab, saveShowImages } from './viewSettings';
 
 let mockContent: string | null;
 let mockFailWrites: boolean;
@@ -40,10 +40,25 @@ test('remembers the last choice', () => {
   expect(loadShowImages()).toBe(false);
 });
 
-test.each(['{ damaged', '{}'])('shows a list when the settings are unusable: %s', (content) => {
-  mockContent = content;
-  expect(loadShowImages()).toBe(false);
+test('remembers the last tab, separately from the other choice', () => {
+  expect(loadLastTab()).toBe('index');
+  saveShowImages(true);
+  saveLastTab('cards');
+  expect(loadLastTab()).toBe('cards');
+  saveShowImages(false);
+  expect(loadLastTab()).toBe('cards');
+  saveLastTab('index');
+  expect(loadLastTab()).toBe('index');
 });
+
+test.each(['{ damaged', '{}'])(
+  'uses the defaults when the settings are unusable: %s',
+  (content) => {
+    mockContent = content;
+    expect(loadShowImages()).toBe(false);
+    expect(loadLastTab()).toBe('index');
+  },
+);
 
 test('continues when the choice cannot be saved', () => {
   mockFailWrites = true;
