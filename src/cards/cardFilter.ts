@@ -6,8 +6,10 @@ export type DpComparison = 'exactly' | 'at least' | 'at most';
 type Criterion =
   /** Part of the name, or of any effect on the card. */
   | { field: 'name' | 'text'; value: string }
-  /** The whole trait or keyword, as there are both "Beast" and "Holy Beast". */
-  | { field: 'trait' | 'keyword'; value: string }
+  /** The whole trait, as there are both "Beast" and "Holy Beast", or part of one. */
+  | { field: 'trait'; value: string; isPartial?: boolean }
+  /** The whole keyword. */
+  | { field: 'keyword'; value: string }
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
   | { field: 'dp'; value: number; comparison: DpComparison }
@@ -39,7 +41,9 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
 export function describeCondition(condition: Condition): string {
   const value =
     condition.field === 'dp' ? `${condition.comparison} ${condition.value}` : condition.value;
-  return `${condition.isNegated ? 'NOT ' : ''}${FIELD_LABELS[condition.field]}: ${value}`;
+  const isPartial = condition.field === 'trait' && condition.isPartial;
+  const label = `${FIELD_LABELS[condition.field]}${isPartial ? ' contains' : ''}`;
+  return `${condition.isNegated ? 'NOT ' : ''}${label}: ${value}`;
 }
 
 /** Adds a condition to a group, or in a new group if there is none at that index. */
@@ -89,7 +93,9 @@ function meetsCriterion(
         (details.type === 'Dual' && ['Digimon', 'Option'].includes(condition.value))
       );
     case 'trait':
-      return details.traits.includes(condition.value);
+      return condition.isPartial
+        ? details.traits.some((trait) => contains(trait, condition.value))
+        : details.traits.includes(condition.value);
     case 'keyword':
       return details.keywords.includes(condition.value);
     case 'text':

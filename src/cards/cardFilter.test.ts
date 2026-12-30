@@ -58,6 +58,17 @@ test('compares whole traits and keywords', () => {
   expect(matches({ field: 'keyword', value: 'Rush' })).toBe(false);
 });
 
+test('finds part of a trait', () => {
+  const beast: Condition = { field: 'trait', value: 'beast', isPartial: true };
+  const notSeaBeast: Condition = { field: 'trait', value: 'Sea Beast', isNegated: true };
+  const find = (...traits: string[]) =>
+    matchesFilter([[beast, notSeaBeast]], card, { ...details, traits });
+  expect(find('Beast')).toBe(true);
+  expect(find('Beastkin')).toBe(true);
+  expect(find('Sea Beast')).toBe(false);
+  expect(find('Reptile')).toBe(false);
+});
+
 test('finds text in effects and alternate digivolutions', () => {
   expect(matches({ field: 'text', value: '<blocker> gain' })).toBe(true);
   expect(matches({ field: 'text', value: 'koromon' })).toBe(true);

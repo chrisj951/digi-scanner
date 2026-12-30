@@ -59,6 +59,7 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             label="Find a trait"
             names={catalog.traits}
             onPick={(value) => pick({ field, value })}
+            onPickPart={(value) => pick({ field, value, isPartial: true })}
           />
         );
       case 'keyword':
@@ -128,12 +129,19 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
   );
 }
 
-type NamePickerProps = { label: string; names: string[]; onPick: (name: string) => void };
+type NamePickerProps = {
+  label: string;
+  names: string[];
+  onPick: (name: string) => void;
+  /** Offers to pick the typed text itself, for all names that contain it. */
+  onPickPart?: (part: string) => void;
+};
 
 /** Picks one of many names, which can be narrowed down by typing. */
-function NamePicker({ label, names, onPick }: NamePickerProps) {
+function NamePicker({ label, names, onPick, onPickPart }: NamePickerProps) {
   const [query, setQuery] = useState('');
-  const wanted = query.trim().toLowerCase();
+  const part = query.trim();
+  const found = names.filter((name) => name.toLowerCase().includes(part.toLowerCase()));
   return (
     <>
       <TextField
@@ -142,9 +150,12 @@ function NamePicker({ label, names, onPick }: NamePickerProps) {
         value={query}
         onChangeText={setQuery}
       />
+      {onPickPart && part !== '' && found.length > 0 && (
+        <Button label={`All containing “${part}”`} onPress={() => onPickPart(part)} />
+      )}
       <FlatList
         style={styles.names}
-        data={names.filter((name) => name.toLowerCase().includes(wanted))}
+        data={found}
         keyExtractor={(name) => name}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={styles.hint}>There is none with this name.</Text>}
