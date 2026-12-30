@@ -1,26 +1,101 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
+import { findPhotoIds } from '../cards/cardArts';
 import { CardPhoto } from './CardPhoto';
 
-const photo = () => screen.queryByRole('image', { name: 'Image of BT1-010' });
+jest.mock('../cards/cardArts', () => ({ findPhotoIds: jest.fn() }));
 
-test('loads the image of the card', async () => {
-  await render(<CardPhoto card={{ number: 'BT1-010' }} />);
-  expect(photo()).toHaveProp('source', {
-    uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010.png',
+const { scrollTo } = ScrollView.prototype;
+const urlOf = (photoId: string) =>
+  `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`;
+const photo = (name: string) => screen.queryByRole('image', { name: `Image of ${name}` });
+const button = (name: string) => screen.getByRole('button', { name });
+const swipeTo = (index: number) =>
+  fireEvent.scroll(screen.getByTestId('arts'), {
+    nativeEvent: { contentOffset: { x: index * 300, y: 0 } },
   });
+const show = async (stars?: number) => {
+  await render(<CardPhoto card={{ number: 'BT1-010', stars }} />);
+  await fireEvent(screen.getByTestId('arts'), 'layout', {
+    nativeEvent: { layout: { width: 300 } },
+  });
+};
+
+beforeEach(() => {
+  jest.mocked(findPhotoIds).mockReset().mockResolvedValue(['BT1-010']);
+});
+
+test('loads the image of a card with one art', async () => {
+  await show();
+  expect(photo('BT1-010')).toHaveProp('source', { uri: urlOf('BT1-010') });
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 test('explains when there is no image', async () => {
-  await render(<CardPhoto card={{ number: 'BT1-010' }} />);
-  await fireEvent(photo()!, 'error');
-  expect(photo()).toBeNull();
+  await show();
+  await fireEvent(photo('BT1-010')!, 'error');
+  expect(photo('BT1-010')).toBeNull();
   expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
 });
 
-test('shows the alternate art of a card with stars', async () => {
-  await render(<CardPhoto card={{ number: 'BT17-102', stars: 1 }} />);
-  expect(screen.getByLabelText('Image of BT17-102 ★')).toHaveProp('source', {
-    uri: 'https://world.digimoncard.com/images/cardlist/card/BT17-102_P1.png',
+test('shows the alternate art of a card with stars, also if no arts are found', async () => {
+  await show(1);
+  expect(photo('BT1-010 ★')).toHaveProp('source', { uri: urlOf('BT1-010_P1') });
+  expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+});
+
+describe('a card with several arts', () => {
+  beforeEach(() => {
+    jest
+      .mocked(findPhotoIds)
+      .mockResolvedValue(['BT1-010', 'BT1-010_P1', 'BT1-010_P2', 'BT1-010_P3']);
   });
+
+  test('can be swiped through, and loads only the arts next to the one shown', async () => {
+    await show();
+    expect(screen.getByText('Normal art')).toBeOnTheScreen();
+    expect(photo('BT1-010, alternate art 1')).toHaveProp('source', { uri: urlOf('BT1-010_P1') });
+    expect(photo('BT1-010, alternate art 2')).toBeNull();
+    await swipeTo(1);
+    expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+    expect(photo('BT1-010, alternate art 2')).toBeOnTheScreen();
+    await swipeTo(9); // Can't be, but must not break anything.
+    expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+  });
+
+  test('has buttons that go to the previous and next art', async () => {
+    await show();
+    expect(button('Previous art')).toBeDisabled();
+    await fireEvent.press(button('Next art'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 300, animated: true });
+    await swipeTo(3);
+    expect(button('Next art')).toBeDisabled();
+    await fireEvent.press(button('Previous art'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 600, animated: true });
+  });
+
+  test('stays at the opened art when the others are found', async () => {
+    await show(2);
+    expect(screen.getByText('Alternate art 2')).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('arts'), 'contentSizeChange', 1200, 400);
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 600, animated: false });
+    expect(photo('BT1-010, alternate art 1')).toBeOnTheScreen();
+  });
+
+  test('says which art has no image, and still shows the others', async () => {
+    await show();
+    await fireEvent(photo('BT1-010')!, 'error');
+    expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
+    expect(photo('BT1-010, alternate art 1')).toBeOnTheScreen();
+  });
+});
+
+test('ignores arts that are found after the card was closed', async () => {
+  let finish: (photoIds: string[]) => void;
+  jest.mocked(findPhotoIds).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await show();
+  await screen.unmount();
+  await act(async () => finish(['BT1-010', 'BT1-010_P1']));
+  expect(screen.queryByRole('image')).toBeNull();
 });

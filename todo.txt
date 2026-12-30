@@ -6,6 +6,5 @@
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
 - Let the user pick an alternate art when adding a card by name
-- When viewing a card, let the user swipe the image to go between the normal and alternate arts
 - Add by hand which cards have more than 2 colors, and which colors those are, as the card API we use leaves out the third color and beyond
 - Show a tiny card image in each row when adding a card by name, without making the rows any taller

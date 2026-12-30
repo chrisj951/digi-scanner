@@ -13,8 +13,13 @@ export const CARD_PHOTO_ASPECT_RATIO = 430 / 600;
  */
 export function photoIdOf({ number, stars = 0 }: Pick<Card, 'number' | 'stars'>): string {
   if (stars === 0) return number;
-  if (stars === 'SP') return `${number}_P${exceptionOf(spPhotos, number) ?? 2}`;
-  return `${number}_P${(stars === 1 && exceptionOf(oneStarPhotos, number)) || stars}`;
+  if (stars === 'SP') return alternatePhotoId(number, exceptionOf(spPhotos, number) ?? 2);
+  return alternatePhotoId(number, (stars === 1 && exceptionOf(oneStarPhotos, number)) || stars);
+}
+
+/** What the official card list calls the image of an alternate art, counted from 1. */
+export function alternatePhotoId(number: string, art: number): string {
+  return `${number}_P${art}`;
 }
 
 function exceptionOf(photos: Record<string, number>, number: string): number | undefined {
