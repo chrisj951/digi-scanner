@@ -20,9 +20,11 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => ({ status: 'loading' }) }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
-  loadCardPhoto: async (photoId: string) => `https://cards.test/${photoId}.png`,
+  findLoadedPhoto: () => undefined,
+  loadCardPhoto: async (photoId: string) => ({ url: `https://cards.test/${photoId}.png` }),
 }));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),

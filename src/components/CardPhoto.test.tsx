@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { Image, ScrollView } from 'react-native';
 
 import { findArts } from '../cards/cardArts';
 import { officialPhotos } from '../cards/officialPhotos';
+import { loadCardPhoto } from '../cards/preloadCardPhotos';
 import { PHOTO_SOURCES } from '../cards/sourceOrder';
 import { CardPhoto } from './CardPhoto';
 
@@ -35,6 +36,17 @@ test('loads the image of a card with one art', async () => {
   expect(screen.getByText('Normal art')).toBeOnTheScreen();
   expect(button('Previous art')).toBeDisabled();
   expect(button('Next art')).toBeDisabled();
+});
+
+test('fades in the image only if it was not loaded before', async () => {
+  await show();
+  expect(photo('BT1-010')!.props.fadeDuration).toBeUndefined();
+  await screen.unmount();
+
+  jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
+  await loadCardPhoto('BT1-010');
+  await show();
+  expect(photo('BT1-010')).toHaveProp('fadeDuration', 0);
 });
 
 test('has disabled buttons while the arts are loading', async () => {

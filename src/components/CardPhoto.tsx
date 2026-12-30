@@ -3,6 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } fr
 
 import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import { cardPhotoUrls } from '../cards/photoSources.ts';
+import { findLoadedPhoto } from '../cards/preloadCardPhotos.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardArts } from '../cards/useCardArts.ts';
 import { Button } from './Button';
@@ -40,7 +41,11 @@ export function CardPhoto({ card, swap }: Props) {
   );
 
   function renderPhoto(art: number, index: number) {
-    const url = cardPhotoUrls(artPhotoId(number, art)).find((url) => !failedUrls.includes(url));
+    const photoId = artPhotoId(number, art);
+    const loadedUrl = findLoadedPhoto(photoId)?.url;
+    // Better sources that don't have the image were already tried for the loaded one.
+    const urls = loadedUrl ? [loadedUrl, ...cardPhotoUrls(photoId)] : cardPhotoUrls(photoId);
+    const url = urls.find((url) => !failedUrls.includes(url));
     // Some sources are only asked while looking for the arts.
     if (!url) return isLoading ? null : failure;
     // The others are loaded once they are a swipe away.
@@ -55,6 +60,8 @@ export function CardPhoto({ card, swap }: Props) {
         accessibilityLabel={`Image of ${name}`}
         source={{ uri: url }}
         resizeMode="contain"
+        // Only new images fade in.
+        fadeDuration={loadedUrl === url ? 0 : undefined}
         onError={() => setFailedUrls((failed) => [...failed, url])}
         style={styles.photo}
       />

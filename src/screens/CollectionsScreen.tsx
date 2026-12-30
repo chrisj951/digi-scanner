@@ -1,7 +1,10 @@
 import { Tabs, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { photoIdOf } from '../cards/cardPhoto.ts';
+import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
+import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection } from '../collections/collection.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -18,9 +21,24 @@ import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { useDrive } from '../drive/DriveProvider';
 import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
+/** About as many cards as the Cards tab shows at first on a phone. */
+const PREPARED_CARDS = 12;
+
+/** Loads the card list and the first images of the Cards tab, so that it opens without a wait. */
+function usePreparedCardsTab() {
+  const catalogState = useCardCatalog();
+  const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
+  useEffect(() => {
+    if (!catalog) return;
+    const newest = catalog.findAll(() => true).slice(0, PREPARED_CARDS);
+    preloadCardPhotos(newest.map(photoIdOf));
+  }, [catalog]);
+}
+
 /** Lists all collections, or while searching, which of them contain a card. */
 export function CollectionsScreen() {
   const router = useRouter();
+  usePreparedCardsTab();
   const [query, setQuery] = useState('');
   const isSearching = query.trim() !== '';
 

@@ -64,8 +64,10 @@ jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogS
 jest.mock('../cards/cardArts', () => ({ findArts: async () => mockArts }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
-  loadCardPhoto: async (photoId: string) =>
-    `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`,
+  findLoadedPhoto: () => undefined,
+  loadCardPhoto: async (photoId: string) => ({
+    url: `https://world.digimoncard.com/images/cardlist/card/${photoId}.png`,
+  }),
 }));
 jest.mock('../cards/cardStore', () => ({ readSavedCards: jest.fn(), refreshCards: jest.fn() }));
 jest.mock('../collections/collectionStore', () => ({
@@ -409,9 +411,15 @@ describe('a collection', () => {
   });
 });
 
+test('loads the first images of the Cards tab before it is opened', async () => {
+  await open();
+  expect(preloadCardPhotos).toHaveBeenCalledTimes(1);
+  const [photoIds] = jest.mocked(preloadCardPhotos).mock.lastCall!;
+  expect(photoIds.slice(0, 2)).toEqual(['BT1-029', 'BT1-010']);
+});
+
 test('opening a collection loads the images of its cards, also of new ones', async () => {
   await open();
-  expect(preloadCardPhotos).not.toHaveBeenCalled();
   await press(/Box 2.*1 card/);
   expect(preloadCardPhotos).toHaveBeenLastCalledWith(['BT1-029']);
   await press('Scan cards');

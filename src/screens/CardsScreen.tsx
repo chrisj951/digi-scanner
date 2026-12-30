@@ -59,6 +59,7 @@ function CardBrowser({ catalog }: { catalog: CardCatalog }) {
       <FlatList
         key={columns} // The number of columns can't change.
         numColumns={columns}
+        initialNumToRender={4} // Rows that fit on a phone. More would hold up the first ones.
         data={cards}
         keyExtractor={({ number }) => number}
         contentContainerStyle={styles.list}

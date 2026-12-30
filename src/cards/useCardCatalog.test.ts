@@ -1,18 +1,27 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { loadCards, onCardsRefreshed } from './cardStore';
+import * as cardStore from './cardStore';
 import { useCardCatalog } from './useCardCatalog';
 
-jest.mock('./cardStore', () => ({
-  loadCards: jest.fn(),
-  onCardsRefreshed: jest.fn(() => () => {}),
-}));
+jest.mock('./cardStore', () => {
+  const listeners = new Set<() => void>();
+  return {
+    loadCards: jest.fn(),
+    onCardsRefreshed: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tellListeners: () => listeners.forEach((listener) => listener()),
+  };
+});
 
-const loadCardsMock = jest.mocked(loadCards);
+const loadCardsMock = jest.mocked(cardStore.loadCards);
+const { tellListeners } = cardStore as unknown as { tellListeners: () => void };
 const cards = [{ number: 'BT1-010', name: 'Agumon' }];
 let warn: jest.SpyInstance;
 
 beforeEach(() => {
+  tellListeners(); // Forgets the list of the last test.
   loadCardsMock.mockReset();
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -55,6 +64,16 @@ test('can retry after an error', async () => {
   expect(loadCardsMock).toHaveBeenCalledTimes(2);
 });
 
+test('shares the list between screens', async () => {
+  loadCardsMock.mockResolvedValueOnce(cards);
+  const first = await renderHook(() => useCardCatalog());
+  await waitFor(() => expect(first.result.current.status).toBe('ready'));
+  const statuses: string[] = [];
+  await renderHook(() => statuses.push(useCardCatalog().status));
+  expect(statuses[0]).toBe('ready');
+  expect(loadCardsMock).toHaveBeenCalledTimes(1);
+});
+
 test('loads the list again after a refresh', async () => {
   loadCardsMock
     .mockResolvedValueOnce(cards)
@@ -62,7 +81,7 @@ test('loads the list again after a refresh', async () => {
   const { result } = await renderHook(() => useCardCatalog());
   const size = () => result.current.status === 'ready' && result.current.catalog.size;
   await waitFor(() => expect(size()).toBe(1));
-  await act(async () => jest.mocked(onCardsRefreshed).mock.lastCall![0]());
+  await act(async () => tellListeners());
   await waitFor(() => expect(size()).toBe(2));
 });
 

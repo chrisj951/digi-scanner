@@ -5,3 +5,4 @@
   - Find out which kind of client works without a client secret, as that must not be committed
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
+- Swipe a collection or deck in the list to delete it, still asking first as it exists only on the phone

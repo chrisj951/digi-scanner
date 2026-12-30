@@ -1,12 +1,13 @@
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 
 import { officialPhotos } from './officialPhotos';
 import { cardPhotoUrls } from './photoSources';
-import { loadCardPhoto, preloadCardPhotos } from './preloadCardPhotos';
+import { findLoadedPhoto, loadCardPhoto, preloadCardPhotos } from './preloadCardPhotos';
 import { PHOTO_SOURCES } from './sourceOrder';
 
 PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
 const cardPhotoUrl = (photoId: string) => cardPhotoUrls(photoId)[0];
+const downloaded = (url: string) => ({ url, wasCached: false });
 let finish: { resolve: (loaded: boolean) => void; reject: (error: Error) => void }[];
 const prefetch = jest.spyOn(Image, 'prefetch');
 
@@ -44,8 +45,9 @@ test('copies of a card share one download, also once it is loaded', async () => 
   preloadCardPhotos(['B-01']);
   const copies = [1, 2, 3, 4].map(() => loadCardPhoto('B-01'));
   finish[0].resolve(true);
-  expect(await Promise.all(copies)).toEqual(Array(4).fill(cardPhotoUrl('B-01')));
-  expect(await loadCardPhoto('B-01')).toBe(cardPhotoUrl('B-01'));
+  expect(await Promise.all(copies)).toEqual(Array(4).fill(downloaded(cardPhotoUrl('B-01'))));
+  expect(await loadCardPhoto('B-01')).toEqual(downloaded(cardPhotoUrl('B-01')));
+  expect(findLoadedPhoto('B-01')).toEqual(downloaded(cardPhotoUrl('B-01')));
   expect(prefetch).toHaveBeenCalledTimes(1);
 });
 
@@ -70,7 +72,7 @@ test('tries again after a failure, without holding up other images', async () =>
   await wait(2_000);
   expect(loaded()).toEqual(['D-01', 'D-02', 'D-01'].map(cardPhotoUrl));
   finish[2].resolve(true);
-  expect(await photo).toBe(cardPhotoUrl('D-01'));
+  expect(await photo).toEqual(downloaded(cardPhotoUrl('D-01')));
 });
 
 describe('with a second source', () => {
@@ -94,7 +96,7 @@ describe('with a second source', () => {
   test('falls back to it, and tells which one had the image', async () => {
     const photo = loadCardPhoto('F-01');
     await wait();
-    expect(await photo).toBe(second('F-01'));
+    expect(await photo).toEqual(downloaded(second('F-01')));
     expect(loaded()).toEqual([cardPhotoUrl('F-01'), second('F-01')]);
   });
 
@@ -111,6 +113,76 @@ describe('with a second source', () => {
     await wait(12_000);
     expect(await photo).toBeNull();
     expect(fromSecond()).toEqual([]);
+  });
+});
+
+describe('on Android', () => {
+  const queryCache = jest.spyOn(Image, 'queryCache');
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    queryCache.mockReset();
+  });
+  afterEach(() => void jest.replaceProperty(Platform, 'OS', 'ios'));
+
+  test('images in the cache do not wait for downloads, and are looked up at once', async () => {
+    const inCache = ['G-05', 'G-06'];
+    queryCache.mockResolvedValue(
+      Object.fromEntries(inCache.map((id) => [cardPhotoUrl(id), 'disk' as const])),
+    );
+    preloadCardPhotos(['G-01', 'G-02', 'G-03', 'G-04', ...inCache]);
+    expect(findLoadedPhoto('G-06')).toBeUndefined();
+    await wait();
+    for (const id of inCache) {
+      expect(findLoadedPhoto(id)).toEqual({ url: cardPhotoUrl(id), wasCached: true });
+    }
+    expect(queryCache).toHaveBeenCalledTimes(1);
+    expect(loaded()).toEqual(['G-01', 'G-02', 'G-03', 'G-04'].map(cardPhotoUrl));
+    finish.forEach(({ resolve }) => resolve(true));
+    await wait();
+  });
+
+  test('shows a worse image from the cache while better ones are tried', async () => {
+    const better = (photoId: string) => `https://better.test/${photoId}`;
+    PHOTO_SOURCES.unshift({ urlOf: better, findArts: async () => [] });
+    queryCache.mockResolvedValue({ [cardPhotoUrls('K-01')[1]]: 'disk' });
+    preloadCardPhotos(['K-01', 'K-02']);
+    await wait();
+    expect(findLoadedPhoto('K-01')).toEqual({ url: cardPhotoUrls('K-01')[1], wasCached: true });
+    expect(loaded()).toEqual([better('K-02'), better('K-01')]);
+    finish.forEach(({ resolve }) => resolve(true));
+    await wait();
+    expect(findLoadedPhoto('K-01')).toEqual(downloaded(better('K-01')));
+    PHOTO_SOURCES.shift();
+  });
+
+  test('leaves out images that started loading in the meantime', async () => {
+    let answer: (cached: Record<string, 'disk'>) => void = () => {};
+    queryCache.mockResolvedValueOnce({});
+    preloadCardPhotos(['H-01']);
+    await wait();
+    queryCache.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    preloadCardPhotos(['H-02']);
+    finish[0].resolve(true);
+    await wait();
+    expect(loaded()).toEqual(['H-01', 'H-02'].map(cardPhotoUrl));
+    answer({ [cardPhotoUrl('H-02')]: 'disk' });
+    await wait();
+    expect(findLoadedPhoto('H-02')).toBeUndefined();
+    finish[1].resolve(true);
+    await wait();
+    expect(findLoadedPhoto('H-02')).toEqual(downloaded(cardPhotoUrl('H-02')));
+  });
+
+  test('downloads images if the cache can not be read', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    queryCache.mockRejectedValue(new Error('Broken'));
+    preloadCardPhotos(['J-01']);
+    await wait();
+    expect(loaded()).toEqual([cardPhotoUrl('J-01')]);
+    finish[0].resolve(true);
+    await wait();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

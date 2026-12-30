@@ -17,6 +17,7 @@ jest.mock('../cards/useCardCatalog', () => ({
 jest.mock('../cards/cardArts', () => ({ findArts: async () => [0] }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
+  findLoadedPhoto: () => undefined,
   loadCardPhoto: async () => null,
 }));
 jest.mock('../cards/cardStore', () => ({ readSavedCards: async () => null }));

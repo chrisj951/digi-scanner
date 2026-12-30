@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 
-import { loadCardPhoto } from '../cards/preloadCardPhotos.ts';
+import { findLoadedPhoto, loadCardPhoto, type LoadedPhoto } from '../cards/preloadCardPhotos.ts';
 
 const MAX_FAILURES = 3;
 
@@ -12,33 +12,37 @@ type Props = {
   onSettled?: () => void;
 };
 
-/** The image of a card in a grid. Shows nothing until it is downloaded, once for all copies. */
+/** The image of a card in a grid. Shows nothing until it is loaded, once for all copies. */
 export function TilePhoto({ photoId, onSettled }: Props) {
-  const [url, setUrl] = useState<string | null>(null);
+  // Without this, images that were shown before would be gone for a moment.
+  const [loadedBefore] = useState(() => findLoadedPhoto(photoId));
+  const [photo, setPhoto] = useState<LoadedPhoto | null>(loadedBefore ?? null);
   const [failures, setFailures] = useState(0);
 
-  const finishLoading = useEffectEvent((loadedUrl: string | null) => {
-    setUrl(loadedUrl);
-    if (!loadedUrl) onSettled?.();
+  const finishLoading = useEffectEvent((loaded: LoadedPhoto | null) => {
+    setPhoto(loaded);
+    if (!loaded) onSettled?.();
   });
   useEffect(() => {
+    if (loadedBefore) return;
     let isShown = true;
-    void loadCardPhoto(photoId).then((loadedUrl) => {
-      if (isShown) finishLoading(loadedUrl);
+    void loadCardPhoto(photoId).then((loaded) => {
+      if (isShown) finishLoading(loaded);
     });
     return () => {
       isShown = false;
     };
-  }, [photoId]);
+  }, [photoId, loadedBefore]);
 
-  if (!url || failures === MAX_FAILURES) return null;
+  if (!photo || failures === MAX_FAILURES) return null;
   return (
     <Image
       key={failures} // A new image, as one that failed does not try again.
-      source={{ uri: url }}
+      source={{ uri: photo.url }}
       resizeMode="cover"
-      // Otherwise it is still see-through when it counts as loaded.
-      fadeDuration={onSettled ? 0 : undefined}
+      // Only new images fade in. With `onSettled`, none do, as they would still be see-through when
+      // they count as loaded.
+      fadeDuration={onSettled || loadedBefore || photo.wasCached ? 0 : undefined}
       onLoad={onSettled}
       onError={() => {
         setFailures(failures + 1);
