@@ -1051,7 +1051,6 @@ describe('the cards tab', () => {
   test.each([
     ['Name', 'Part of the name', 'PATA', ['Patamon']],
     ['Text', 'Part of the text', 'gain 1', ['Patamon']],
-    ['Set number', 'Set or card number', 'BT1-029', ['Gabumon']],
   ])('filters by %s', async (field, label, value, found) => {
     await open('/cards');
     await press('Add filter');
@@ -1062,6 +1061,23 @@ describe('the cards tab', () => {
     await fireEvent.changeText(screen.getByLabelText(label), value);
     await press('Add');
     expect(shown()).toEqual(found);
+  });
+
+  test('filters by a set from the list of all of them', async () => {
+    const promo = { number: 'P-021', name: 'A New World' };
+    mockCatalogState = {
+      status: 'ready',
+      catalog: new CardCatalog([agumon, gabumon, promo]),
+    };
+    await open('/cards');
+    await press('Add filter');
+    await press('Set number');
+    expect(button('P')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Find a set number'), 'bt');
+    expect(screen.queryByRole('button', { name: 'P' })).toBeNull();
+    await press('BT1');
+    expect(button('Remove filter Set number: BT1')).toBeOnTheScreen();
+    expect(shown()).toEqual(['Agumon', 'Gabumon']);
   });
 
   test('filters by DP and card type', async () => {

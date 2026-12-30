@@ -93,11 +93,11 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
         );
       case 'set':
         return (
-          <TextCondition
+          <NamePicker
             key={field}
-            label="Set or card number"
-            placeholder="For example BT1 or BT1-010"
-            onSubmit={(value) => pick({ field, value })}
+            label="Find a set number"
+            names={catalog.sets}
+            onPick={(value) => pick({ field, value })}
           />
         );
     }

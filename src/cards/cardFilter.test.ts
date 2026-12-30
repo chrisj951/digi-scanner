@@ -101,18 +101,12 @@ test('counts dual cards as both of their types', () => {
   expect(matches({ field: 'type', value: 'Tamer' }, { type: 'Dual' })).toBe(false);
 });
 
-test.each([
-  ['BT1', true],
-  ['bt-01', true],
-  ['bt', true],
-  ['BT1-010', true],
-  ['BT1-0', true],
-  ['bt1010', true],
-  ['B', false],
-  ['BT10', false],
-  ['BT1-02', false],
-])('understands the set number %s', (value, isMatch) => {
-  expect(matches({ field: 'set', value })).toBe(isMatch);
+test('compares whole sets, also for cards without details', () => {
+  const isInSet = (value: string, number: string) =>
+    matchesFilter([[{ field: 'set', value }]], { ...card, number });
+  expect(isInSet('BT1', 'BT1-010')).toBe(true);
+  expect(isInSet('BT1', 'BT10-010')).toBe(false);
+  expect(isInSet('BT10', 'BT1-010')).toBe(false);
 });
 
 test('finds cards without details only by what is known', () => {

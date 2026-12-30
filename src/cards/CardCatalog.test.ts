@@ -43,6 +43,12 @@ test('searches by part of a name or number, sorted by name and number', () => {
   expect(search(' ')).toEqual([]);
 });
 
+test('lists the sets of all cards in the order of their numbers', () => {
+  const numbers = ['ST1-03', 'BT10-040', 'P-021', 'BT2-001', 'BT1-010', 'BT1-029'];
+  const { sets } = new CardCatalog(numbers.map((number) => ({ number, name: 'Agumon' })));
+  expect(sets).toEqual(['BT1', 'BT2', 'BT10', 'P', 'ST1']);
+});
+
 test('finds a card number among other card text', () => {
   expect(numbersIn('Lv.3 Rookie\nReptile\nBT1-010 R\n2000 DP')).toEqual(['BT1-010']);
 });

@@ -1,3 +1,4 @@
+import { setOf } from './cardNumber.ts';
 import type { Card, CardColor, CardDetails, CardType } from './types.ts';
 
 export type DpComparison = 'exactly' | 'at least' | 'at most';
@@ -13,7 +14,7 @@ type Criterion =
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
   | { field: 'dp'; value: number; comparison: DpComparison }
-  /** A set such as "BT1", or a card number or the start of one. */
+  /** A whole set, such as "BT1". */
   | { field: 'set'; value: string };
 
 /** What a card has to be or have, or must not when negated. */
@@ -81,7 +82,7 @@ function meetsCriterion(
   details?: CardDetails,
 ): boolean | undefined {
   if (condition.field === 'name') return contains(card.name, condition.value);
-  if (condition.field === 'set') return isInSet(card.number, condition.value);
+  if (condition.field === 'set') return setOf(card.number) === condition.value;
   if (!details) return undefined;
   switch (condition.field) {
     case 'color':
@@ -121,19 +122,4 @@ function contains(text: string, part: string): boolean {
 /** Ignores case and extra spaces, and that cards use wide angle brackets that keyboards lack. */
 function simplify(text: string): string {
   return text.toLowerCase().replace(/＜/g, '<').replace(/＞/g, '>').replace(/\s+/g, ' ').trim();
-}
-
-/** "BT1" is a whole set and must not find BT10, while "BT" stands for all of them. */
-function isInSet(cardNumber: string, value: string): boolean {
-  const wanted = value.trim().toUpperCase();
-  const set = cardNumber.split('-')[0];
-  // Some write sets as "BT-01", which can also be the start of a number, such as "P-01".
-  if (wanted.includes('-') && cardNumber.startsWith(wanted)) return true;
-  const code = wanted.replace(/[^A-Z0-9]/g, '');
-  const withoutZeros = (text: string) => text.replace(/^([A-Z]+)0+(?=\d)/, '$1');
-  return (
-    withoutZeros(code) === withoutZeros(set) ||
-    code === set.replace(/\d+$/, '') ||
-    code === cardNumber.replace('-', '')
-  );
 }

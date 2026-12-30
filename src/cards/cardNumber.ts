@@ -38,3 +38,8 @@ export function extractLookupKeys(text: string): string[] {
   }
   return [...keys];
 }
+
+/** The set that a card is from, such as "BT1" for "BT1-010". */
+export function setOf(cardNumber: string): string {
+  return cardNumber.split('-')[0];
+}

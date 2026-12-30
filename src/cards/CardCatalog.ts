@@ -1,4 +1,4 @@
-import { extractLookupKeys, toLookupKey } from './cardNumber.ts';
+import { extractLookupKeys, setOf, toLookupKey } from './cardNumber.ts';
 import { createCardMatcher } from './cardSearch.ts';
 import type { Card, CardDetails, ListedCard } from './types.ts';
 
@@ -45,6 +45,15 @@ export class CardCatalog {
   /** Every keyword that is named on a card, sorted. */
   get keywords(): string[] {
     return this.listAll(({ keywords }) => keywords);
+  }
+
+  /** Every set that a card is from, sorted so that BT2 comes before BT10. */
+  get sets(): string[] {
+    const sortKey = (set: string) => set.replace(/\d+/, (digits) => digits.padStart(4, '0'));
+    const compare = (a: string, b: string) => Number(a > b) - Number(a < b);
+    return [...new Set(this.cards.map((card) => setOf(card.number)))].sort((a, b) =>
+      compare(sortKey(a), sortKey(b)),
+    );
   }
 
   private listAll(read: (details: CardDetails) => string[]): string[] {
