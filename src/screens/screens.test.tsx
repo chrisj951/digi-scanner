@@ -573,10 +573,10 @@ describe('swapping the art', () => {
       expect(button(other)).toBeOnTheScreen();
     }
     await press('Show 2 of Red Memory Boost!, P-035');
-    expect(button('Use this art for all 2 copies')).toBeDisabled();
+    expect(button('Use this art for all copies (2)')).toBeDisabled();
     await swipeTo(1);
-    await press('Use this art for all 2 copies');
-    expect(button('Use this art for all 2 copies')).toBeDisabled();
+    await press('Use this art for all copies (2)');
+    expect(button('Use this art for all copies (2)')).toBeDisabled();
     expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 2, 1]);
     await act(async () => testRouter.back());
     expect(button('Show 3 of Red Memory Boost!, P-035, alternate art 1')).toBeOnTheScreen();
@@ -594,15 +594,17 @@ describe('swapping the art', () => {
     await press('Use this art for 1 copy');
     expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, undefined, 1]);
     // The others are still there to be swapped, but not the one that was.
-    expect(button('Use this art for all 2 copies')).toBeEnabled();
+    expect(button('Use this art for all copies (2)')).toBeEnabled();
     await swipeTo(2);
     await press('Use this art for 1 copy');
     expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, 2, 1]);
-    expect(screen.queryByRole('button', { name: 'Use this art for 1 copy' })).toBeNull();
+    // Both buttons stay, even for the last copy.
+    expect(button('Use this art for all copies (1)')).toBeEnabled();
     await swipeTo(3);
-    await press('Use this art');
+    await press('Use this art for 1 copy');
     expect(savedScans().map(({ card }) => card.art)).toEqual([4, 2, 1]);
-    expect(button('Use this art')).toBeDisabled();
+    expect(button('Use this art for all copies (1)')).toBeDisabled();
+    expect(button('Use this art for 1 copy')).toBeDisabled();
   });
 
   test('is disabled for a card without alternate arts', async () => {

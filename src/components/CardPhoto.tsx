@@ -116,9 +116,9 @@ export function CardPhoto({ card, swaps = [] }: Props) {
           onPress={() => scrollTo(shownIndex + 1, true)}
         />
       </View>
-      {swaps.map(({ label, onSwap }) => (
+      {swaps.map(({ label, onSwap }, index) => (
         <Button
-          key={label}
+          key={index} // The label can have a count that changes.
           label={label}
           variant="secondary"
           disabled={shownArt === cardArt}

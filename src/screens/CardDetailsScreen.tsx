@@ -50,16 +50,17 @@ export function CardDetailsScreen() {
     onSwap: (art: number) =>
       change(collectionId!, { type: 'artSwapped', scanIds: swapped.map(({ id }) => id), art }),
   });
-  const swaps =
-    scans.length > 1
-      ? [
-          swapTo(`Use this art for all ${scans.length} copies`, scans),
-          // The last one, so that the others stay on screen.
-          swapTo('Use this art for 1 copy', scans.slice(-1)),
-        ]
-      : scans.length === 1
-        ? [swapTo('Use this art', scans)]
-        : [];
+  let swaps: ReturnType<typeof swapTo>[] = [];
+  if (collection?.isDeck && scans.length > 0) {
+    // Both are there for a single copy too, so that they don't merge once the others are swapped.
+    swaps = [
+      swapTo(`Use this art for all copies (${scans.length})`, scans),
+      // The last one, so that the others stay on screen.
+      swapTo('Use this art for 1 copy', scans.slice(-1)),
+    ];
+  } else if (scans.length > 0) {
+    swaps = [swapTo('Use this art', scans)];
+  }
 
   function renderContent() {
     if (catalogState.status === 'loading') return <Notice message="Loading card list…" />;
