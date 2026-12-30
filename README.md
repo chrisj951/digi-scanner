@@ -39,7 +39,9 @@ You need Node.js LTS, JDK 17 and the Android SDK (installed through Android Stud
    npm run android
    ```
 
-After that, `npm start` is enough. Build again when native dependencies, `app.json` or `plugins/` change. Expo generates the `android/` and `ios/` folders, so don't edit them.
+After that, run `npm start` and open **Digi Scanner Dev** on the phone. Don't press `a` in the terminal: that opens the release app if it is installed. Build again when native dependencies, `app.json` or `plugins/` change. Expo generates the `android/` and `ios/` folders, so don't edit them. After changing `app.json` or `plugins/`, run `npx expo prebuild --platform android` before building.
+
+To use the app without your computer, install the release build with `npm run android:release`. It is a separate app called **Digi Scanner**, with its own collections, so both can be installed at the same time. Run the command again to update it; its collections stay.
 
 If the phone can't reach your computer over Wi-Fi, connect it by USB, run `adb reverse tcp:8081 tcp:8081` and add `REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1` to `.env.local`.
 
@@ -171,13 +173,13 @@ With **Save changes automatically** on, changed collections are saved after five
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
 2. Under **Google Auth Platform**, set up the app with an **External** audience. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`.
-3. Under **Clients**, create an **Android** client with package name `com.chrisj951.digimoncardscanner` and the SHA-1 fingerprint of your signing key. For development builds, this prints it:
+3. Under **Clients**, create an **Android** client with package name `com.chrisj951.digimoncardscanner` and the SHA-1 fingerprint of your signing key. Create a second one with package name `com.chrisj951.digimoncardscanner.dev` and the same fingerprint for the development app. This prints the fingerprint:
 
    ```sh
    keytool -list -v -keystore android/app/debug.keystore -storepass android -alias androiddebugkey
    ```
 
-   A release build is signed with another key and needs its own Android client.
+   Release builds are signed with this debug key too. If you sign them with another key, use its fingerprint for the first client. Android can't update an installed app to a build with another key.
 
 4. Also create a **Web application** client. Copy `.env.example` to `.env.local`, or add its line to the `.env.local` you have, and fill in this client's ID. Then reload the app. The ID is not a secret, but the client secret that Google shows next to it is: the app doesn't need it, so don't put it anywhere in this project.
 5. While the app is in **Testing**, only the test users you add can connect, and they have to reconnect every 7 days. **Publish app** under **Audience** lifts both limits.
