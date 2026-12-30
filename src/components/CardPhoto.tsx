@@ -16,12 +16,13 @@ type Props = {
 
 /**
  * An image of a card, loaded from the internet. Swiping goes to the other arts of the card, once
- * those are found. The buttons do the same, as a mouse can't swipe.
+ * those are found. The buttons do the same, as a mouse can't swipe. They are always there, so that
+ * finding arts doesn't move what is below them.
  */
 export function CardPhoto({ card, swap }: Props) {
   const { number } = card;
   const cardArt = artOf(card);
-  const [foundArts, setFoundArts] = useState<number[]>([]);
+  const [foundArts, setFoundArts] = useState<number[]>();
   const [shownArt, setShownArt] = useState(cardArt);
   const [failedArts, setFailedArts] = useState<number[]>([]);
   const [width, setWidth] = useState(0);
@@ -38,7 +39,7 @@ export function CardPhoto({ card, swap }: Props) {
   }, [number]);
 
   // The card's own art may not be found, such as when offline.
-  const arts = [...new Set([...foundArts, cardArt])].sort((a, b) => a - b);
+  const arts = [...new Set([...(foundArts ?? []), cardArt])].sort((a, b) => a - b);
   const shownIndex = arts.indexOf(shownArt);
   const scrollTo = (index: number, animated: boolean) =>
     pages.current?.scrollTo({ x: index * width, animated });
@@ -48,7 +49,6 @@ export function CardPhoto({ card, swap }: Props) {
       No image to show. You may be offline, or there is none for this card yet.
     </Text>
   );
-  if (arts.length === 1 && failedArts.includes(cardArt)) return failure;
 
   function renderPhoto(art: number, index: number) {
     if (failedArts.includes(art)) return failure;
@@ -94,27 +94,24 @@ export function CardPhoto({ card, swap }: Props) {
           </View>
         ))}
       </ScrollView>
-      {arts.length > 1 && (
-        <View style={styles.controls}>
-          <StepButton
-            symbol="‹"
-            label="Previous art"
-            disabled={shownIndex === 0}
-            onPress={() => scrollTo(shownIndex - 1, true)}
-          />
-          <Text accessibilityLiveRegion="polite" style={styles.art}>
-            {nameOfArt(shownArt)}
-          </Text>
-          <StepButton
-            symbol="›"
-            label="Next art"
-            disabled={shownIndex === arts.length - 1}
-            onPress={() => scrollTo(shownIndex + 1, true)}
-          />
-        </View>
-      )}
-      {swap && arts.length > 1 && (
-        // Stays in place when there is nothing to swap, so that swiping doesn't move the text below.
+      <View style={styles.controls}>
+        <StepButton
+          symbol="‹"
+          label="Previous art"
+          disabled={shownIndex === 0}
+          onPress={() => scrollTo(shownIndex - 1, true)}
+        />
+        <Text accessibilityLiveRegion="polite" style={styles.art}>
+          {foundArts ? nameOfArt(shownArt) : 'Loading'}
+        </Text>
+        <StepButton
+          symbol="›"
+          label="Next art"
+          disabled={shownIndex === arts.length - 1}
+          onPress={() => scrollTo(shownIndex + 1, true)}
+        />
+      </View>
+      {swap && (
         <Button
           label={swap.label}
           variant="secondary"
@@ -137,7 +134,7 @@ const styles = StyleSheet.create({
   },
   page: { height: '100%', justifyContent: 'center' },
   photo: { width: '100%', height: '100%', borderRadius: 16 },
-  message: { color: '#b8c0cc', fontSize: 16, marginBottom: 16 },
+  message: { color: '#b8c0cc', fontSize: 16, padding: 16, textAlign: 'center' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   art: { color: '#ffffff', fontSize: 16 },
 });

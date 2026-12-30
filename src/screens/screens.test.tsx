@@ -547,6 +547,14 @@ describe('swapping the art', () => {
     expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 1]);
   });
 
+  test('is disabled for a card without alternate arts', async () => {
+    mockArts = [0];
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', boost)]);
+    await open('/collection/box');
+    await press('Show card 1, Red Memory Boost!, P-035');
+    expect(button('Use this art')).toBeDisabled();
+  });
+
   test('is not offered for a card that was not opened from a collection', async () => {
     mockArts = [0, 1];
     await open('/card/BT1-010');

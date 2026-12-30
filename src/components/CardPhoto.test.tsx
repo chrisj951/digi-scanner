@@ -29,7 +29,25 @@ beforeEach(() => {
 test('loads the image of a card with one art', async () => {
   await show();
   expect(photo('BT1-010')).toHaveProp('source', { uri: urlOf('BT1-010') });
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText('Normal art')).toBeOnTheScreen();
+  expect(button('Previous art')).toBeDisabled();
+  expect(button('Next art')).toBeDisabled();
+});
+
+test('has disabled buttons while the arts are loading', async () => {
+  let finish: (arts: number[]) => void;
+  jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const swap = { label: 'Use this art', onSwap: jest.fn() };
+  await render(<CardPhoto card={{ number: 'BT1-010', stars: 1 }} swap={swap} />);
+  expect(screen.getByText('Loading')).toBeOnTheScreen();
+  expect(screen.queryByText('Alternate art 1')).toBeNull();
+  for (const name of ['Previous art', 'Next art', 'Use this art']) {
+    expect(button(name)).toBeDisabled();
+  }
+  await act(async () => finish([0, 1]));
+  expect(screen.queryByText('Loading')).toBeNull();
+  expect(screen.getByText('Alternate art 1')).toBeOnTheScreen();
+  expect(button('Previous art')).toBeEnabled();
 });
 
 test('explains when there is no image', async () => {
@@ -37,6 +55,7 @@ test('explains when there is no image', async () => {
   await fireEvent(photo('BT1-010')!, 'error');
   expect(photo('BT1-010')).toBeNull();
   expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
+  expect(button('Next art')).toBeDisabled();
 });
 
 test('shows the alternate art of a card with stars, also if no arts are found', async () => {
