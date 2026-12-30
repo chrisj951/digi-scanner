@@ -71,15 +71,45 @@ test('tries again after a failure, without holding up other images', async () =>
   expect(await photo).toBe(cardPhotoUrl('D-01'));
 });
 
-test('falls back to the next source, and tells which one had the image', async () => {
-  PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
-  const photo = loadCardPhoto('F-01');
-  finish[0].reject(new Error('Not found'));
-  await wait();
-  finish[1].resolve(true);
-  expect(await photo).toBe('https://second.test/F-01');
-  expect(loaded()).toEqual([cardPhotoUrl('F-01'), 'https://second.test/F-01']);
-  PHOTO_SOURCES.pop();
+describe('with a second source', () => {
+  const second = (photoId: string) => `https://second.test/${photoId}`;
+  const prepare = jest.fn();
+  beforeEach(() => {
+    prepare.mockReset().mockResolvedValue(undefined);
+    prefetch.mockImplementation(async (url) => {
+      if (!url.startsWith('https://second.test/')) throw new Error('Not found');
+      return true;
+    });
+    PHOTO_SOURCES.push({
+      prepare,
+      urlOf: (photoId) => (photoId.startsWith('None') ? null : second(photoId)),
+      findArts: async () => [],
+    });
+  });
+  afterEach(() => void PHOTO_SOURCES.pop());
+  const fromSecond = () => loaded().filter((url) => url.startsWith('https://second.test/'));
+
+  test('falls back to it, and tells which one had the image', async () => {
+    const photo = loadCardPhoto('F-01');
+    await wait();
+    expect(await photo).toBe(second('F-01'));
+    expect(loaded()).toEqual([cardPhotoUrl('F-01'), second('F-01')]);
+  });
+
+  test('asks it for nothing that it does not have', async () => {
+    const photo = loadCardPhoto('None-01');
+    await wait(12_000);
+    expect(await photo).toBeNull();
+    expect(fromSecond()).toEqual([]);
+  });
+
+  test('goes on when it can not be reached', async () => {
+    prepare.mockRejectedValue(new Error('Offline'));
+    const photo = loadCardPhoto('I-01');
+    await wait(12_000);
+    expect(await photo).toBeNull();
+    expect(fromSecond()).toEqual([]);
+  });
 });
 
 test('gives up after a few failures, until the image is asked for again', async () => {

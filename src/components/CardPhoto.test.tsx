@@ -60,8 +60,21 @@ test('explains when there is no image', async () => {
   expect(button('Next art')).toBeDisabled();
 });
 
+test('says that there is no image only once all sources were asked', async () => {
+  let finish: (arts: number[]) => void;
+  jest.mocked(findArts).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await show();
+  await fireEvent(photo('BT1-010')!, 'error');
+  expect(screen.queryByText(/No image to show/)).toBeNull();
+  await act(async () => finish([0]));
+  expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
+});
+
 test('tries the next source before it says that there is no image', async () => {
-  PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
+  PHOTO_SOURCES.push({
+    urlOf: (photoId) => `https://second.test/${photoId}`,
+    findArts: async () => [],
+  });
   await show();
   await fireEvent(photo('BT1-010')!, 'error');
   expect(photo('BT1-010')).toHaveProp('source', { uri: 'https://second.test/BT1-010' });

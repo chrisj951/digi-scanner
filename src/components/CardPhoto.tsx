@@ -53,7 +53,8 @@ export function CardPhoto({ card, swap }: Props) {
 
   function renderPhoto(art: number, index: number) {
     const url = cardPhotoUrls(artPhotoId(number, art)).find((url) => !failedUrls.includes(url));
-    if (!url) return failure;
+    // Some sources are only asked while looking for the arts.
+    if (!url) return foundArts ? failure : null;
     // The others are loaded once they are a swipe away.
     if (Math.abs(index - shownIndex) > 1) return null;
     const name =

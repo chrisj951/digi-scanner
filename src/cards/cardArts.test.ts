@@ -51,28 +51,30 @@ test.each([
 });
 
 describe('with a second source', () => {
+  const findInSecond = jest.fn();
   beforeEach(() => {
-    PHOTO_SOURCES.push({ urlOf: (photoId) => `https://second.test/${photoId}` });
+    findInSecond.mockReset();
+    PHOTO_SOURCES.push({ urlOf: () => null, findArts: findInSecond });
   });
   afterEach(() => void PHOTO_SOURCES.pop());
 
-  const answer = (first: number, secondArts: string[]) =>
-    fetchMock.mockImplementation(async (url: string) => {
-      const isSecond = url.startsWith('https://second.test/');
-      const status = !isSecond ? first : secondArts.includes(url.split('/').pop()!) ? 200 : 404;
-      return { ok: status === 200, status };
-    });
+  test('does not ask it for cards that the first one has', async () => {
+    hasArts('A-06', 'A-06_P1');
+    expect(await findArts('A-06')).toEqual([0, 1]);
+    expect(findInSecond).not.toHaveBeenCalled();
+  });
 
   test('finds arts that only that one has', async () => {
-    answer(404, ['A-04_P1']);
+    hasArts();
+    findInSecond.mockResolvedValue([0, 1]);
     expect(await findArts('A-04')).toEqual([0, 1]);
   });
 
-  test('looks again the next time if one source could not be asked', async () => {
-    answer(503, []);
-    expect(await findArts('A-05')).toEqual([0]);
-    answer(404, ['A-05_P1']);
-    expect(await findArts('A-05')).toEqual([0, 1]);
+  test('looks again the next time if it could not be asked', async () => {
+    hasArts('A-05_P2');
+    findInSecond.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue([0, 1]);
+    expect(await findArts('A-05')).toEqual([0, 2]);
+    expect(await findArts('A-05')).toEqual([0, 1, 2]);
   });
 });
 

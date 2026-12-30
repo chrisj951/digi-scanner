@@ -1,6 +1,7 @@
 import cardServers from '../../desktop/cardServers.json';
-import { cardPhotoUrls, PHOTO_SOURCES } from './photoSources';
+import { cardPhotoUrls, PHOTO_SOURCES, type PhotoSource } from './photoSources';
 
+const source = (urlOf: PhotoSource['urlOf']): PhotoSource => ({ urlOf, findArts: async () => [] });
 const sources = [...PHOTO_SOURCES];
 afterEach(() => PHOTO_SOURCES.splice(0, Infinity, ...sources));
 
@@ -14,9 +15,9 @@ test('lists the sources in order, without those that do not have the image', () 
   PHOTO_SOURCES.splice(
     0,
     Infinity,
-    { urlOf: (photoId) => `https://a.test/${photoId}` },
-    { urlOf: () => null },
-    { urlOf: (photoId) => `https://b.test/${photoId}` },
+    source((photoId) => `https://a.test/${photoId}`),
+    source(() => null),
+    source((photoId) => `https://b.test/${photoId}`),
   );
   expect(cardPhotoUrls('A-01')).toEqual(['https://a.test/A-01', 'https://b.test/A-01']);
 });

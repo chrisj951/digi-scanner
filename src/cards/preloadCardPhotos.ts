@@ -1,6 +1,6 @@
 import { Image } from 'react-native';
 
-import { cardPhotoUrls } from './photoSources.ts';
+import { PHOTO_SOURCES } from './photoSources.ts';
 
 /** Keeps a big collection from sending hundreds of requests at once. */
 const MAX_PARALLEL = 4;
@@ -47,7 +47,7 @@ function startWaiting(): void {
 
 async function download(item: Download): Promise<void> {
   loading++;
-  const url = await prefetchFirst(cardPhotoUrls(item.photoId));
+  const url = await prefetchFirst(item.photoId);
   if (url) {
     item.finish(url);
   } else {
@@ -67,9 +67,12 @@ async function download(item: Download): Promise<void> {
 }
 
 /** Downloads the image from the first source that has it, and returns the URL that worked. */
-async function prefetchFirst(urls: string[]): Promise<string | null> {
-  for (const url of urls) {
+async function prefetchFirst(photoId: string): Promise<string | null> {
+  for (const source of PHOTO_SOURCES) {
     try {
+      if (source.prepare) await source.prepare();
+      const url = source.urlOf(photoId);
+      if (!url) continue;
       await Image.prefetch(url);
       return url;
     } catch {
