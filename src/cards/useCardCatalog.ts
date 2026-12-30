@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { CardCatalog } from './CardCatalog.ts';
+import { cardSource } from './cardSource.ts';
 import { loadCards, onCardsRefreshed } from './cardStore.ts';
-import { digimonCardIoSource } from './digimonCardIoSource.ts';
 
 export type CardCatalogState =
   | { status: 'loading' }
@@ -16,7 +16,7 @@ export function useCardCatalog(): CardCatalogState {
 
   useEffect(() => {
     let cancelled = false;
-    loadCards(digimonCardIoSource).then(
+    loadCards(cardSource).then(
       (cards) => {
         if (!cancelled) setCatalog(new CardCatalog(cards));
       },

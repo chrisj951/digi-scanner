@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { cardSource } from './cardSource.ts';
 import { readSavedCards, refreshCards, type StoredCards } from './cardStore.ts';
-import { digimonCardIoSource } from './digimonCardIoSource.ts';
 
 export type RefreshStatus = 'idle' | 'refreshing' | 'done' | 'failed';
 
@@ -19,7 +19,7 @@ export function useCardListRefresh() {
   async function refresh() {
     setStatus('refreshing');
     try {
-      setSaved(await refreshCards(digimonCardIoSource));
+      setSaved(await refreshCards(cardSource));
       setStatus('done');
     } catch (error) {
       console.warn('Could not refresh the card list', error);

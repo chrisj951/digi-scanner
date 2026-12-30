@@ -50,7 +50,7 @@ export type AlternateDigivolution = {
 /** What is printed on a card. Values that a card doesn't have are left out. */
 export type CardDetails = {
   type: CardType;
-  /** One or two colors, main color first. */
+  /** Main color first. At most two, except for cards that are only in the list of Aegis. */
   colors: CardColor[];
   /** Some Digimon and Digi-Eggs have no level. */
   level?: number;

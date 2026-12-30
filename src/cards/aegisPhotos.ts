@@ -2,6 +2,7 @@ import { artPhotoId } from './cardPhoto.ts';
 import type { PhotoSource } from './photoSources.ts';
 
 const REPOSITORY = 'vinicius3333/aegis-digimon-tcg';
+export const AEGIS_FILES_URL = `https://raw.githubusercontent.com/${REPOSITORY}/HEAD`;
 const FOLDER = 'data/card-images';
 const LIST_URL = `https://api.github.com/repos/${REPOSITORY}/git/trees/HEAD:${encodeURIComponent(FOLDER)}?recursive=1`;
 /** Leaves out the Japanese images, which end in "-J". Those in "clean" have no "SAMPLE" on them. */
@@ -34,7 +35,7 @@ export const aegisPhotos = {
 
   urlOf(photoId: string) {
     const file = files.get(photoId);
-    return file ? `https://raw.githubusercontent.com/${REPOSITORY}/HEAD/${FOLDER}/${file}` : null;
+    return file ? `${AEGIS_FILES_URL}/${FOLDER}/${file}` : null;
   },
 
   async findArts(number: string) {

@@ -99,7 +99,7 @@ function readRequirements(card: ApiCardDetails) {
   );
 }
 
-const DIGIVOLUTION = /^\[(?:(?:DNA |Burst )?Digivolve|App Fusion)\]/;
+export const DIGIVOLUTION = /^\[(?:(?:DNA |Burst )?Digivolve|App Fusion)\]/;
 
 /** Separates the ways to digivolve, with the lines that explain them, from other requirements. */
 function splitRequirements(lines: string[]) {
@@ -119,11 +119,13 @@ function toAlternateDigivolutions(card: ApiCardDetails): AlternateDigivolution[]
     splitRequirements(lines).digivolutions.map((digivolution) => digivolution.join('\n')),
   );
   if (texts.length === 0) return undefined;
-  return unique(texts).map((text) => {
-    // One card has a "Cost 1 for each of your security cards".
-    const cost = /\bcost (\d+)(?! for each)/i.exec(text)?.[1];
-    return cost === undefined ? { text } : { cost: Number(cost), text };
-  });
+  return unique(texts).map(toAlternateDigivolution);
+}
+
+export function toAlternateDigivolution(text: string): AlternateDigivolution {
+  // One card has a "Cost 1 for each of your security cards".
+  const cost = /\bcost (\d+)(?! for each)/i.exec(text)?.[1];
+  return cost === undefined ? { text } : { cost: Number(cost), text };
 }
 
 /** What the API's "source effect" is if it has no heading. */
