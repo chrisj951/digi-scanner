@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { diffCards } from '../collections/diffCards.ts';
+import { CardSummary } from '../components/CardSummary';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
@@ -90,8 +91,7 @@ export function DiffScreen() {
               {isOnPhone ? '+' : '−'} {position}
             </Text>
             <View style={styles.details}>
-              <Text style={styles.name}>{card.name}</Text>
-              <Text style={styles.text}>{formatCardNumber(card)}</Text>
+              <CardSummary card={card} number={formatCardNumber(card)} />
             </View>
           </View>
         );

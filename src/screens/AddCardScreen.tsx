@@ -14,6 +14,7 @@ import {
 import { useCollections } from '../collections/CollectionsProvider';
 import { useDeckRules } from '../collections/useDeckRules.ts';
 import { CardCounter } from '../components/CardCounter';
+import { CardSummary } from '../components/CardSummary';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
@@ -126,8 +127,8 @@ function CardSearch({ catalog, hint, onSelect }: CardSearchProps) {
             onPress={() => select(card)}
             style={styles.row}
           >
-            <Text style={styles.name}>{card.name}</Text>
-            <Text style={styles.number}>{card.number}</Text>
+            {/* Next to the image, long names would wrap and make the row taller. */}
+            <CardSummary card={card} number={card.number} nameLines={1} />
           </TouchableOpacity>
         )}
       />
@@ -147,6 +148,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#2a3242',
   },
-  name: { color: '#ffffff', fontSize: 18 },
-  number: { color: '#ffb545', fontSize: 15, marginTop: 2 },
 });

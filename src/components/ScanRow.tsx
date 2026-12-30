@@ -1,7 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
-
+import { CardSummary } from './CardSummary';
 import { formatCardNumber } from './formatCardNumber.ts';
 
 type Props = {
@@ -22,8 +22,7 @@ export function ScanRow({ position, card, onOpen, onRemove }: Props) {
         onPress={onOpen}
         style={styles.details}
       >
-        <Text style={styles.name}>{card.name}</Text>
-        <Text style={styles.number}>{formatCardNumber(card)}</Text>
+        <CardSummary card={card} number={formatCardNumber(card)} />
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
@@ -47,8 +46,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   details: { flex: 1 },
-  name: { color: '#ffffff', fontSize: 18, fontWeight: '600' },
-  number: { color: '#ffb545', fontSize: 15, marginTop: 2 },
   remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   symbol: { color: '#b8c0cc', fontSize: 28, lineHeight: 32 },
 });

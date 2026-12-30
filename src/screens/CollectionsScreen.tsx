@@ -7,6 +7,7 @@ import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
+import { CardSummary } from '../components/CardSummary';
 import { FlyoutMenu, type Point } from '../components/FlyoutMenu';
 import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
@@ -120,8 +121,7 @@ function SearchResults({ query }: { query: string }) {
           onPress={() => router.push(`/card/${encodeURIComponent(card.number)}`)}
           style={styles.card}
         >
-          <Text style={styles.cardName}>{card.name}</Text>
-          <Text style={styles.cardNumber}>{card.number}</Text>
+          <CardSummary card={card} number={card.number} />
         </TouchableOpacity>
       )}
       renderItem={({ item: { collection, count }, section: { card } }) => (
@@ -149,6 +149,4 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: 20 },
   empty: { color: '#b8c0cc', fontSize: 16, marginTop: 24 },
   card: { marginTop: 24 },
-  cardName: { color: '#ffffff', fontSize: 20, fontWeight: '600' },
-  cardNumber: { color: '#ffb545', fontSize: 15, marginTop: 2 },
 });

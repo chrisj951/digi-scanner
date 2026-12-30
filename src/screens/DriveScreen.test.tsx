@@ -20,6 +20,10 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
+jest.mock('../cards/preloadCardPhotos', () => ({
+  preloadCardPhotos: jest.fn(),
+  loadCardPhoto: async () => true,
+}));
 jest.mock('../drive/driveSettings', () => ({
   loadDriveSettings: () => ({ autoSave: false, saved: {}, deleted: [] }),
   saveDriveSettings: jest.fn(),

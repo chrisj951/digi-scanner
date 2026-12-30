@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
+import { CardSummary } from './CardSummary';
 import { StepButton } from './StepButton';
 
 type Props = {
@@ -26,9 +27,7 @@ export function DeckRow({ card, count, problem, canAdd, onOpen, onAdd, onRemove 
         onPress={onOpen}
         style={styles.details}
       >
-        <Text style={[styles.name, problem && styles.wrongText]}>{name}</Text>
-        <Text style={[styles.number, problem && styles.wrongText]}>{number}</Text>
-        {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}
+        <CardSummary card={card} number={number} problem={problem} isNarrow />
       </TouchableOpacity>
       <StepButton symbol="−" label={`Remove one ${name}, ${number}`} onPress={onRemove} />
       <StepButton
@@ -45,22 +44,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 8,
+    marginHorizontal: -8, // Only the red background is wider than the list. Names need the space.
     borderRadius: 8,
   },
   wrongRow: { backgroundColor: '#4a1c20' },
   wrongText: { color: '#ff9a8a' },
   count: {
-    minWidth: 36,
+    minWidth: 24,
     color: '#ffffff',
     fontSize: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   details: { flex: 1 },
-  name: { color: '#ffffff', fontSize: 18, fontWeight: '600' },
-  number: { color: '#ffb545', fontSize: 15, marginTop: 2 },
-  problem: { fontSize: 15, marginTop: 2 },
 });

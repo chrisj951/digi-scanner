@@ -119,6 +119,22 @@ beforeEach(() => {
   mockCatalogState = { status: 'ready', catalog };
 });
 
+test.each([
+  ['a collection', '/collection/box2', 'Show card 1, Gabumon, BT1-029'],
+  ['a deck', '/collection/deck', 'Show 1 of Gabumon, BT1-029'],
+  ['the search in collections', '/', 'Show Gabumon, BT1-029'],
+  ['adding by name', '/collection/box2/add', 'Add Gabumon, BT1-029'],
+])('%s has an image in each row', async (_, url, row) => {
+  mockLoad.mockReturnValue([box2, createCollection('deck', 'Deck', [gabumon], true)]);
+  await open(url);
+  const search = screen.queryByLabelText(/^Search/);
+  if (search) await fireEvent.changeText(search, 'gabumon');
+  const [image] = button(row).queryAll(({ type }) => type === 'Image');
+  expect(image).toHaveProp('source', {
+    uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-029.png',
+  });
+});
+
 describe('the list of collections', () => {
   test('shows each collection with its size, and opens it', async () => {
     await open();
