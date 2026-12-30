@@ -120,6 +120,13 @@ The Cards tab filters with `cardFilter.ts`. A filter is a list of groups: a card
 
 Card images are found by card number. `cardPhoto.ts` decides which art a card has, and names it the way the official card list does; other sources have to translate that name to theirs. Alternate arts end in `_P1`, `_P2` and so on there, which matched the number of stars for all but about 20 cards in December 2026. Those are in `oneStarPhotos.json`. Arts with "SP" were `_P2` for all but the five in `spPhotos.json`. If an image shows the wrong art of a card with one star or "SP", add it there. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. A few cards have no image anywhere, such as those that are not revealed yet.
 
+Images stay in the cache of the device after the app is closed. There is room for 1 GB, which was about all arts of all cards in December 2026, at 120 KB each. After that, those that were not shown for longest are deleted.
+
+- **Android and iOS:** `plugins/withBigImageCache.js` sets the size, as the default is only 40 MB on Android and less on iOS. The system can delete them when it needs the space. Android shows them without a connection. iOS follows what the server says instead: images from GitHub are checked for changes after five minutes, which needs a connection but does not download them again.
+- **Windows:** `desktop/main.js` sets the size, and `desktop/cardServer.js` uses images from the cache however old they are, so they are there without a connection.
+
+Names, effects and all other details of every card are in `card-list.json`, which is not part of the cache. After a week, a new list is downloaded in the background, while the app uses the saved one. If only Aegis can't be reached, its cards and stats are kept from the saved list.
+
 Nothing lists which arts a card has. When its details are opened, `officialPhotos.ts` asks the server for `_P1`, `_P2` and so on until several in a row are missing, as a few cards have gaps: P-035 has no `_P3`. Swiping only looks at the arts. **Use this art** swaps the card in the collection, which keeps its place in the stack. After adding a card by name, `ArtPicker` shows all its arts, and picking one only changes the card that was added last. The number of the picked art is stored as `art`, which selects the image. Stars or "SP" that were scanned are kept and still shown behind the card's number. Only cards without them show the number of the picked art instead.
 
 ### Sources
@@ -140,7 +147,7 @@ The clean scans are 430×600 pixels, about the same size as the official images.
 
 digimoncard.io also has images, but its [API rules](https://digimoncard.io/api-documentation) forbid loading them from its server, so don't add them without permission.
 
-To add a source, implement `PhotoSource` or `CardSource`, add it to `sourceOrder.ts`, and add its server to `desktop/cardServers.json` for the Windows app. The list of images on GitHub is loaded at most once an hour, and saved for use offline.
+To add a source, implement `PhotoSource` or `CardSource`, add it to `sourceOrder.ts`, and add its server to `desktop/cardServers.json` for the Windows app. The list of images on GitHub is loaded at most once an hour, and saved. The app starts with the saved one, so that images in the cache don't wait for GitHub.
 
 ### Collections
 
@@ -152,7 +159,7 @@ The Windows app is the web version of the app (React Native for Web) inside [Ele
 
 Almost all code is shared. A module that needs something else on Windows has a second file that ends in `.web.ts` or `.web.tsx`, which `metro.config.js` picks for the web only. For smaller differences there is `isWindowsApp`.
 
-`desktop/main.js` opens the window. The page has no access to the computer except through the few functions in `desktop/preload.js`: reading and writing its own files, and showing dialogs. It can only reach the servers of the card list and the images. These don't all allow web pages to read them, so `main.js` adds the header that does. `desktop/cardServers.json` lists them.
+`desktop/main.js` opens the window. The page has no access to the computer except through the few functions in `desktop/preload.js`: reading and writing its own files, and showing dialogs. It can only reach the servers of the card list and the images. These don't all allow web pages to read them, so `desktop/cardServer.js` adds the header that does. `desktop/cardServers.json` lists them.
 
 ### Decks
 

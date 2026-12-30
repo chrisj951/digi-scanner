@@ -90,5 +90,6 @@ export type ListedCard = Card & { details?: CardDetails };
 
 /** Anywhere a full card list can come from (a web API, a bundled file, ...). */
 export interface CardSource {
-  fetchCards(): Promise<ListedCard[]>;
+  /** A source that combines others can use the saved cards in place of one that is unavailable. */
+  fetchCards(saved?: ListedCard[]): Promise<ListedCard[]>;
 }

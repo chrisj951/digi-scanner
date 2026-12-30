@@ -2,6 +2,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } = require('electron');
 
+const { answerFromCardServer } = require('./cardServer.js');
 const CARD_SERVERS = require('./cardServers.json');
 const { openDocuments } = require('./documents.js');
 const { findWebFile } = require('./webFiles.js');
@@ -15,9 +16,13 @@ const CONTENT_SECURITY_POLICY = [
   `img-src 'self' data: blob: ${CARD_SERVERS.join(' ')}`,
   `connect-src 'self' data: ${CARD_SERVERS.join(' ')}`,
 ].join('; ');
+/** Room for every art of every card, see `plugins/withBigImageCache.js`. */
+const MAX_CACHE_BYTES = 1024 * 1024 * 1024;
 const ALLOWED_PERMISSIONS = ['clipboard-read', 'clipboard-sanitized-write'];
 
 let window = null;
+
+app.commandLine.appendSwitch('disk-cache-size', String(MAX_CACHE_BYTES));
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -32,17 +37,8 @@ function serveWebFiles() {
   });
 }
 
-/** Phones may read any server, but pages only those that allow it, which some of these do not. */
-function allowCardServers() {
-  const urls = CARD_SERVERS.map((server) => `${server}/*`);
-  session.defaultSession.webRequest.onHeadersReceived({ urls }, ({ responseHeaders }, respond) => {
-    const others = Object.entries(responseHeaders).filter(
-      ([name]) => name.toLowerCase() !== 'access-control-allow-origin',
-    );
-    respond({
-      responseHeaders: { ...Object.fromEntries(others), 'Access-Control-Allow-Origin': [ORIGIN] },
-    });
-  });
+function serveCards() {
+  protocol.handle('https', (request) => answerFromCardServer(request, ORIGIN, net.fetch));
 }
 
 function answerPage() {
@@ -103,7 +99,7 @@ if (app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null);
     serveWebFiles();
-    allowCardServers();
+    serveCards();
     answerPage();
     openWindow();
   });

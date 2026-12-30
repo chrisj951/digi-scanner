@@ -74,6 +74,19 @@ test('works without the second source', async () => {
   warn.mockRestore();
 });
 
+test('keeps what is saved from the second source while it is unavailable', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { effects, keywords, level } = ownDetails;
+  main.mockResolvedValue([{ ...agumon, details: ownDetails }]);
+  aegis.mockRejectedValue(new Error('Offline'));
+  const saved = [{ ...agumon, name: 'Old name', details: aegisDetails }, shakamon];
+  expect(await cardSource.fetchCards(saved)).toEqual([
+    { ...agumon, details: { ...aegisDetails, level, effects, keywords } },
+    shakamon,
+  ]);
+  warn.mockRestore();
+});
+
 test('fails without the first source', async () => {
   main.mockRejectedValue(new Error('Offline'));
   aegis.mockResolvedValue([shakamon]);

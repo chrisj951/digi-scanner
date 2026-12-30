@@ -86,6 +86,7 @@ test('gets the list once an hour, as new cards are revealed all the time', async
   jest.advanceTimersByTime(60 * 60_000);
   hasFiles('A-01.webp');
   await aegisPreviews.prepare!();
+  await jest.advanceTimersByTimeAsync(0);
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(aegisPreviews.urlOf('A-01')).not.toBeNull();
 });
@@ -108,6 +109,21 @@ test('uses the saved list without a connection', async () => {
   fetchMock.mockRejectedValue(new Error('Offline'));
   await aegisPreviews.prepare!();
   expect(aegisPreviews.urlOf('A-01')).toBe(`${FILES}/A-01.webp`);
+});
+
+test('uses the saved list until a newer one is downloaded', async () => {
+  hasFiles('A-01.webp');
+  await aegisPreviews.prepare!();
+  restartApp();
+  let answer: (response: unknown) => void = () => {};
+  fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await aegisPreviews.prepare!();
+  expect(aegisPreviews.urlOf('A-01')).not.toBeNull();
+  expect(aegisPreviews.urlOf('A-02')).toBeNull();
+
+  answer({ ok: true, json: async () => ({ tree: [{ path: 'A-02.webp' }] }) });
+  await jest.advanceTimersByTimeAsync(0);
+  expect(aegisPreviews.urlOf('A-02')).not.toBeNull();
 });
 
 test('keeps the list it has if there is no newer one', async () => {

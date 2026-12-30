@@ -70,7 +70,7 @@
     "collectCoverageFrom": [
       "src/**/*.{ts,tsx}",
       "plugins/**/*.js",
-      "desktop/{documents,webFiles}.js"
+      "desktop/{cardServer,documents,webFiles}.js"
     ],
     "coverageThreshold": {
       "global": {

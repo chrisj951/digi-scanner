@@ -19,11 +19,12 @@ const LIST_TIMEOUT_MS = 5_000;
 type Folder = 'scans' | 'previews';
 /** The file of each image, by its ID. */
 type Files = Map<string, string>;
-let files: Record<Folder, Files> = { scans: new Map(), previews: new Map() };
-let listing: Promise<void> | undefined;
+let files: Record<Folder, Files> | undefined;
+let reading: Promise<void> | undefined;
+let download: Promise<void> | undefined;
 let listAgainAt = 0;
 
-/** The last list, so that images in the cache are found without a connection. */
+/** The last list, so that images in the cache are found right away, also without a connection. */
 const savedList = () => documentFile('aegis-photos.json');
 
 /*
@@ -44,29 +45,32 @@ function createSource(folder: Folder): PhotoSource {
   return {
     prepare,
     urlOf(photoId) {
-      const file = files[folder].get(photoId);
+      const file = files?.[folder].get(photoId);
       return file ? `${AEGIS_FILES_URL}/${FOLDER}/${file}` : null;
     },
     async findArts(number) {
       await prepare();
-      const arts = [...files[folder].keys()]
+      const known = files![folder];
+      const arts = [...known.keys()]
         .filter((photoId) => photoId.startsWith(`${number}_P`))
         .map((photoId) => Number(photoId.slice(number.length + 2)))
         .sort((a, b) => a - b);
-      return files[folder].has(artPhotoId(number, 0)) ? [0, ...arts] : arts;
+      return known.has(artPhotoId(number, 0)) ? [0, ...arts] : arts;
     },
   };
 }
 
-function prepare(): Promise<void> {
-  if (!listing || Date.now() >= listAgainAt) {
+/** Only waits for GitHub if there is no list at all yet. A newer one is used once it is there. */
+async function prepare(): Promise<void> {
+  if (Date.now() >= listAgainAt) {
     listAgainAt = Date.now() + LIST_AGE_MS;
-    listing = listFiles().catch(async (error: unknown) => {
+    download = listFiles();
+    download.catch(() => {
       listAgainAt = Date.now() + RETRY_DELAY_MS;
-      if (files.previews.size === 0) await readSavedList(error);
     });
   }
-  return listing;
+  await (reading ??= readSavedList());
+  if (!files) await download;
 }
 
 async function listFiles(): Promise<void> {
@@ -79,8 +83,8 @@ async function listFiles(): Promise<void> {
   }
 }
 
-function sortFiles(paths: string[]): typeof files {
-  const sorted: typeof files = { scans: new Map(), previews: new Map() };
+function sortFiles(paths: string[]): Record<Folder, Files> {
+  const sorted: Record<Folder, Files> = { scans: new Map(), previews: new Map() };
   for (const path of paths) {
     const [, isScan, photoId] = FILE.exec(path)!;
     if (!isScan) sorted.previews.set(photoId, path);
@@ -101,11 +105,11 @@ async function fetchTree(): Promise<{ path: string }[]> {
   }
 }
 
-/** Fails with the reason why there is no newer list if there is no saved one either. */
-async function readSavedList(reason: unknown): Promise<void> {
+async function readSavedList(): Promise<void> {
   try {
-    files = sortFiles(JSON.parse(await savedList().text()));
+    const saved = sortFiles(JSON.parse(await savedList().text()));
+    files ??= saved; // A download that finished first is newer.
   } catch {
-    throw reason;
+    // Nothing is saved yet, or it can't be read. The download replaces it.
   }
 }

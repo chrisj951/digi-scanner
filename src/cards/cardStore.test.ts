@@ -56,10 +56,26 @@ test('uses a recent copy without downloading', async () => {
   expect(fetchCards).not.toHaveBeenCalled();
 });
 
-test('refreshes a copy older than a week', async () => {
+test('uses a copy older than a week right away, and refreshes it once in the background', async () => {
   saveToDisk(oldCards, 8);
-  await expect(loadCards(source)).resolves.toEqual(newCards);
+  const refreshed = new Promise<void>((resolve) => {
+    const stop = onCardsRefreshed(() => {
+      stop();
+      resolve();
+    });
+  });
+  const loads = [loadCards(source), loadCards(source)];
+  await expect(Promise.all(loads)).resolves.toEqual([oldCards, oldCards]);
+  await refreshed;
+  expect(fetchCards).toHaveBeenCalledTimes(1);
   expect(JSON.parse(mockDisk.content!).savedAt).toBe(NOW);
+  await expect(loadCards(source)).resolves.toEqual(newCards);
+});
+
+test('offers the saved cards in place of a source that is unavailable', async () => {
+  saveToDisk(oldCards, 1);
+  await refreshCards(source);
+  expect(fetchCards).toHaveBeenCalledWith(oldCards);
 });
 
 describe('with a recent copy from before cards had details', () => {
@@ -67,8 +83,9 @@ describe('with a recent copy from before cards had details', () => {
     mockDisk.content = JSON.stringify({ savedAt: NOW, cards: oldCards });
   });
 
-  test('downloads the list again', async () => {
+  test('downloads the list again, without using the copy for it', async () => {
     await expect(loadCards(source)).resolves.toEqual(newCards);
+    expect(fetchCards).toHaveBeenCalledWith([]);
   });
 
   test('still uses the copy when offline', async () => {
@@ -77,10 +94,15 @@ describe('with a recent copy from before cards had details', () => {
   });
 });
 
-test('falls back to an outdated copy when offline', async () => {
+test('keeps an outdated copy when offline', async () => {
+  const warned = new Promise<void>((resolve) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => resolve());
+  });
   saveToDisk(oldCards, 30);
   fetchCards.mockRejectedValue(new Error('Offline'));
   await expect(loadCards(source)).resolves.toEqual(oldCards);
+  await warned;
+  expect(JSON.parse(mockDisk.content!).cards).toEqual(oldCards);
 });
 
 test('fails when offline with nothing saved', async () => {

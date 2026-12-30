@@ -6,11 +6,12 @@ type Stats = Omit<CardDetails, 'effects' | 'keywords' | 'alternateDigivolutions'
 
 /** The card list of the app: all cards of all sources, combined as `sourceOrder.ts` says. */
 export const cardSource: CardSource = {
-  async fetchCards(): Promise<ListedCard[]> {
+  async fetchCards(saved = []): Promise<ListedCard[]> {
     const lists = new Map(
       await Promise.all(
         TEXT_SOURCES.map(
-          async (source, index) => [source, await fetchList(source, index === 0)] as const,
+          async (source, index) =>
+            [source, await fetchList(source, index === 0 ? null : saved)] as const,
         ),
       ),
     );
@@ -26,14 +27,22 @@ export const cardSource: CardSource = {
   },
 };
 
-async function fetchList(source: CardSource, isRequired: boolean): Promise<CardsByNumber> {
+/** Without a fallback, the source is required. */
+async function fetchList(
+  source: CardSource,
+  fallback: ListedCard[] | null,
+): Promise<CardsByNumber> {
   try {
-    return new Map((await source.fetchCards()).map((card) => [card.number, card]));
+    return byNumber(await source.fetchCards());
   } catch (error) {
-    if (isRequired) throw error;
+    if (!fallback) throw error;
     console.warn('Could not load one of the card lists', error);
-    return new Map();
+    return byNumber(fallback);
   }
+}
+
+function byNumber(cards: ListedCard[]): CardsByNumber {
+  return new Map(cards.map((card) => [card.number, card]));
 }
 
 /** Takes each value from the first list that has it. */
