@@ -27,6 +27,8 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 
 Run `npm run typecheck`, `npm run lint` and `npm run test:coverage`. Coverage must stay at 100%. Screen tests render real routes with `expo-router/testing-library` and find elements by role and label. Tests run as iOS by default.
 
+`todo.txt` lists only open work. When you finish an item, remove it in the same commit.
+
 New native dependencies, `app.json` and plugin changes need a rebuilt app. Say so, because reloading is not enough.
 
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.

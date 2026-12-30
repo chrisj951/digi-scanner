@@ -877,6 +877,33 @@ describe('the cards tab', () => {
     expect(shown()).toEqual(['Agumon', 'Gabumon', 'Patamon']);
   });
 
+  test('negates filters with NOT', async () => {
+    const negate = () =>
+      fireEvent(
+        screen.getByRole('switch', { name: 'NOT: only cards without this' }),
+        'valueChange',
+        true,
+      );
+    await open('/cards');
+    await press('Add filter');
+    await negate();
+    await press('Blue');
+    expect(shown()).toEqual(['Agumon', 'Patamon']);
+    await press(/^Add a filter that cards must also match/);
+    await press('Red');
+    expect(shown()).toEqual(['Agumon']);
+    await press(/^Add a filter that cards must also match/);
+    await negate();
+    await press('Trait');
+    await press('Reptile');
+    expect(shown()).toEqual([]);
+    await press('Remove filter Color: Red');
+    expect(shown()).toEqual(['Patamon']);
+    await press('Remove filter NOT Trait: Reptile');
+    await press('Remove filter NOT Color: Blue');
+    expect(shown()).toHaveLength(3);
+  });
+
   test('finds traits and keywords in the lists of all of them', async () => {
     await open('/cards');
     await press('Add filter');

@@ -26,6 +26,18 @@ test('combines conditions in a group with AND, and groups with OR', () => {
   expect(matchesFilter([[red, green], [green]], card, details)).toBe(false);
 });
 
+test('negates conditions with NOT, within AND and OR', () => {
+  const not = (condition: Condition): Condition => ({ ...condition, isNegated: true });
+  expect(matches(not(blue))).toBe(false);
+  expect(matches(not(green))).toBe(true);
+  expect(matchesFilter([[red, not({ field: 'trait', value: 'Beast' })]], card, details)).toBe(true);
+  expect(matchesFilter([[red, not(blue)]], card, details)).toBe(false);
+  expect(matchesFilter([[red, not(blue)], [not(green)]], card, details)).toBe(true);
+  // A card without DP has no DP of at least 1000.
+  const strong: Condition = { field: 'dp', comparison: 'at least', value: 1000 };
+  expect(matches(not(strong), { dp: undefined })).toBe(true);
+});
+
 test('adds and removes conditions, without leaving empty groups', () => {
   expect(addCondition([], 0, red)).toEqual([[red]]);
   expect(addCondition([[red], [green]], 0, blue)).toEqual([[red, blue], [green]]);
@@ -95,4 +107,6 @@ test.each([
 test('finds cards without details only by what is known', () => {
   expect(matchesFilter([[{ field: 'name', value: 'agu' }]], card)).toBe(true);
   expect(matchesFilter([[red]], card)).toBe(false);
+  expect(matchesFilter([[{ ...red, isNegated: true }]], card)).toBe(false);
+  expect(matchesFilter([[{ field: 'name', value: 'gabu', isNegated: true }]], card)).toBe(true);
 });
