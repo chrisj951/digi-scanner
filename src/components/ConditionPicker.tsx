@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import {
   FIELD_LABELS,
+  type Comparison,
   type Condition,
   type ConditionField,
-  type DpComparison,
 } from '../cards/cardFilter.ts';
 import { CARD_COLORS, CARD_TYPES } from '../cards/types.ts';
 import { Button } from './Button';
@@ -72,7 +72,25 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
           />
         );
       case 'dp':
-        return <DpInput onSubmit={(comparison, value) => pick({ field, comparison, value })} />;
+        return (
+          <NumberCondition
+            key={field}
+            label="DP"
+            placeholder="For example 5000"
+            maxLength={6}
+            onSubmit={(comparison, value) => pick({ field, comparison, value })}
+          />
+        );
+      case 'cost':
+        return (
+          <NumberCondition
+            key={field}
+            label="Cost"
+            placeholder="For example 5"
+            maxLength={2}
+            onSubmit={(comparison, value) => pick({ field, comparison, value })}
+          />
+        );
       case 'name':
         return (
           <TextCondition
@@ -198,27 +216,32 @@ function TextCondition({ label, placeholder, onSubmit }: TextConditionProps) {
   );
 }
 
-const DP_COMPARISONS: DpComparison[] = ['exactly', 'at least', 'at most'];
+const COMPARISONS: Comparison[] = ['exactly', 'at least', 'at most'];
 
-type DpInputProps = { onSubmit: (comparison: DpComparison, dp: number) => void };
+type NumberConditionProps = {
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  onSubmit: (comparison: Comparison, value: number) => void;
+};
 
-function DpInput({ onSubmit }: DpInputProps) {
-  const [comparison, setComparison] = useState<DpComparison>('exactly');
+function NumberCondition({ label, placeholder, maxLength, onSubmit }: NumberConditionProps) {
+  const [comparison, setComparison] = useState<Comparison>('exactly');
   const [text, setText] = useState('');
   return (
     <>
       <ChoiceChips
-        options={toOptions(DP_COMPARISONS)}
+        options={toOptions(COMPARISONS)}
         selected={comparison}
         onSelect={setComparison}
       />
       <TextField
-        accessibilityLabel="DP"
-        placeholder="For example 5000"
+        accessibilityLabel={label}
+        placeholder={placeholder}
         value={text}
         onChangeText={(typed) => setText(typed.replace(/\D/g, ''))}
         keyboardType="number-pad"
-        maxLength={6}
+        maxLength={maxLength}
         autoFocus
       />
       <Button

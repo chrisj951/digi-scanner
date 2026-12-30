@@ -83,6 +83,7 @@ test('leaves out what a Digi-Egg does not have', async () => {
 test('reads the special effects', async () => {
   const { details } = await read({
     kinds: ['Digimon', 'Option'],
+    playCost: 2,
     optionEffect: '[Main] Draw 1.',
     securityEffectText: '[Security] Draw 2.',
     linkEffect: '＜Raid＞',
@@ -92,6 +93,8 @@ test('reads the special effects', async () => {
   });
   expect(details).toMatchObject({
     type: 'Dual',
+    // What using the Option half costs, as dual cards can't be played.
+    playCost: 2,
     linkDp: 2000,
     effects: {
       option: '[Main] Draw 1.',

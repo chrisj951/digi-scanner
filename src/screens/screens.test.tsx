@@ -937,8 +937,14 @@ describe('the cards tab', () => {
     ...details,
   });
   const known = new CardCatalog([
-    { ...agumon, details: detailsOf({ traits: ['Reptile'], keywords: ['Blocker'], dp: 2000 }) },
-    { ...gabumon, details: detailsOf({ colors: ['Blue'], traits: ['Reptile'], dp: 3000 }) },
+    {
+      ...agumon,
+      details: detailsOf({ traits: ['Reptile'], keywords: ['Blocker'], dp: 2000, playCost: 3 }),
+    },
+    {
+      ...gabumon,
+      details: detailsOf({ colors: ['Blue'], traits: ['Reptile'], dp: 3000, playCost: 4 }),
+    },
     { ...patamon, details: detailsOf({ colors: ['Yellow'], effects: { main: 'Gain 1 memory.' } }) },
   ]);
   const shown = () =>
@@ -1094,6 +1100,20 @@ describe('the cards tab', () => {
     await press('Card type');
     await press('Tamer');
     expect(shown()).toEqual([]);
+  });
+
+  test('filters by cost, without keeping what was typed for DP', async () => {
+    await open('/cards');
+    await press('Add filter');
+    await press('DP');
+    await fireEvent.changeText(screen.getByLabelText('DP'), '2000');
+    await press('Play or use cost');
+    expect(button('Add')).toBeDisabled();
+    await press('at most');
+    await fireEvent.changeText(screen.getByLabelText('Cost'), '3');
+    await press('Add');
+    expect(button('Remove filter Play or use cost: at most 3')).toBeOnTheScreen();
+    expect(shown()).toEqual(['Agumon']);
   });
 
   test('adds no filter when that is cancelled', async () => {

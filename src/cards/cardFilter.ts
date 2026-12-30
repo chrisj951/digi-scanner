@@ -1,7 +1,7 @@
 import { setOf } from './cardNumber.ts';
 import type { Card, CardColor, CardDetails, CardType } from './types.ts';
 
-export type DpComparison = 'exactly' | 'at least' | 'at most';
+export type Comparison = 'exactly' | 'at least' | 'at most';
 
 /** One thing that a card can be or have. */
 type Criterion =
@@ -13,7 +13,8 @@ type Criterion =
   | { field: 'keyword'; value: string }
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
-  | { field: 'dp'; value: number; comparison: DpComparison }
+  /** The cost is the one to play the card, or to use it for options and dual cards. */
+  | { field: 'cost' | 'dp'; value: number; comparison: Comparison }
   /** A whole set, such as "BT1". */
   | { field: 'set'; value: string };
 
@@ -35,13 +36,14 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
   trait: 'Trait',
   keyword: 'Keyword',
   text: 'Text',
+  cost: 'Play or use cost',
   dp: 'DP',
   set: 'Set number',
 };
 
 export function describeCondition(condition: Condition): string {
   const value =
-    condition.field === 'dp' ? `${condition.comparison} ${condition.value}` : condition.value;
+    'comparison' in condition ? `${condition.comparison} ${condition.value}` : condition.value;
   const isPartial = condition.field === 'trait' && condition.isPartial;
   const label = `${FIELD_LABELS[condition.field]}${isPartial ? ' contains' : ''}`;
   return `${condition.isNegated ? 'NOT ' : ''}${label}: ${value}`;
@@ -104,15 +106,22 @@ function meetsCriterion(
         ...Object.values(details.effects),
         ...(details.alternateDigivolutions ?? []).map(({ text }) => text),
       ].some((text) => contains(text, condition.value));
+    case 'cost':
+      return compare(details.playCost, condition);
     case 'dp':
-      return details.dp !== undefined && compareDp(details.dp, condition);
+      return compare(details.dp, condition);
   }
 }
 
-function compareDp(dp: number, { comparison, value }: Extract<Criterion, { field: 'dp' }>) {
-  if (comparison === 'at least') return dp >= value;
-  if (comparison === 'at most') return dp <= value;
-  return dp === value;
+/** Cards without the number never match. */
+function compare(
+  actual: number | undefined,
+  { comparison, value }: { comparison: Comparison; value: number },
+): boolean {
+  if (actual === undefined) return false;
+  if (comparison === 'at least') return actual >= value;
+  if (comparison === 'at most') return actual <= value;
+  return actual === value;
 }
 
 function contains(text: string, part: string): boolean {

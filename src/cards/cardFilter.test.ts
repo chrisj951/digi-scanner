@@ -1,4 +1,10 @@
-import { addCondition, matchesFilter, removeCondition, type Condition } from './cardFilter';
+import {
+  addCondition,
+  matchesFilter,
+  removeCondition,
+  type Comparison,
+  type Condition,
+} from './cardFilter';
 import type { CardDetails } from './types';
 
 const card = { number: 'BT1-010', name: 'Agumon' };
@@ -91,6 +97,16 @@ test('compares DP, which not every card has', () => {
     false,
   ]);
   expect(matches({ field: 'dp', comparison: 'at most', value: 0 }, { dp: undefined })).toBe(false);
+});
+
+test('compares the cost, which can be 0 or missing', () => {
+  const find = (comparison: Comparison, value: number, playCost?: number) =>
+    matches({ field: 'cost', comparison, value }, { playCost });
+  expect([4, 5, 6].map((cost) => find('exactly', 5, cost))).toEqual([false, true, false]);
+  expect([4, 5, 6].map((cost) => find('at least', 5, cost))).toEqual([false, true, true]);
+  expect([4, 5, 6].map((cost) => find('at most', 5, cost))).toEqual([true, true, false]);
+  expect(find('exactly', 0, 0)).toBe(true);
+  expect(find('at most', 5, undefined)).toBe(false);
 });
 
 test('counts dual cards as both of their types', () => {

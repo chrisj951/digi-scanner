@@ -55,7 +55,10 @@ export type CardDetails = {
   /** Some Digimon and Digi-Eggs have no level. */
   level?: number;
   dp?: number;
-  /** The use cost for options and dual cards. */
+  /**
+   * The use cost for options, and for dual cards that of their Option half, as they can't be played
+   * and have a "D" in place of a play cost.
+   */
   playCost?: number;
   /** Only the first of the usual costs, as cards with two colors have one for each. */
   digivolveCost?: number;
