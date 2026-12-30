@@ -1,3 +1,4 @@
+import { artOf } from '../cards/cardPhoto.ts';
 import { CARD_COLORS, type Card, type CardDetails, type CardType } from '../cards/types.ts';
 
 /** Dual cards count as Digimon. */
@@ -11,22 +12,22 @@ const TYPE_RANKS: Record<CardType, number> = {
 const UNKNOWN_TYPE_RANK = 4;
 
 /**
- * Sorts by type, then Digimon by level, then by color and card number. Digimon without a level
- * come after the others, and cards without details at the very end. Copies keep their order.
+ * Sorts by type, then Digimon by level, then by color, card number and art. Digimon without a
+ * level come after the others, and cards without details at the very end. Copies keep their order.
  */
 export function sortCards<T extends { card: Card }>(
   items: T[],
   findDetails: (cardNumber: string) => CardDetails | undefined,
 ): T[] {
   return items
-    .map((item) => ({ item, key: toSortKey(item.card.number, findDetails(item.card.number)) }))
+    .map((item) => ({ item, key: toSortKey(item.card, findDetails(item.card.number)) }))
     .sort((a, b) => compareKeys(a.key, b.key))
     .map(({ item }) => item);
 }
 
-type SortKey = [type: number, level: number, colors: string, cardNumber: string];
+type SortKey = [type: number, level: number, colors: string, cardNumber: string, art: number];
 
-function toSortKey(cardNumber: string, details: CardDetails | undefined): SortKey {
+function toSortKey(card: Card, details: CardDetails | undefined): SortKey {
   const typeRank = details ? TYPE_RANKS[details.type] : UNKNOWN_TYPE_RANK;
   const isDigimon = typeRank === TYPE_RANKS.Digimon;
   return [
@@ -35,7 +36,8 @@ function toSortKey(cardNumber: string, details: CardDetails | undefined): SortKe
     // By main color, with cards of only that color before those that have a second one.
     (details?.colors ?? []).map((color) => CARD_COLORS.indexOf(color)).join(''),
     // Padded, so that BT2 comes before BT10.
-    cardNumber.replace(/\d+/g, (digits) => digits.padStart(4, '0')),
+    card.number.replace(/\d+/g, (digits) => digits.padStart(4, '0')),
+    artOf(card),
   ];
 }
 

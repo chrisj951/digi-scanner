@@ -1,4 +1,4 @@
-import { artOf } from '../cards/cardPhoto.ts';
+import { artOf, photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, Stars } from '../cards/types.ts';
 
 /** One physical card in a stack. */
@@ -16,6 +16,10 @@ export type Collection = {
   /** Decks have rules and are listed without their order, but keep it. Missing in older data. */
   isDeck?: boolean;
 };
+
+/** Finds copies of a card, where another art is another card. */
+const isCopyOf = (card: Card | null) => (scan: Scan) =>
+  card !== null && photoIdOf(scan.card) === photoIdOf(card);
 
 /**
  * Cards are only ever added on top, as anywhere else would no longer match the
@@ -111,7 +115,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
         : collection;
     case 'copyRemoved': {
       if (countLastScanned(collection) === 0) return collection;
-      const lastCopy = scans.findLast(({ card }) => card.number === lastScanned?.number);
+      const lastCopy = scans.findLast(isCopyOf(lastScanned));
       return { ...collection, scans: scans.filter((scan) => scan !== lastCopy) };
     }
     case 'removed':
@@ -123,7 +127,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
       };
       const isSwapped = ({ id }: Scan) => change.scanIds.includes(id);
       // Copies that are added from now on are like the one that was scanned last.
-      const lastCopy = scans.findLast(({ card }) => card.number === lastScanned?.number);
+      const lastCopy = scans.findLast(isCopyOf(lastScanned));
       return {
         ...collection,
         scans: scans.map((scan) => (isSwapped(scan) ? { ...scan, card: swap(scan.card) } : scan)),
@@ -138,12 +142,12 @@ export function changeCollection(collection: Collection, change: CollectionChang
  * top, up to the first other card.
  */
 export function countLastScanned({ scans, lastScanned, isDeck }: Collection): number {
-  if (isDeck) return scans.filter(({ card }) => card.number === lastScanned?.number).length;
-  const lastOther = scans.map(({ card }) => card.number !== lastScanned?.number).lastIndexOf(true);
-  return scans.length - 1 - lastOther;
+  const isCopy = isCopyOf(lastScanned);
+  if (isDeck) return scans.filter(isCopy).length;
+  return scans.length - 1 - scans.findLastIndex((scan) => !isCopy(scan));
 }
 
-/** The places of a card in the stack, where 1 was scanned first and lies at the bottom. */
+/** The places of a card in any art in the stack, where 1 was scanned first and lies at the bottom. */
 export function findPositions({ scans }: Collection, cardNumber: string): number[] {
   return scans.flatMap(({ card }, index) => (card.number === cardNumber ? [index + 1] : []));
 }

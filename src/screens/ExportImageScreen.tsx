@@ -90,7 +90,7 @@ function ImagePreview({ collection, catalog }: { collection: Collection; catalog
               title={collection.name}
               detail={formatSize(collection)}
               entries={entries}
-              onSettled={(number) => setSettled((current) => new Set(current).add(number))}
+              onSettled={(photoId) => setSettled((current) => new Set(current).add(photoId))}
             />
           </View>
         </View>

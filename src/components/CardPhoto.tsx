@@ -11,7 +11,7 @@ import { StepButton } from './StepButton';
 type Props = {
   card: Pick<Card, 'number' | 'stars' | 'art'>;
   /** Lets the user pick the art on screen for the card. */
-  swap?: { label: string; isUsed: (art: number) => boolean; onSwap: (art: number) => void };
+  swap?: { label: string; onSwap: (art: number) => void };
 };
 
 /**
@@ -118,7 +118,7 @@ export function CardPhoto({ card, swap }: Props) {
         <Button
           label={swap.label}
           variant="secondary"
-          disabled={swap.isUsed(shownArt)}
+          disabled={shownArt === cardArt}
           onPress={() => swap.onSwap(shownArt)}
         />
       )}

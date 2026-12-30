@@ -4,6 +4,7 @@ import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import { toImageRows } from '../collections/imageRows.ts';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { TilePhoto } from './TilePhoto';
 
 /** 960 pixels, so that images are equally large on every phone. */
@@ -15,11 +16,11 @@ type Props = {
   title: string;
   detail: string;
   entries: { card: Card; count: number }[];
-  /** Called for each card once its image is shown, or it is clear that there is none. */
-  onSettled: (cardNumber: string) => void;
+  /** Called for each image once it is shown, or it is clear that there is none. */
+  onSettled: (photoId: string) => void;
 };
 
-/** One long picture of a deck or collection to export: each card once, with its count. */
+/** One long picture of a deck or collection to export: each card once per art, with its count. */
 export function DeckImage({ ref, title, detail, entries, onSettled }: Props) {
   const { rows, columns } = toImageRows(entries);
   const tileWidth = (DECK_IMAGE_WIDTH - 2 * PADDING) / columns;
@@ -34,12 +35,12 @@ export function DeckImage({ ref, title, detail, entries, onSettled }: Props) {
         {detail}
       </Text>
       {rows.map((row) => (
-        <View key={row[0].card.number} style={imageStyles.row}>
+        <View key={photoIdOf(row[0].card)} style={imageStyles.row}>
           {row.map(({ card, count }) => (
             <View
-              key={card.number}
+              key={photoIdOf(card)}
               accessible
-              accessibilityLabel={`${count} of ${card.name}, ${card.number}`}
+              accessibilityLabel={`${count} of ${card.name}, ${formatCardNumber(card)}`}
               style={styles.tile}
             >
               <View style={styles.card}>
@@ -48,9 +49,9 @@ export function DeckImage({ ref, title, detail, entries, onSettled }: Props) {
                   {card.name}
                 </Text>
                 <Text allowFontScaling={false} style={styles.number}>
-                  {card.number}
+                  {formatCardNumber(card)}
                 </Text>
-                <TilePhoto photoId={photoIdOf(card)} onSettled={() => onSettled(card.number)} />
+                <TilePhoto photoId={photoIdOf(card)} onSettled={() => onSettled(photoIdOf(card))} />
               </View>
               <Text allowFontScaling={false} style={styles.count}>
                 {count}×

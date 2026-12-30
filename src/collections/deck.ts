@@ -1,5 +1,6 @@
+import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, CardDetails } from '../cards/types.ts';
-import type { Collection, CollectionChange } from './collection.ts';
+import type { Collection, CollectionChange, Scan } from './collection.ts';
 import {
   findBannedPartners,
   findMaxCopies,
@@ -14,7 +15,7 @@ export const MAX_DIGI_EGGS = 5;
 
 type FindDetails = (cardNumber: string) => CardDetails | undefined;
 
-/** All copies of one card. */
+/** All copies of one card. The rules count them together, whatever their art. */
 type Copies = {
   card: Card;
   count: number;
@@ -23,14 +24,21 @@ type Copies = {
   sharedLimit: SharedLimit | null;
 };
 
-export type DeckEntry = Copies & {
+/** All copies of one card that have the same art. */
+export type DeckEntry = {
+  card: Card;
+  count: number;
+  /** In the order of the stack. */
+  scanIds: number[];
   /** Why the card can't be in the deck like this, or null if it can. */
   problem: string | null;
 };
 
 export type Deck = {
-  /** One entry per card, sorted. */
+  /** One entry per art of each card, sorted. */
   entries: DeckEntry[];
+  /** What the rules apply to. */
+  copies: Copies[];
   mainCount: number;
   digiEggCount: number;
   /** Cards without details, which count towards the main deck. */
@@ -50,8 +58,14 @@ function toCopies(card: Card, count: number, details: CardDetails | undefined): 
 /** Counts the cards of a deck, whether or not it follows the rules. */
 export function readDeck({ scans }: Pick<Collection, 'scans'>, findDetails: FindDetails): Deck {
   const copiesByNumber = new Map<string, Copies>();
+  const scansByArt = new Map<string, Scan[]>();
   const deck = { mainCount: 0, digiEggCount: 0, unknownCount: 0 };
-  for (const { card } of scans) {
+  for (const scan of scans) {
+    const { card } = scan;
+    const sameArt = scansByArt.get(photoIdOf(card));
+    if (sameArt) sameArt.push(scan);
+    else scansByArt.set(photoIdOf(card), [scan]);
+
     const details = findDetails(card.number);
     const copies = copiesByNumber.get(card.number) ?? toCopies(card, 0, details);
     copies.count += 1;
@@ -61,10 +75,14 @@ export function readDeck({ scans }: Pick<Collection, 'scans'>, findDetails: Find
     if (!details) deck.unknownCount += 1;
   }
   const all = sortCards([...copiesByNumber.values()], findDetails);
-  return {
-    ...deck,
-    entries: all.map((copies) => ({ ...copies, problem: findProblem(copies, all) })),
-  };
+  const problems = new Map(all.map((copies) => [copies.card.number, findProblem(copies, all)]));
+  const entries = [...scansByArt.values()].map((sameArt) => ({
+    card: sameArt[0].card,
+    count: sameArt.length,
+    scanIds: sameArt.map(({ id }) => id),
+    problem: problems.get(sameArt[0].card.number)!,
+  }));
+  return { ...deck, entries: sortCards(entries, findDetails), copies: all };
 }
 
 const formatNames = (all: Copies[]) =>
@@ -101,8 +119,8 @@ export function isValidDeck({ entries, mainCount, digiEggCount }: Deck): boolean
 
 /** Why another copy of a card can't be added, or null if it can. */
 export function findRefusal(deck: Deck, card: Card, findDetails: FindDetails): string | null {
-  const others = deck.entries.filter((entry) => entry.card.number !== card.number);
-  const count = deck.entries.find((entry) => entry.card.number === card.number)?.count ?? 0;
+  const others = deck.copies.filter((other) => other.card.number !== card.number);
+  const count = deck.copies.find((other) => other.card.number === card.number)?.count ?? 0;
   const copies = toCopies(card, count + 1, findDetails(card.number));
   const problem = findProblem(copies, [...others, copies]);
   if (problem) return problem;

@@ -2,7 +2,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { artOf } from '../cards/cardPhoto.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -24,8 +23,8 @@ type Params = {
   number: string;
   /** Where the card was opened from, if it was a collection or deck. */
   collectionId?: string;
-  /** Which copy was opened. Without it, that is all of them. */
-  scanId?: string;
+  /** Which copies were opened there, separated by commas. They have the same art. */
+  scanIds?: string;
 };
 
 /**
@@ -34,12 +33,11 @@ type Params = {
  */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
-  const { number, collectionId, scanId } = useLocalSearchParams<Params>();
+  const { number, collectionId, scanIds = '' } = useLocalSearchParams<Params>();
   const { collections, change } = useCollections();
   const collection = collections.find(({ id }) => id === collectionId);
-  const scans = (collection?.scans ?? []).filter(({ id, card }) =>
-    scanId ? id === Number(scanId) : card.number === number,
-  );
+  const openedIds = scanIds.split(',').map(Number);
+  const scans = (collection?.scans ?? []).filter(({ id }) => openedIds.includes(id));
   const shown = scans[0]?.card ?? { number };
   const catalogState = useCardCatalog();
 
@@ -72,8 +70,6 @@ export function CardDetailsScreen() {
                     scans.length > 1
                       ? `Use this art for all ${scans.length} copies`
                       : 'Use this art',
-                  // Copies in a deck can have different arts.
-                  isUsed: (art) => scans.every(({ card }) => artOf(card) === art),
                   onSwap: (art) =>
                     change(collection.id, {
                       type: 'artSwapped',

@@ -523,17 +523,28 @@ describe('swapping the art', () => {
     expect(button('Show card 3, Red Memory Boost!, P-035')).toBeOnTheScreen();
   });
 
-  test('changes all copies in a deck, as they are listed as one', async () => {
+  test('changes the copies in a deck that are listed as one, but no other arts', async () => {
     mockArts = [0, 1, 2, 4];
-    mockLoad.mockReturnValue([
-      createCollection('deck', 'Deck', [{ ...boost, art: 1 }, agumon, boost], true),
-    ]);
+    const cards = [{ ...boost, art: 1 }, boost, { ...boost, art: 2 }, boost];
+    mockLoad.mockReturnValue([createCollection('deck', 'Deck', cards, true)]);
     await open('/collection/deck');
+    const other = 'Show 1 of Red Memory Boost!, P-035, alternate art 2';
+    for (const view of ['Show images', 'Show list']) {
+      await choose(view);
+      expect(button('Show 2 of Red Memory Boost!, P-035')).toBeOnTheScreen();
+      expect(button('Show 1 of Red Memory Boost!, P-035, alternate art 1')).toBeOnTheScreen();
+      expect(button(other)).toBeOnTheScreen();
+    }
     await press('Show 2 of Red Memory Boost!, P-035');
-    // The first copy has this art already, but the other one doesn't.
+    expect(button('Use this art for all 2 copies')).toBeDisabled();
+    await swipeTo(1);
     await press('Use this art for all 2 copies');
     expect(button('Use this art for all 2 copies')).toBeDisabled();
-    expect(savedScans().map(({ card }) => card.art)).toEqual([1, undefined, 1]);
+    expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 2, 1]);
+    await act(async () => testRouter.back());
+    expect(button('Show 3 of Red Memory Boost!, P-035, alternate art 1')).toBeOnTheScreen();
+    await press('Remove one Red Memory Boost!, P-035, alternate art 2');
+    expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 1]);
   });
 
   test('is not offered for a card that was not opened from a collection', async () => {

@@ -52,6 +52,14 @@ test('keeps the arts that were picked by hand', () => {
   expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
 });
 
+test('keeps different arts of the same card apart in a deck', () => {
+  const arts = [{ ...agumon, art: 2 }, agumon, { ...agumon, stars: 1 }, { ...agumon, art: 3 }];
+  const deck = createCollection('deck', 'Deck', arts, true);
+  const loaded = readCollectionFile(writeCollectionFile(deck));
+  expect(loaded).toEqual(deck);
+  expect(loaded.scans.map(({ card }) => card)).toEqual(arts);
+});
+
 test('can still scan after cards were removed before saving', () => {
   const saved = writeCollectionFile(changeCollection(box, { type: 'removed', scanId: 1 }));
   const { scans } = changeCollection(readCollectionFile(saved), { type: 'scanned', card: agumon });

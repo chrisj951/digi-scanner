@@ -5,12 +5,12 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **Scan hands-free.** Put the phone on a stand above the pile and keep adding cards. The app reads each printed number (such as `BT1-010`) on the device and counts every card, including identical ones in a row.
 - **Keep collections.** Each labeled collection lists its cards in the order of the physical stack. Invert the list to see the top card first. Long press a collection to export, rename, convert or delete it.
 - **See the images.** Lists show a small image of each card. Switch to a grid to see them bigger. The app remembers the choice for all collections and decks. Long press an image to remove the card.
-- **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
+- **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
 - **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
-- **Export as an image.** Share a picture of a collection or deck, with each card once and its count.
+- **Export as an image.** Share a picture of a collection or deck, with each card once per art and its count.
 - **Copy and paste lists.** Export a collection for [TCGplayer](https://www.tcgplayer.com) or [digimoncard.io](https://digimoncard.io), or create one from their lists.
 - **Back up.** Save collections to Google Drive, by hand or automatically, and load them back (Android, needs [setup](#google-drive)).
 
@@ -136,9 +136,9 @@ Almost all code is shared. A module that needs something else on Windows has a s
 
 ### Decks
 
-A deck is a collection that is marked as one. Its list shows each card once with its count, sorted by type, Digimon by level, then color and card number (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back. As all copies are listed as one, picking an art in a deck changes all of them.
+A deck is a collection that is marked as one. Its list shows each card once per art with its count, sorted by type, Digimon by level, then color, card number and art (`sortCards.ts`). The order of the stack is kept underneath, so a deck can be converted back. Two cards have the same art if they have the same image (`photoIdOf`). As copies with the same art are listed as one, picking another art in a deck changes all of those, but no copies with other arts.
 
-`deck.ts` has the rules: 50 cards plus up to 5 Digi-Eggs, and at most 4 copies of a card. Cards that would break them can't be added. A converted collection may break them already, which the list shows in red.
+`deck.ts` has the rules: 50 cards plus up to 5 Digi-Eggs, and at most 4 copies of a card, counting all of its arts together. Cards that would break them can't be added. A converted collection may break them already, which the list shows in red.
 
 Some cards have other limits (`copyLimits.ts`):
 

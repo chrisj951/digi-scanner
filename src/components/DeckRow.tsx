@@ -2,6 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
 import { CardSummary } from './CardSummary';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
 
 type Props = {
@@ -15,9 +16,10 @@ type Props = {
   onRemove: () => void;
 };
 
-/** All copies of one card in a deck, in red if that is not allowed. */
+/** All copies of one card with the same art in a deck, in red if that is not allowed. */
 export function DeckRow({ card, count, problem, canAdd, onOpen, onAdd, onRemove }: Props) {
-  const { name, number } = card;
+  const { name } = card;
+  const number = formatCardNumber(card);
   return (
     <View style={[styles.row, problem && styles.wrongRow]}>
       <Text style={[styles.count, problem && styles.wrongText]}>{count}×</Text>

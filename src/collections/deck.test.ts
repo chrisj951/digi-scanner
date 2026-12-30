@@ -44,18 +44,37 @@ const deckOf = (...cards: Card[]) => createCollection('deck', 'Deck', cards, tru
 const read = (...cards: Card[]) => readDeck(deckOf(...cards), findDetails);
 
 test('lists each card once with its count, sorted', () => {
-  const entry = { isDigiEgg: false, maxCopies: 4, sharedLimit: null, problem: null };
-  expect(read(unknown, gabumon, agumon, egg, gabumon)).toEqual({
+  expect(read(unknown, gabumon, agumon, egg, gabumon)).toMatchObject({
     entries: [
-      { ...entry, card: egg, count: 1, isDigiEgg: true },
-      { ...entry, card: agumon, count: 1 },
-      { ...entry, card: gabumon, count: 2 },
-      { ...entry, card: unknown, count: 1 },
+      { card: egg, count: 1, scanIds: [4], problem: null },
+      { card: agumon, count: 1, scanIds: [3], problem: null },
+      { card: gabumon, count: 2, scanIds: [2, 5], problem: null },
+      { card: unknown, count: 1, scanIds: [1], problem: null },
     ],
     mainCount: 4,
     digiEggCount: 1,
     unknownCount: 1,
   });
+});
+
+test('lists each art separately, but counts them together for the rules', () => {
+  const picked = { ...agumon, art: 2 };
+  const starred = { ...agumon, stars: 1 };
+  // The same art as the one with a star.
+  const first = { ...agumon, art: 1 };
+  const four = read(picked, starred, agumon, first);
+  expect(four.entries).toEqual([
+    { card: agumon, count: 1, scanIds: [3], problem: null },
+    { card: starred, count: 2, scanIds: [2, 4], problem: null },
+    { card: picked, count: 1, scanIds: [1], problem: null },
+  ]);
+  expect(findRefusal(four, { ...agumon, art: 3 }, findDetails)).toMatch('4 copies');
+  const five = read(picked, starred, agumon, first, picked);
+  expect(five.entries.map(({ problem }) => problem)).toEqual(
+    Array(3).fill('At most 4 copies allowed'),
+  );
+  const restricted = cardOf('BT3-002');
+  expect(findRefusal(read(restricted), { ...restricted, art: 1 }, findDetails)).toMatch('1 copy');
 });
 
 test('needs 50 cards, up to 5 Digi-Eggs, and at most 4 copies', () => {

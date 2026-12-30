@@ -82,6 +82,18 @@ test('removes only the copies on top, and can add them back', () => {
   expect(restored.scans.at(-1)).toEqual({ id: 7, card: agumon });
 });
 
+test('counts and removes only copies with the same art', () => {
+  const other = { ...agumon, art: 2 };
+  for (const isDeck of [false, true]) {
+    const cards = createCollection('box', 'Box', [other, agumon, other], isDeck);
+    expect(countLastScanned(cards)).toBe(isDeck ? 2 : 1);
+    const added = changeCollection(cards, { type: 'scanned', card: agumon });
+    expect(countLastScanned(added)).toBe(isDeck ? 2 : 1);
+    const removed = changeCollection(added, { type: 'copyRemoved' });
+    expect(removed.scans).toEqual(cards.scans);
+  }
+});
+
 test('has nothing to add or remove before the first scan', () => {
   expect(run({ type: 'copyAdded' }, { type: 'copyRemoved' })).toEqual(empty);
   expect(countLastScanned(empty)).toBe(0);

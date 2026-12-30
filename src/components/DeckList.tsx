@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
@@ -12,10 +13,12 @@ import {
   MAX_DIGI_EGGS,
   readDeck,
   type Deck,
+  type DeckEntry,
 } from '../collections/deck.ts';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
 import { FlyoutMenu, type Point } from './FlyoutMenu';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { formatCards } from './formatCount.ts';
 import { Notice } from './Notice';
 
@@ -24,11 +27,11 @@ type Props = {
   header: ReactElement;
   /** Shows a grid of images instead of rows of text. */
   showImages: boolean;
-  onOpen: (card: Card) => void;
+  onOpen: (card: Card, scanIds: number[]) => void;
   onChange: (change: CollectionChange) => void;
 };
 
-/** Lists each card of a deck once, sorted and with its number of copies. */
+/** Lists each card of a deck once per art, sorted and with its number of copies. */
 export function DeckList({ collection, header, showImages, onOpen, onChange }: Props) {
   const columns = useTileColumns();
   const catalogState = useCardCatalog();
@@ -48,11 +51,9 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
   }, [scans, catalog]);
 
   /** The card that was long pressed, as tiles have no button to remove it. */
-  const [menu, setMenu] = useState<{ card: Card; anchor: Point } | null>(null);
-  function removeOne({ number }: Card) {
-    const scan = scans.filter(({ card }) => card.number === number).at(-1)!;
-    onChange({ type: 'removed', scanId: scan.id });
-  }
+  const [menu, setMenu] = useState<{ entry: DeckEntry; anchor: Point } | null>(null);
+  const removeOne = ({ scanIds }: DeckEntry) =>
+    onChange({ type: 'removed', scanId: scanIds.at(-1)! });
 
   return (
     <>
@@ -60,7 +61,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         key={showImages ? `images-${columns}` : 'rows'} // The number of columns can't change.
         numColumns={showImages ? columns : 1}
         data={deck?.entries}
-        keyExtractor={({ card }) => card.number}
+        keyExtractor={({ card }) => photoIdOf(card)}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -75,16 +76,17 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
             )}
           </View>
         }
-        renderItem={({ item: { card, count, problem } }) =>
-          showImages ? (
+        renderItem={({ item: entry }) => {
+          const { card, count, scanIds, problem } = entry;
+          return showImages ? (
             <CardTile
               card={card}
               caption={`${count}×`}
-              accessibilityLabel={`Show ${count} of ${card.name}, ${card.number}${problem ? `, ${problem}` : ''}`}
+              accessibilityLabel={`Show ${count} of ${card.name}, ${formatCardNumber(card)}${problem ? `, ${problem}` : ''}`}
               columns={columns}
               problem={problem}
-              onOpen={() => onOpen(card)}
-              onLongPress={(anchor) => setMenu({ card, anchor })}
+              onOpen={() => onOpen(card, scanIds)}
+              onLongPress={(anchor) => setMenu({ entry, anchor })}
             />
           ) : (
             <DeckRow
@@ -92,18 +94,18 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               count={count}
               problem={problem}
               canAdd={!refusals!.get(card.number)}
-              onOpen={() => onOpen(card)}
+              onOpen={() => onOpen(card, scanIds)}
               onAdd={() => onChange({ type: 'scanned', card })}
-              onRemove={() => removeOne(card)}
+              onRemove={() => removeOne(entry)}
             />
-          )
-        }
+          );
+        }}
       />
       {menu && (
         <FlyoutMenu
           isOpen
           items={[
-            { label: 'Remove one copy', isDestructive: true, onPress: () => removeOne(menu.card) },
+            { label: 'Remove one copy', isDestructive: true, onPress: () => removeOne(menu.entry) },
           ]}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
