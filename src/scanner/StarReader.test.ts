@@ -65,6 +65,12 @@ test('needs more reads to be sure that there are no stars', () => {
   expect(show('BT1-010', 0, 0, 0, 0, 0)).toEqual([null, null, null, null, 0]);
 });
 
+test('knows "SP" after as many reads as stars', () => {
+  mockCountStars.mockReturnValue('SP');
+  scan(agumon, 1);
+  expect(show('BT1-010', 0, 0, 0)).toEqual([null, 'SP', null]);
+});
+
 test('gives up on cards without anything to read', () => {
   scan(agumon, 1);
   show('BT1-010', ...Array(30).fill(UNKNOWN));

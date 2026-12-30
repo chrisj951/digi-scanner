@@ -77,6 +77,8 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
     latestOnRead.current(lines);
   }, []);
 
+  // The text recognition only turns them upright on iOS.
+  const hasUprightCorners = Platform.OS === 'ios';
   const onFrame = useCallback(
     (frame: Frame) => {
       'worklet';
@@ -92,6 +94,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
         const lines: TextLine[] = [];
         /** Single words, as a line may also have the name of the card. */
         const cardNumbers: NumberPosition[] = [];
+        const orientation = hasUprightCorners ? 'up' : frame.orientation;
         for (const block of scanText(frame).blocks) {
           for (const { lineText, lineFrame, elements } of block.lines) {
             lines.push({
@@ -104,7 +107,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
             for (const { elementText, elementFrame, elementCornerPoints } of elements) {
               if (!CARD_NUMBER.test(elementText)) continue;
               const center = { x: elementFrame.boundingCenterX, y: elementFrame.boundingCenterY };
-              const position = locateNumber(elementText, center, elementCornerPoints);
+              const position = locateNumber(elementText, center, orientation, elementCornerPoints);
               if (position) cardNumbers.push(position);
             }
           }
@@ -125,7 +128,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, sty
         frame.dispose();
       }
     },
-    [handleRead, handleStarArea, handleThumbnail, scanText],
+    [handleRead, handleStarArea, handleThumbnail, hasUprightCorners, scanText],
   );
 
   const frameOutput = useFrameOutput({

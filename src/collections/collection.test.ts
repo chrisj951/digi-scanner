@@ -1,4 +1,4 @@
-import type { Card } from '../cards/types';
+import type { Card, Stars } from '../cards/types';
 import {
   changeCollection,
   countLastScanned,
@@ -126,7 +126,7 @@ describe('putting in a collection from elsewhere', () => {
 });
 
 describe('counted stars', () => {
-  const counted = (card: Card, stars: number): CollectionChange => ({
+  const counted = (card: Card, stars: Stars): CollectionChange => ({
     type: 'starsCounted',
     card,
     stars,
@@ -143,6 +143,8 @@ describe('counted stars', () => {
     const one = changeCollection(none, counted(agumon, 1));
     expect(changeCollection(one, counted(agumon, 1))).toBe(one);
     expect(changeCollection(one, counted(agumon, 0))).toEqual(none);
+    const special = changeCollection(one, counted(agumon, 'SP'));
+    expect(special.scans.at(-1)!.card.stars).toBe('SP');
   });
 
   test('are ignored if the card was already removed', () => {

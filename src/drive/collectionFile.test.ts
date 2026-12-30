@@ -33,8 +33,10 @@ test('keeps decks apart, without changing the files of other collections', () =>
 });
 
 test('keeps the stars of alternate arts, without changing the files of other collections', () => {
-  const alternate = changeCollection(box, { type: 'starsCounted', card: agumon, stars: 1 });
-  expect(readCollectionFile(writeCollectionFile(alternate))).toEqual(alternate);
+  for (const stars of [1, 'SP'] as const) {
+    const alternate = changeCollection(box, { type: 'starsCounted', card: agumon, stars });
+    expect(readCollectionFile(writeCollectionFile(alternate))).toEqual(alternate);
+  }
   expect(Object.keys(file.cards[0])).toEqual(['number', 'name']);
 
   const edited = { ...file, cards: [{ ...agumon, stars: 'many' }] };

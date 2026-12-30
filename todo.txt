@@ -1,4 +1,4 @@
-- Tell apart alternate arts that the number of stars can't: older ones and promos without stars, those with "SP", and several arts of a card with the same number of stars
+- Tell apart alternate arts that the number of stars can't: older ones and promos without stars, and several arts of a card with the same number of stars
 - Google Drive in the Windows app, so that collections can move between phone and computer without losing the order of the stack
   - Needs its own way to sign in through the browser, as the Google library only works on Android
   - Needs its own client ID in the Google Cloud console, in the same project, so that it should see the files saved by the phone
@@ -6,4 +6,5 @@
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
 - Let the user pick an alternate art when adding a card by name
+- When viewing a card, let the user swipe the image to go between the normal and alternate arts
 - Show a tiny card image in each row when adding a card by name, without making the rows any taller

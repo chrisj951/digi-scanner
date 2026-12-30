@@ -5,7 +5,7 @@ import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos';
-import type { Card, CardDetails } from '../cards/types';
+import type { Card, CardDetails, Stars } from '../cards/types';
 import type { CardCatalogState } from '../cards/useCardCatalog';
 import { copyText, readCopiedText } from '../collections/clipboard';
 import { shareImage } from '../collections/shareImage';
@@ -21,7 +21,7 @@ const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 let mockShowImages: boolean;
-let mockStars: number | null;
+let mockStars: Stars | null;
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
@@ -1143,6 +1143,22 @@ describe('scanning', () => {
     await press('Show card 2, Agumon, BT1-010 ★');
     expect(screen.getByLabelText('Image of BT1-010 ★')).toHaveProp('source', {
       uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010_P1.png',
+    });
+  });
+
+  test('notices "SP", and shows it in the collection and its details', async () => {
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box');
+    await press('Scan cards');
+    await scan(agumon);
+    mockStars = 'SP';
+    await act(async () => {
+      for (let i = 0; i < 3; i++) mockCamera.mock.lastCall![0].onStarArea('BT1-010', []);
+    });
+    await press('Done');
+    await press('Show card 1, Agumon, BT1-010 SP');
+    expect(screen.getByLabelText('Image of BT1-010 SP')).toHaveProp('source', {
+      uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010_P2.png',
     });
   });
 

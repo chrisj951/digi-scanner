@@ -42,7 +42,7 @@ export function readCollectionFile(content: string): Collection {
     (collection, { number, name, stars }) =>
       changeCollection(collection, {
         type: 'scanned',
-        card: { number, name, ...(isCount(stars) && { stars }) },
+        card: { number, name, ...((isCount(stars) || stars === 'SP') && { stars }) },
       }),
     createCollection(file.id!, file.name!, [], file.isDeck),
   );

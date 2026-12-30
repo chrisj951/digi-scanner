@@ -1,5 +1,5 @@
 import type { CardCatalog } from '../cards/CardCatalog.ts';
-import type { Card } from '../cards/types.ts';
+import type { Card, Stars } from '../cards/types.ts';
 import { countStars } from './countStars.ts';
 import { PlacementDetector } from './PlacementDetector.ts';
 import type { StarArea } from './readStarArea.ts';
@@ -22,7 +22,7 @@ const MAX_READS_AT_ONCE = 4;
 type RecentArea = { text: string; area: StarArea; at: number };
 
 /**
- * Finds out how many stars each scanned card has, from several reads that may differ. A card is
+ * Finds out how many stars each scanned card has, or if it has "SP", from several reads that may differ. A card is
  * only scanned after it lay still for a moment, so this keeps the pictures from that time, and
  * usually knows the stars as soon as the card is scanned. It has a detector of its own, so it can't
  * influence the scanning.
@@ -34,7 +34,7 @@ export class StarReader {
   /** The last scanned card. */
   private scan = { id: '', number: '', at: 0 };
   private isInView = false;
-  private reads = new Map<number, number>();
+  private reads = new Map<Stars, number>();
   private readCount = 0;
   private isSettled = false;
 
@@ -50,7 +50,7 @@ export class StarReader {
    * Receives the card in view, and how many were scanned. Like `handleArea`, it returns the number
    * of stars once per scan, when it is certain.
    */
-  handleCard(card: Card | null, scanCount: number, now: number): number | null {
+  handleCard(card: Card | null, scanCount: number, now: number): Stars | null {
     this.isInView = card !== null;
     if (!card) return null;
     const { number } = card;
@@ -79,7 +79,7 @@ export class StarReader {
   }
 
   /** Receives the area with the stars of a card, and the text that was read as its number. */
-  handleArea(text: string, area: StarArea, now: number): number | null {
+  handleArea(text: string, area: StarArea, now: number): Stars | null {
     this.recentAreas = [...this.recentAreas, { text, area, at: now }].slice(-MAX_RECENT_AREAS);
     const isDone = this.isSettled || this.readCount >= MAX_READS;
     if (!this.isInView || isDone || !this.isScanned(text)) return null;
@@ -90,7 +90,7 @@ export class StarReader {
     return this.catalog.findInText(text).some(({ number }) => number === this.scan.number);
   }
 
-  private read(area: StarArea): number | null {
+  private read(area: StarArea): Stars | null {
     this.readCount += 1;
     const stars = countStars(area);
     if (stars === null) return null;

@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
-import type { Card } from '../cards/types.ts';
+import type { Card, Stars } from '../cards/types.ts';
 import type { StarArea } from './readStarArea.ts';
 import { StarReader } from './StarReader.ts';
 import type { Thumbnail } from './types.ts';
 
 type Detection = { card: Card | null; scanCount: number };
 
-/** Reports how many stars each scanned card has, once per scan. It only watches the scanning. */
+/** Reports how many stars each scanned card has, or that it has "SP", once per scan. It only watches the scanning. */
 export function useStarReader(
   catalog: CardCatalog | null,
   { card, scanCount }: Detection,
-  onStars: (card: Card, stars: number) => void,
+  onStars: (card: Card, stars: Stars) => void,
 ) {
   const latest = useRef({ card, onStars });
   useEffect(() => {
@@ -24,9 +24,9 @@ export function useStarReader(
     reader.current = catalog && new StarReader(catalog);
   }, [catalog]);
 
-  const report = useCallback((stars: number | null | undefined) => {
+  const report = useCallback((stars: Stars | null = null) => {
     const { card, onStars } = latest.current;
-    if (card && typeof stars === 'number') onStars(card, stars);
+    if (card && stars !== null) onStars(card, stars);
   }, []);
 
   useEffect(() => {

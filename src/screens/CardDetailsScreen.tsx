@@ -22,7 +22,7 @@ const EFFECT_TITLES: [EffectKind, string][] = [
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { number, stars } = useLocalSearchParams<{ number: string; stars?: string }>();
-  const shown = { number, stars: Number(stars ?? 0) };
+  const shown = { number, stars: stars === 'SP' ? ('SP' as const) : Number(stars ?? 0) };
   const catalogState = useCardCatalog();
 
   function renderContent() {
