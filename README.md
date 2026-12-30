@@ -71,7 +71,7 @@ Collections are in `%APPDATA%\Digi Scanner\documents`, in the same format as on 
 | `npm run lint`            | Checks formatting, code style and common mistakes             |
 | `npm run format`          | Formats all files with Prettier                               |
 
-None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings.
+None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings. Each is marked as `stable` (the phone was on a stand) or `unstable` (it moved, for example in a hand), as these may need different settings one day.
 
 ## Project structure
 
@@ -104,6 +104,12 @@ The border around the camera picture is green from each scan until the picture m
 
 The phone has to stay still. A hand passing by or a card being taken away can count as a card, and very fast stacking can miss one. The + and − buttons correct the card on top.
 
+#### Alternate arts
+
+Cards since about BT16 have stars next to their rarity if they are an alternate art. Text recognition can't read these, so `readStarArea` copies the few pixels below the card number (generously, as text positions come from an earlier frame, and turned upright), and `countStars` compares them with the shapes in `starShapes.json`: first to find the rarity, then for the stars next to it. A card is only scanned after it lay still for a moment, so `StarReader` keeps the pictures from that time and usually knows the stars as soon as the card is scanned. It needs two reads that agree, or five to be sure that there are no stars, and gives up after 20. Like `useScanFeedback`, it only watches, so it can't affect which cards are counted.
+
+The stars are kept with the card in the collection and shown behind its number. They also select its image. Not every alternate art can be told apart like this: older ones and many promos have no stars, some have "SP" instead, and a card can have several arts with the same number of stars. If the stars can't be read, the card is shown with its normal art.
+
 ### Card data
 
 Card names, numbers and details come from the [digimoncard.io](https://digimoncard.io) API. The app downloads the list on first launch and refreshes it weekly, so scanning works offline after that. To get newly released cards sooner, use **Settings > Refresh card list**. Implement `CardSource` to use a different provider.
@@ -112,7 +118,7 @@ Card names, numbers and details come from the [digimoncard.io](https://digimonca
 
 The Cards tab filters with `cardFilter.ts`. A filter is a list of groups: a card has to meet all conditions of at least one group. That allows "red AND Beast", "red OR blue", and combinations of both. Each condition can be negated, as in "red AND NOT Beast". A trait is either a whole one or part of one, so "trait contains beast AND NOT Sea Beast" finds Beast and Beastkin. Cards whose details are missing match neither a condition on those details nor its negation.
 
-Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
+Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Alternate arts end in `_P1`, `_P2` and so on there, which matched the number of stars for all but about 20 cards in December 2026. Those are in `oneStarPhotos.json`. If an image shows the wrong art of a card with one star, add it there. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
 
 ### Collections
 

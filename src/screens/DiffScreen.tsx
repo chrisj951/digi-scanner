@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { diffCards } from '../collections/diffCards.ts';
+import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { useDrive } from '../drive/DriveProvider';
@@ -82,7 +83,7 @@ export function DiffScreen() {
         return (
           <View
             accessible
-            accessibilityLabel={`Only on ${isOnPhone ? 'this phone' : 'Drive'}: card ${position}, ${card.name}, ${card.number}`}
+            accessibilityLabel={`Only on ${isOnPhone ? 'this phone' : 'Drive'}: card ${position}, ${card.name}, ${formatCardNumber(card)}`}
             style={styles.row}
           >
             <Text style={[color, styles.position]}>
@@ -90,7 +91,7 @@ export function DiffScreen() {
             </Text>
             <View style={styles.details}>
               <Text style={styles.name}>{card.name}</Text>
-              <Text style={styles.text}>{card.number}</Text>
+              <Text style={styles.text}>{formatCardNumber(card)}</Text>
             </View>
           </View>
         );

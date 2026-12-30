@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import type { CollectionChange } from '../collections/collection.ts';
@@ -32,7 +33,7 @@ export function CollectionScreen() {
   // Also loads the images of cards that are added while this screen is open.
   const allScans = collection?.scans;
   useEffect(() => {
-    if (allScans) preloadCardPhotos(allScans.map(({ card }) => card.number));
+    if (allScans) preloadCardPhotos(allScans.map(({ card }) => photoIdOf(card)));
   }, [allScans]);
 
   if (!collection) return <MissingCollection />;
@@ -56,7 +57,11 @@ export function CollectionScreen() {
     collection,
     header: <Text style={styles.size}>{formatSize(collection)}</Text>,
     showImages,
-    onOpen: (card: Card) => router.push(`/card/${encodeURIComponent(card.number)}`),
+    onOpen: (card: Card) =>
+      router.push({
+        pathname: '/card/[number]',
+        params: { number: card.number, ...(card.stars && { stars: card.stars }) },
+      }),
     onChange: (requested: CollectionChange) => change(id, requested),
   };
   return (

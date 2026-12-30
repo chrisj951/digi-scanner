@@ -10,6 +10,8 @@ import {
 import { useTextRecognition } from 'react-native-vision-camera-ocr-plus';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { locateNumber } from './locateNumber.ts';
+import { type NumberPosition, readStarArea, type StarArea } from './readStarArea.ts';
 import { readThumbnail } from './readThumbnail.ts';
 import type { TextLine, Thumbnail } from './types.ts';
 
@@ -18,6 +20,13 @@ const REPEAT_INTERVAL_MS = 250;
 
 /** How often to check the picture for movement. */
 const THUMBNAIL_INTERVAL_MS = 100;
+
+/** How often to look for stars next to card numbers. */
+const STARS_INTERVAL_MS = 100;
+/** Usually only one card is in view, and more would take too long. */
+const MAX_STAR_AREAS = 2;
+/** Text that is nothing but a card number, or almost, as letters and digits can be mixed up. */
+const CARD_NUMBER = /^[A-Z0-9]{1,5}-(?=[A-Z]*\d)[A-Z0-9]{2,3}$/;
 
 const RECOGNITION_OPTIONS = {
   language: 'latin',
@@ -31,23 +40,31 @@ type Props = {
   onRead: (lines: TextLine[]) => void;
   /** Called several times a second with a tiny version of the picture. */
   onThumbnail: (thumbnail: Thumbnail) => void;
+  /** Called a few times a second for each card number in view, with the picture next to it. */
+  onStarArea: (text: string, area: StarArea) => void;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Camera preview that continuously reads text. Knows nothing about cards. */
-export function TextScannerCamera({ device, onRead, onThumbnail, style }: Props) {
+export function TextScannerCamera({ device, onRead, onThumbnail, onStarArea, style }: Props) {
   const isActive = useIsAppActive();
   const { scanText } = useTextRecognition(RECOGNITION_OPTIONS);
 
   const latestOnRead = useRef(onRead);
   const latestOnThumbnail = useRef(onThumbnail);
+  const latestOnStarArea = useRef(onStarArea);
   useEffect(() => {
     latestOnRead.current = onRead;
     latestOnThumbnail.current = onThumbnail;
-  }, [onRead, onThumbnail]);
+    latestOnStarArea.current = onStarArea;
+  }, [onRead, onThumbnail, onStarArea]);
 
   const handleThumbnail = useCallback((thumbnail: Thumbnail) => {
     latestOnThumbnail.current(thumbnail);
+  }, []);
+
+  const handleStarArea = useCallback((text: string, area: StarArea) => {
+    latestOnStarArea.current(text, area);
   }, []);
 
   const lastRead = useRef({ content: '', at: 0 });
@@ -65,7 +82,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, style }: Props)
       'worklet';
       try {
         // Worklets keep their own globals, which last from frame to frame.
-        const memory = globalThis as { lastThumbnailAt?: number };
+        const memory = globalThis as { lastThumbnailAt?: number; lastStarsAt?: number };
         const now = Date.now();
         if (now - (memory.lastThumbnailAt ?? 0) >= THUMBNAIL_INTERVAL_MS) {
           memory.lastThumbnailAt = now;
@@ -73,8 +90,10 @@ export function TextScannerCamera({ device, onRead, onThumbnail, style }: Props)
         }
 
         const lines: TextLine[] = [];
+        /** Single words, as a line may also have the name of the card. */
+        const cardNumbers: NumberPosition[] = [];
         for (const block of scanText(frame).blocks) {
-          for (const { lineText, lineFrame } of block.lines) {
+          for (const { lineText, lineFrame, elements } of block.lines) {
             lines.push({
               text: lineText,
               x: lineFrame.boundingCenterX,
@@ -82,9 +101,23 @@ export function TextScannerCamera({ device, onRead, onThumbnail, style }: Props)
               width: lineFrame.width,
               height: lineFrame.height,
             });
+            for (const { elementText, elementFrame, elementCornerPoints } of elements) {
+              if (!CARD_NUMBER.test(elementText)) continue;
+              const center = { x: elementFrame.boundingCenterX, y: elementFrame.boundingCenterY };
+              const position = locateNumber(elementText, center, elementCornerPoints);
+              if (position) cardNumbers.push(position);
+            }
           }
         }
         scheduleOnRN(handleRead, lines);
+
+        // Last, so that it can't get in the way of detecting cards.
+        if (cardNumbers.length > 0 && now - (memory.lastStarsAt ?? 0) >= STARS_INTERVAL_MS) {
+          memory.lastStarsAt = now;
+          for (const cardNumber of cardNumbers.slice(0, MAX_STAR_AREAS)) {
+            scheduleOnRN(handleStarArea, cardNumber.text, readStarArea(frame, cardNumber));
+          }
+        }
       } catch (error) {
         // One unreadable frame should not stop the scanner.
         console.warn('Could not read a camera frame', String(error));
@@ -92,7 +125,7 @@ export function TextScannerCamera({ device, onRead, onThumbnail, style }: Props)
         frame.dispose();
       }
     },
-    [handleRead, handleThumbnail, scanText],
+    [handleRead, handleStarArea, handleThumbnail, scanText],
   );
 
   const frameOutput = useFrameOutput({

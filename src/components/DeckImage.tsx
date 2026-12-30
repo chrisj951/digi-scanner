@@ -1,7 +1,7 @@
 import type { ComponentRef, Ref } from 'react';
 import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 
-import { CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
+import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import { toImageRows } from '../collections/imageRows.ts';
 import { TilePhoto } from './TilePhoto';
@@ -50,7 +50,7 @@ export function DeckImage({ ref, title, detail, entries, onSettled }: Props) {
                 <Text allowFontScaling={false} style={styles.number}>
                   {card.number}
                 </Text>
-                <TilePhoto number={card.number} onSettled={() => onSettled(card.number)} />
+                <TilePhoto photoId={photoIdOf(card)} onSettled={() => onSettled(card.number)} />
               </View>
               <Text allowFontScaling={false} style={styles.count}>
                 {count}×

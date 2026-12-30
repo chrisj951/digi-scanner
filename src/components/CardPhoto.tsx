@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text } from 'react-native';
 
-import { CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl } from '../cards/cardPhoto.ts';
+import { CARD_PHOTO_ASPECT_RATIO, cardPhotoUrl, photoIdOf } from '../cards/cardPhoto.ts';
+import type { Card } from '../cards/types.ts';
+import { formatCardNumber } from './formatCardNumber.ts';
 
 /** An image of a card, loaded from the internet. */
-export function CardPhoto({ number }: { number: string }) {
+export function CardPhoto({ card }: { card: Pick<Card, 'number' | 'stars'> }) {
   const [failed, setFailed] = useState(false);
 
   if (failed) {
@@ -18,8 +20,8 @@ export function CardPhoto({ number }: { number: string }) {
     <Image
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Image of ${number}`}
-      source={{ uri: cardPhotoUrl(number) }}
+      accessibilityLabel={`Image of ${formatCardNumber(card)}`}
+      source={{ uri: cardPhotoUrl(photoIdOf(card)) }}
       resizeMode="contain"
       onError={() => setFailed(true)}
       style={styles.photo}

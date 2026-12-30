@@ -134,6 +134,12 @@ export function applyDeckRules(
     return reason ? { card, reason } : null;
   };
 
+  if (change.type === 'starsCounted') {
+    // A card that was not added has no place in the deck, and is still refused.
+    const isRefused = lastRefusal?.card.number === change.card.number;
+    return { change: isRefused ? null : change, refusal: lastRefusal };
+  }
+
   let refusal: Refusal | null = null;
   if (change.type === 'corrected') {
     if (lastRefusal?.card.number === change.from.number) {

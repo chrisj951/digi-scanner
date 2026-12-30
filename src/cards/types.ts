@@ -2,6 +2,11 @@ export type Card = {
   /** Printed card number, for example "BT1-010". Unique per card. */
   number: string;
   name: string;
+  /**
+   * Stars printed next to the rarity, which mark alternate arts. Only scanned cards have this, and
+   * only if there are any.
+   */
+  stars?: number;
 };
 
 /** "Dual" cards are both a Digimon and an Option. */

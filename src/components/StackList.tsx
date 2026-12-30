@@ -5,6 +5,7 @@ import type { Card } from '../cards/types.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
 import { CardTile, useTileColumns } from './CardTile';
 import { FlyoutMenu, type Point } from './FlyoutMenu';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { ScanRow } from './ScanRow';
 
 type Props = {
@@ -58,7 +59,7 @@ export function StackList({
             <CardTile
               card={card}
               caption={String(position)}
-              accessibilityLabel={`Show card ${position}, ${card.name}, ${card.number}`}
+              accessibilityLabel={`Show card ${position}, ${card.name}, ${formatCardNumber(card)}`}
               columns={columns}
               onOpen={() => onOpen(card)}
               onLongPress={(anchor) => setMenu({ scanId: id, position, anchor })}

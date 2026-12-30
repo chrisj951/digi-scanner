@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
+import { formatCardNumber } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
 
 type Props = {
@@ -18,7 +19,7 @@ export function CardCounter({ card, count, onAdd, onRemove }: Props) {
         <Text style={styles.name} numberOfLines={2}>
           {card.name}
         </Text>
-        <Text style={styles.number}>{card.number}</Text>
+        <Text style={styles.number}>{formatCardNumber(card)}</Text>
       </View>
       <StepButton
         symbol="−"

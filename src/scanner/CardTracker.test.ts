@@ -153,13 +153,16 @@ describe('without a card being placed', () => {
 });
 
 /** Runs a recorded session of real cards; returns the numbers of the cards counted. */
-function replay(session: unknown, cardNumbers: string[]): string[] {
+function replay(session: { reads: unknown }, cardNumbers: string[]): string[] {
   const catalog = new CardCatalog(cardNumbers.map((number) => ({ number, name: number })));
   const detector = new PlacementDetector();
   const counted: string[] = [];
 
   // Each entry is a time with either a thumbnail in hexadecimal or the numbers read.
-  const recording = session as [number, string | [string, number, number, number, number][]][];
+  const recording = session.reads as [
+    number,
+    string | [string, number, number, number, number][],
+  ][];
   for (const [time, data] of recording) {
     if (typeof data === 'string') {
       const thumbnail = data.match(/../g)!.map((value) => parseInt(value, 16));

@@ -11,11 +11,17 @@ type CollectionFile = {
   isDeck?: true;
 };
 
+const isCount = (value: unknown) => Number.isInteger(value) && Number(value) > 0;
 const isText = (value: unknown) => typeof value === 'string' && value !== '';
 
 export function writeCollectionFile({ id, name, scans, isDeck }: Collection): string {
   // Always written the same way, so that equal collections have equal files.
-  const cards = scans.map(({ card }) => ({ number: card.number, name: card.name }));
+  const cards = scans.map(({ card: { number, name, stars } }) => ({
+    number,
+    name,
+    // Left out without any, so that files from before stars were read stay the same.
+    ...(stars && { stars }),
+  }));
   const file: CollectionFile = { version: 1, id, name, cards, ...(isDeck && { isDeck }) };
   return JSON.stringify(file);
 }
@@ -33,8 +39,11 @@ export function readCollectionFile(content: string): Collection {
     throw new Error('The file is not a collection');
   }
   return file.cards.reduce(
-    (collection, { number, name }) =>
-      changeCollection(collection, { type: 'scanned', card: { number, name } }),
+    (collection, { number, name, stars }) =>
+      changeCollection(collection, {
+        type: 'scanned',
+        card: { number, name, ...(isCount(stars) && { stars }) },
+      }),
     createCollection(file.id!, file.name!, [], file.isDeck),
   );
 }

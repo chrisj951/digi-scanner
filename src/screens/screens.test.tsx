@@ -21,6 +21,7 @@ const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 let mockShowImages: boolean;
+let mockStars: number | null;
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
@@ -56,6 +57,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
     },
   };
 });
+jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
@@ -653,6 +655,27 @@ describe('a deck', () => {
     expect(screen.getByLabelText('3 of Agumon')).toBeOnTheScreen();
   });
 
+  test('keeps refusing a card whose stars are known right away', async () => {
+    await openDeck([agumon, agumon, agumon, agumon], '/scan');
+    await scan(gabumon);
+    const saved = mockSave.mock.lastCall![0];
+    mockStars = 1;
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await act(async () => {
+      for (let i = 0; i < 4; i++) {
+        now += 100;
+        const { onThumbnail, onStarArea } = mockCamera.mock.lastCall![0];
+        onThumbnail(Array(192).fill(0));
+        onStarArea('BT1-010', []);
+      }
+    });
+    await scan(agumon);
+    clock.mockRestore();
+    expect(screen.getByText(/^Agumon \(BT1-010\) was not added/)).toBeOnTheScreen();
+    expect(mockSave.mock.lastCall![0]).toEqual(saved);
+  });
+
   test('refuses cards added by name that break the rules', async () => {
     await openDeck([gabumon, agumon, agumon, agumon, agumon], '/add');
     expect(screen.getByText('The card you choose is added to the deck.')).toBeOnTheScreen();
@@ -1101,6 +1124,26 @@ describe('scanning', () => {
     await press('Add one Agumon');
     expect(screen.getByLabelText('2 of Agumon')).toBeOnTheScreen();
     expect(savedCards('Box')).toEqual(['Agumon', 'Gabumon', 'Agumon', 'Agumon']);
+  });
+
+  test('notices an alternate art, and shows it in the collection and its details', async () => {
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box');
+    await press('Scan cards');
+    await scan(agumon);
+    await scan(agumon);
+    mockStars = 1;
+    await act(async () => {
+      for (let i = 0; i < 3; i++) mockCamera.mock.lastCall![0].onStarArea('BT1-010', []);
+    });
+    expect(screen.getByText('BT1-010 ★')).toBeOnTheScreen();
+    await press('Done');
+    expect(button('Show card 1, Agumon, BT1-010')).toBeOnTheScreen();
+    expect(preloadCardPhotos).toHaveBeenLastCalledWith(['BT1-010', 'BT1-010_P1']);
+    await press('Show card 2, Agumon, BT1-010 ★');
+    expect(screen.getByLabelText('Image of BT1-010 ★')).toHaveProp('source', {
+      uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010_P1.png',
+    });
   });
 
   test('corrects a misread card', async () => {
