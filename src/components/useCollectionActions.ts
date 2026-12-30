@@ -7,7 +7,7 @@ import { showAlert } from '../platform/showAlert.ts';
 import type { MenuItem } from './FlyoutMenu';
 import { formatCards } from './formatCount.ts';
 
-/** Gives the menu items that act on a whole collection or deck, wherever its menu is opened. */
+/** Gives what can be done with a whole collection or deck, wherever that is offered. */
 export function useCollectionActions() {
   const router = useRouter();
   const { change, remove } = useCollections();
@@ -32,7 +32,7 @@ export function useCollectionActions() {
     ]);
   }
 
-  return (collection: Collection, beforeDelete?: () => void): MenuItem[] => {
+  function menuItemsFor(collection: Collection, beforeDelete?: () => void): MenuItem[] {
     const { id, isDeck = false } = collection;
     return [
       { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
@@ -48,5 +48,7 @@ export function useCollectionActions() {
         onPress: () => confirmDelete(collection, beforeDelete),
       },
     ];
-  };
+  }
+
+  return { menuItemsFor, confirmDelete };
 }

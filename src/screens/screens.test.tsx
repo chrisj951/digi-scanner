@@ -1,6 +1,7 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import { Alert, Dimensions, Keyboard, Linking, StyleSheet } from 'react-native';
+import * as swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
@@ -200,6 +201,26 @@ describe('the list of collections', () => {
       expect(screen).toHavePathname('/');
       expect(mockSave).toHaveBeenLastCalledWith([box2]);
     });
+  });
+
+  test.each([
+    ['collection', box1],
+    ['deck', createCollection('deck', 'Deck', [gabumon], true)],
+  ])('deletes a %s that is swiped, but only after confirmation', async (kind, swiped) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockLoad.mockReturnValue([swiped, box2]);
+    await open();
+    await fireEvent(button(new RegExp(swiped.name)), 'swipeableWillOpen');
+    const { close } = swipeable as unknown as { close: jest.Mock };
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.lastCall![0]).toBe(`Delete ${swiped.name}?`);
+    expect(alert.mock.lastCall![1]).toContain(`This removes the ${kind}`);
+    expect(mockSave).not.toHaveBeenCalled();
+    const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!;
+    await act(async () => confirm.onPress!());
+    expect(screen).toHavePathname('/');
+    expect(mockSave).toHaveBeenLastCalledWith([box2]);
   });
 
   test('leads from a new name to scanning, and from there to the collection', async () => {

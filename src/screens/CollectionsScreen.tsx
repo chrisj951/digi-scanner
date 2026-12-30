@@ -16,6 +16,7 @@ import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
+import { SwipeToDelete } from '../components/SwipeToDelete';
 import { TextField } from '../components/TextField';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { useDrive } from '../drive/DriveProvider';
@@ -69,7 +70,7 @@ function CollectionList() {
   const router = useRouter();
   const { collections } = useCollections();
   const { problem } = useDrive();
-  const actionsFor = useCollectionActions();
+  const { menuItemsFor, confirmDelete } = useCollectionActions();
   const [menu, setMenu] = useState<{ collection: Collection; anchor: Point } | null>(null);
   return (
     <>
@@ -91,18 +92,20 @@ function CollectionList() {
           </Text>
         }
         renderItem={({ item: collection }) => (
-          <ListRow
-            title={collection.name}
-            detail={formatSize(collection)}
-            onPress={() => router.push(`/collection/${collection.id}`)}
-            onLongPress={(anchor) => setMenu({ collection, anchor })}
-          />
+          <SwipeToDelete onSwipe={() => confirmDelete(collection)}>
+            <ListRow
+              title={collection.name}
+              detail={formatSize(collection)}
+              onPress={() => router.push(`/collection/${collection.id}`)}
+              onLongPress={(anchor) => setMenu({ collection, anchor })}
+            />
+          </SwipeToDelete>
         )}
       />
       {menu && (
         <FlyoutMenu
           isOpen
-          items={actionsFor(menu.collection)}
+          items={menuItemsFor(menu.collection)}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
         />

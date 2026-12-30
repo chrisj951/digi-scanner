@@ -24,7 +24,7 @@ export function CollectionScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { collections, change } = useCollections();
-  const actionsFor = useCollectionActions();
+  const { menuItemsFor } = useCollectionActions();
   const collection = collections.find((other) => other.id === id);
   const [showImages, setShowImages] = useState(loadShowImages);
   const [isInverted, setIsInverted] = useState(false);
@@ -50,7 +50,7 @@ export function CollectionScreen() {
     },
     // Decks are sorted, so there is no order to invert.
     ...(isDeck ? [] : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
-    ...actionsFor(collection, () => router.back()),
+    ...menuItemsFor(collection, () => router.back()),
   ];
 
   const listProps = {
