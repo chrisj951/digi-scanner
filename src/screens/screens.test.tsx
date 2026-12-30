@@ -59,6 +59,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
 });
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
+jest.mock('../cards/cardArts', () => ({ findPhotoIds: async (number: string) => [number] }));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
   loadCardPhoto: async () => true,

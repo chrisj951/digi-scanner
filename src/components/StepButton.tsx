@@ -1,8 +1,13 @@
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
-type Props = { symbol: '+' | '−'; label: string; onPress: () => void; disabled?: boolean };
+type Props = {
+  symbol: '+' | '−' | '‹' | '›';
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+};
 
-/** A round button that changes a count by one. */
+/** A round button that changes a count by one, or goes one image back or forth. */
 export function StepButton({ symbol, label, onPress, disabled = false }: Props) {
   return (
     <TouchableOpacity

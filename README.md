@@ -7,7 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **See the images.** Switch from a list to a grid of card images. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it.
-- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once and its count.
@@ -119,6 +119,8 @@ Card names, numbers and details come from the [digimoncard.io](https://digimonca
 The Cards tab filters with `cardFilter.ts`. A filter is a list of groups: a card has to meet all conditions of at least one group. That allows "red AND Beast", "red OR blue", and combinations of both. Each condition can be negated, as in "red AND NOT Beast". A trait is either a whole one or part of one, so "trait contains beast AND NOT Sea Beast" finds Beast and Beastkin. Cards whose details are missing match neither a condition on those details nor its negation.
 
 Card images come from Bandai's [official card list](https://world.digimoncard.com), found by card number in `cardPhoto.ts`. Alternate arts end in `_P1`, `_P2` and so on there, which matched the number of stars for all but about 20 cards in December 2026. Those are in `oneStarPhotos.json`. Arts with "SP" were `_P2` for all but the five in `spPhotos.json`. If an image shows the wrong art of a card with one star or "SP", add it there. Opening a collection downloads those of all its cards to the phone's image cache in the background (`preloadCardPhotos.ts`), so that details open with their image. The grid of images shares those downloads, so copies of a card are requested only once, and failed downloads are tried again after a while. Any other image is loaded when it is shown. The newest cards and some special ones have no image there.
+
+Nothing lists which arts a card has. When its details are opened, `cardArts.ts` asks the server for `_P1`, `_P2` and so on until there is none, as they are numbered without gaps. Swiping only looks at the arts: it doesn't change which one is in the collection.
 
 ### Collections
 
