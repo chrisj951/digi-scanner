@@ -39,7 +39,7 @@ You need Node.js LTS, JDK 17 and the Android SDK (installed through Android Stud
    npm run android
    ```
 
-After that, run `npm start` and open **Digi Scanner Dev** on the phone. Don't press `a` in the terminal: that opens the release app if it is installed. Build again when native dependencies, `app.json` or `plugins/` change. Expo generates the `android/` and `ios/` folders, so don't edit them. After changing `app.json` or `plugins/`, run `npx expo prebuild --platform android` before building.
+After that, run `npm start` and open **Digi Scanner Dev** on the phone, the one with the purple icon. Don't press `a` in the terminal: that opens the release app if it is installed. Build again when native dependencies, `app.json` or `plugins/` change. Expo generates the `android/` and `ios/` folders, so don't edit them. After changing `app.json` or `plugins/`, run `npx expo prebuild --platform android` before building.
 
 To use the app without your computer, install the release build with `npm run android:release`. It is a separate app called **Digi Scanner**, with its own collections, so both can be installed at the same time. Run the command again to update it; its collections stay.
 

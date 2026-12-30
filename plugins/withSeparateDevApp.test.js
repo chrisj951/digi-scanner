@@ -1,4 +1,4 @@
-const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { mkdtemp, readdir, readFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const withSeparateDevApp = require('./withSeparateDevApp');
@@ -49,15 +49,28 @@ test('fails when Expo changes the file so that the build type is not found', asy
   await expect(changeGradle('android {}')).rejects.toThrow('found no debug build type');
 });
 
-test('labels the debug build', async () => {
+test('gives the debug build its own label and icon', async () => {
   const platformProjectRoot = await mkdtemp(path.join(tmpdir(), 'dev-app-'));
   try {
     await config.mods.android.dangerous({
       ...config,
-      modRequest: { platformProjectRoot, nextMod: (nextConfig) => nextConfig },
+      modRequest: {
+        projectRoot: process.cwd(),
+        platformProjectRoot,
+        nextMod: (nextConfig) => nextConfig,
+      },
     });
-    const strings = path.join(platformProjectRoot, 'app/src/debug/res/values/strings.xml');
-    expect(await readFile(strings, 'utf8')).toContain('<string name="app_name">Test Dev</string>');
+    const resources = path.join(platformProjectRoot, 'app/src/debug/res');
+    const strings = await readFile(path.join(resources, 'values/strings.xml'), 'utf8');
+    expect(strings).toContain('<string name="app_name">Test Dev</string>');
+    for (const name of ['ic_launcher', 'ic_launcher_round']) {
+      const icon = await readFile(path.join(resources, `mipmap-anydpi-v26/${name}.xml`), 'utf8');
+      expect(icon).toContain('@drawable/dev_icon_foreground');
+    }
+    expect((await readdir(path.join(resources, 'drawable-nodpi'))).sort()).toEqual([
+      'dev_icon_foreground.png',
+      'dev_icon_monochrome.png',
+    ]);
   } finally {
     await rm(platformProjectRoot, { recursive: true });
   }
