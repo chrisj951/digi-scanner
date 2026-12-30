@@ -23,3 +23,7 @@
   - Visual feedback only: do NOT change any parameters or behavior of the card detection, movement detection or anything else in the actual scanning. No regressions.
 - In the scan view, show the camera viewport only above the bottom bar with the name, count, etc., not behind it
   - Visual change only: do NOT change anything related to scanning, detecting card changes, etc.
+- Let conditions in the card filters be negated with NOT, combined with AND and OR, for example:
+  - Red card AND NOT Beast trait
+  - NOT blue card
+- Detect which alternate art of a card was scanned, and show that art in the app
