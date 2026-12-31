@@ -22,7 +22,7 @@ export type Product = {
 export type Match = number | 'leftOut' | 'compare' | 'unclear';
 
 /** The price of a product below this makes little difference, so its image is not needed for it. */
-const MIN_PRICE_TO_COMPARE = 1;
+export const MIN_PRICE_TO_COMPARE = 1;
 
 /**
  * Finds out which art each product of a card is, as far as the names tell. Most images don't have
@@ -72,9 +72,14 @@ export function matchByName(
   return new Map(products.map((product) => [product.id, match(product)]));
 }
 
-/** They have a stamp, and the official card list has no art for them. */
-function isPreRelease({ setCode, setName }: Product) {
-  return /_(PR|RE)$/.test(setCode) || /(Pre-Release|Event) Cards$/.test(setName);
+/**
+ * They have a stamp, and the official card list has no art for them. Named versions are sold in the
+ * same sets, such as "Kekkomon (Welcome Tamers Pack Vol.2)", but have an art of their own.
+ */
+function isPreRelease(product: Product) {
+  const { setCode, setName } = product;
+  const isInSet = /_(PR|RE)$/.test(setCode) || /(Pre-Release|Event) Cards$/.test(setName);
+  return isInSet && !isNamedVersion(product);
 }
 
 /** Whether the name says which version it is, such as "Omnimon ACE (Textured)". */

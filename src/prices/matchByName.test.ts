@@ -116,6 +116,14 @@ test.each([
   expect(match('BT17-036', [0, 1], products)).toEqual([0, 1, 'leftOut']);
 });
 
+test('knows a named version that is sold with the pre-releases', () => {
+  const products = [
+    product('Kekkomon', 0.13, 'ST-23'),
+    product('Kekkomon (Welcome Tamers Pack Vol.2)', 16.77, 'ST-23_PR'),
+  ];
+  expect(match('ST23-01', [0, 1], products)).toEqual([0, 1]);
+});
+
 test('leaves out reprints at any price', () => {
   const products = [
     product('X Antibody Proto Form', 13.59, 'EX-05'),

@@ -1,7 +1,7 @@
 /**
  * Updates `tcgplayerArts.json`, which has the art of each product that TCGplayer sells,
  * `tcgplayerArtNames.json`, which has the names of the arts for the app,
- * `tcgplayerUnclearCards.json`, which has the cards with a product whose art is unclear, and
+ * `tcgplayerProducts.json`, which has all products of each card for their prices, and
  * `tcgplayerCardPages.json`, which has the sets that each card is sold in. A GitHub Action runs this
  * every week. See `docs/tcgplayer-arts.md`.
  *
@@ -18,6 +18,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 
 import { artPhotoId } from '../src/cards/cardPhoto.ts';
+import { listProducts } from '../src/prices/cardProducts.ts';
 import { listSetPages } from '../src/prices/listSetPages.ts';
 import { matchByName } from '../src/prices/matchByName.ts';
 import { nameArts } from '../src/prices/nameArts.ts';
@@ -28,7 +29,7 @@ const OFFICIAL_IMAGES = 'https://world.digimoncard.com/images/cardlist/card';
 const OFFICIAL_ARTS = new URL('knownImages.json', import.meta.url);
 const RESULT = new URL('tcgplayerArts.json', import.meta.url);
 const NAMES = new URL('../src/cards/tcgplayerArtNames.json', import.meta.url);
-const UNCLEAR_CARDS = new URL('../src/cards/tcgplayerUnclearCards.json', import.meta.url);
+const PRODUCTS = new URL('../src/cards/tcgplayerProducts.json', import.meta.url);
 const CARD_PAGES = new URL('../src/cards/tcgplayerCardPages.json', import.meta.url);
 /** TCGCSV blocks requests without a name of their own. */
 const HEADERS = { 'User-Agent': 'card-art-matcher/1.0' };
@@ -217,14 +218,6 @@ function writeByCard(file, cards) {
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
 }
 
-/** Reads the file of arts again, as that is sorted. */
-function writeUnclearCards() {
-  const lines = Object.entries(readJson(RESULT))
-    .filter(([, known]) => Object.values(known).some((art) => typeof art === 'string'))
-    .map(([number]) => JSON.stringify(number));
-  writeFileSync(UNCLEAR_CARDS, `[\n${lines.join(',\n')}\n]\n`);
-}
-
 /** Apps use the file as soon as it is pushed, so an incomplete one must not replace it. */
 function writeCardPages(cards) {
   const known = Object.keys(readJson(CARD_PAGES)).length;
@@ -305,12 +298,16 @@ async function main() {
     failure = error; // Keeps what was found until then.
   }
   writeByCard(RESULT, result);
-  writeUnclearCards();
   const names = [...cards].map(([number, products]) => [
     number,
     nameArts(number, products, result[number]),
   ]);
   writeByCard(NAMES, Object.fromEntries(names));
+  const products = [...cards].map(([number, sold]) => {
+    const matches = matchByName(number, sold, officialArts[number] ?? [0]);
+    return [number, listProducts(sold, result[number], matches)];
+  });
+  writeByCard(PRODUCTS, Object.fromEntries(products));
 
   const matched = Object.values(result).flatMap((known) => Object.values(known));
   report([

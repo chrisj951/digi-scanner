@@ -159,11 +159,14 @@ To add a source, implement `PhotoSource` or `CardSource`, add it to `sourceOrder
 
 ### Prices
 
-A card's details show the market price of each of its arts, which `listArtPrices.ts` lists. Arts without a known price are left out. The top of a collection or deck shows the sum for its cards (`estimateValue.ts`), and how many have no price. Arts that TCGplayer doesn't sell as a product of their own count with the lowest price of the card (`assumePrice.ts`), as the [rules for matching](docs/tcgplayer-arts.md#the-rules) only leave out those that cost about as much. It is an estimate, as the scanner can't see stamps or the condition of a card. The prices come from [BinderLoom's data](https://github.com/istevenful/binderloom-data) on GitHub (`binderloomPrices.ts`), which has TCGplayer's prices by way of [TCGCSV](https://tcgcsv.com) and names arts like the official card list. `priceStore.ts` saves the prices on the device and downloads new ones once they are a day old. The old ones are shown until the next time.
+A card's details show the market price of each of its arts, which `listArtPrices.ts` lists. Arts without a known price are left out. The top of a collection or deck shows the sum for its cards (`estimateValue.ts`), and how many have no price. Arts that TCGplayer doesn't sell as a product of their own count with the lowest price of the card (`assumePrice.ts`), as the [rules for matching](docs/tcgplayer-arts.md#the-rules) only leave out those that cost about as much. It is an estimate, as the scanner can't see stamps or the condition of a card. The prices come from [TCGCSV](https://tcgcsv.com), a daily copy of TCGplayer's data (`tcgcsvPrices.ts`). It has one small file for each Digimon set, about 0.2 MB in all, with the prices of products. `tcgplayerProducts.json` tells which art of which card each product is. A GitHub Action updates it every week, and [Arts of TCGplayer's products](docs/tcgplayer-arts.md) explains how it works.
 
-`priceSource.ts` names the source. To use another one, implement `PriceSource` in a new file, name it there, and add its server to `desktop/cardServers.json`. Saved prices of the old source are then replaced.
+`priceStore.ts` saves the prices on the device. When the app is started or returned to, it downloads new ones in the background if they are a day old:
 
-That may be needed: in December 2026 the repository was a few days old, belonged to the app of one person, and had no license. To be able to replace it, `scripts/tcgplayerArts.json` has our own list of which art each product on TCGplayer has. A GitHub Action updates it every week, and the app only uses the names of the arts (`tcgplayerArtNames.json`) and the cards with an unclear product (`tcgplayerUnclearCards.json`) that come from it. [Arts of TCGplayer's products](docs/tcgplayer-arts.md) explains how it works.
+- The old prices are shown until all files have arrived. If one is missing, nothing is replaced, and the app tries again 10 minutes later at the earliest.
+- Prices never change on a screen that shows them. New ones wait until all of these are closed, so that lists don't move under a finger and screens agree with each other.
+
+`priceSource.ts` names the source. To use another one, implement `PriceSource` in a new file, name it there, and add its server to `desktop/cardServers.json`. Saved prices of the old source are shown until the new ones have arrived.
 
 ### Collections
 

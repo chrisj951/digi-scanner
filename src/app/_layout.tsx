@@ -4,8 +4,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CollectionsProvider } from '../collections/CollectionsProvider';
 import { DriveProvider } from '../drive/DriveProvider';
+import { usePriceUpdates } from '../prices/usePriceUpdates.ts';
 
 export default function RootLayout() {
+  usePriceUpdates();
   return (
     <GestureHandlerRootView>
       <CollectionsProvider>

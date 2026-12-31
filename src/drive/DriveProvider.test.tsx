@@ -22,6 +22,8 @@ jest.mock('../collections/collectionStore', () => ({
   loadCollections: () => mockLoad(),
   saveCollections: jest.fn(),
 }));
+// It listens for the app being opened too.
+jest.mock('../prices/usePriceUpdates', () => ({ usePriceUpdates: jest.fn() }));
 jest.mock('../screens/ScannerScreen', () => ({ ScannerScreen: () => null }));
 jest.mock('./driveSettings', () => ({
   loadDriveSettings: jest.fn(),

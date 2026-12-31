@@ -67,7 +67,11 @@ jest.mock('../cards/tcgplayerArtNames.json', () => ({
   'BT1-010': { 2: 'Agumon (Floral Fun)' },
 }));
 jest.mock('../cards/cardPagesStore', () => ({ loadCardPages: jest.fn() }));
-jest.mock('../prices/priceStore', () => ({ loadPrices: async () => mockPrices }));
+jest.mock('../prices/priceStore', () => ({
+  getPrices: () => mockPrices,
+  subscribeToPrices: () => () => {},
+  updatePrices: async () => {},
+}));
 jest.mock('../scanner/knownArtsStore', () => ({ loadKnownArts: jest.fn() }));
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));

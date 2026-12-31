@@ -21,6 +21,11 @@ jest.mock('../collections/collectionStore', () => ({
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => ({ status: 'loading' }) }));
+jest.mock('../prices/priceStore', () => ({
+  getPrices: () => null,
+  subscribeToPrices: () => () => {},
+  updatePrices: async () => {},
+}));
 jest.mock('../cards/preloadCardPhotos', () => ({
   preloadCardPhotos: jest.fn(),
   findLoadedPhoto: () => undefined,

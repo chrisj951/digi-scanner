@@ -18,71 +18,136 @@ jest.mock('./priceSource', () => ({
   PRICE_SOURCE: { name: 'test', fetchPrices: () => mockFetchPrices() },
 }));
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 const NOW = new Date('2026-12-31T12:00:00Z').getTime();
 const older: Prices = { day: '2026-12-29', usd: { 'BT1-010': 1 } };
 const newer: Prices = { day: '2026-12-30', usd: { 'BT1-010': 2 } };
-const save = (ageInHours: number, source = 'test') => {
-  mockDisk.content = JSON.stringify({
-    source,
-    savedAt: NOW - ageInHours * HOUR_MS,
-    prices: older,
-  });
+const save = (ageInHours: number, source = 'test', prices: unknown = older) => {
+  mockDisk.content = JSON.stringify({ source, savedAt: NOW - ageInHours * HOUR_MS, prices });
 };
 
 const warn = jest.fn();
-let loadPrices: typeof Store.loadPrices;
+const setTime = (time: number) => jest.spyOn(Date, 'now').mockReturnValue(time);
+let store: typeof Store;
 
-/** Lets downloads in the background finish. */
+/** A download that is running until the test finishes it. */
+function startDownload() {
+  let finish!: (prices: Prices) => void;
+  mockFetchPrices.mockReturnValue(new Promise<Prices>((resolve) => (finish = resolve)));
+  const updating = store.updatePrices();
+  return async () => {
+    finish(newer);
+    await updating;
+  };
+}
+/** Lets the saved prices be read. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   mockDisk.content = null;
   mockFetchPrices.mockReset().mockResolvedValue(newer);
-  jest.spyOn(Date, 'now').mockReturnValue(NOW);
+  setTime(NOW);
   jest.spyOn(console, 'warn').mockImplementation(warn.mockReset());
   // Each test is a new start of the app.
   jest.resetModules();
-  ({ loadPrices } = jest.requireActual('./priceStore'));
+  store = jest.requireActual('./priceStore');
 });
 
 afterEach(() => jest.restoreAllMocks());
 
-test('downloads the prices once on first use, and saves them', async () => {
-  await expect(Promise.all([loadPrices(), loadPrices()])).resolves.toEqual([newer, newer]);
+test('downloads the prices once on first use, saves them and tells open screens', async () => {
+  const listener = jest.fn();
+  store.subscribeToPrices(listener);
+  expect(store.getPrices()).toBeNull();
+  await Promise.all([store.updatePrices(), store.updatePrices()]);
+  expect(store.getPrices()).toEqual(newer);
+  expect(listener).toHaveBeenCalledTimes(1);
   expect(mockFetchPrices).toHaveBeenCalledTimes(1);
   expect(JSON.parse(mockDisk.content!)).toEqual({ source: 'test', savedAt: NOW, prices: newer });
 });
 
 test('uses prices of the last day without downloading', async () => {
   save(23);
-  await expect(loadPrices()).resolves.toEqual(older);
+  await store.updatePrices();
+  expect(store.getPrices()).toEqual(older);
   expect(mockFetchPrices).not.toHaveBeenCalled();
 });
 
-test('uses outdated prices right away, and new ones the next time', async () => {
+test('downloads again a day later while the app keeps running', async () => {
+  await store.updatePrices();
+  setTime(NOW + 24 * HOUR_MS);
+  await store.updatePrices();
+  expect(mockFetchPrices).toHaveBeenCalledTimes(2);
+});
+
+test('shows the saved prices while it downloads', async () => {
   save(24);
-  await expect(loadPrices()).resolves.toEqual(older);
+  const finish = startDownload();
   await settle();
-  await expect(loadPrices()).resolves.toEqual(newer);
-  expect(mockFetchPrices).toHaveBeenCalledTimes(1);
+  expect(store.getPrices()).toEqual(older);
+  await finish();
+  expect(store.getPrices()).toEqual(newer);
 });
 
-test('replaces the prices of another source', async () => {
+test('does not change prices until all screens that show them are closed', async () => {
+  save(24);
+  const finish = startDownload();
+  await settle();
+  const listener = jest.fn();
+  const closeCollection = store.subscribeToPrices(listener);
+  const closeDetails = store.subscribeToPrices(jest.fn());
+  await finish();
+  expect(store.getPrices()).toEqual(older);
+  closeDetails();
+  expect(store.getPrices()).toEqual(older);
+  closeCollection();
+  expect(store.getPrices()).toEqual(newer);
+  expect(listener).not.toHaveBeenCalled();
+});
+
+test('replaces the prices of another source, but shows them until then', async () => {
   save(1, 'another');
-  await expect(loadPrices()).resolves.toEqual(newer);
+  const finish = startDownload();
+  await settle();
+  expect(store.getPrices()).toEqual(older);
+  await finish();
+  expect(store.getPrices()).toEqual(newer);
 });
 
-test('keeps outdated prices if there are no new ones', async () => {
+test('replaces prices that were saved while the clock was wrong', async () => {
+  save(-1000);
+  await store.updatePrices();
+  expect(store.getPrices()).toEqual(newer);
+});
+
+test('ignores a file with something else in it', async () => {
+  save(1, 'test', {});
+  await store.updatePrices();
+  expect(store.getPrices()).toEqual(newer);
+});
+
+test('keeps outdated prices if the download fails, and tries again after a while', async () => {
   save(48);
-  mockFetchPrices.mockRejectedValue(new Error('Offline'));
-  await loadPrices();
-  await settle();
-  await expect(loadPrices()).resolves.toEqual(older);
-  expect(warn).toHaveBeenCalled();
+  const saved = mockDisk.content;
+  mockFetchPrices.mockRejectedValueOnce(new Error('Offline'));
+  await store.updatePrices();
+  expect(store.getPrices()).toEqual(older);
+  expect(mockDisk.content).toBe(saved);
+  expect(warn).toHaveBeenCalledTimes(1);
+
+  setTime(NOW + 9 * MINUTE_MS);
+  await store.updatePrices();
+  expect(mockFetchPrices).toHaveBeenCalledTimes(1);
+  setTime(NOW + 10 * MINUTE_MS);
+  await store.updatePrices();
+  expect(store.getPrices()).toEqual(newer);
 });
 
 test('has no prices if there never were any', async () => {
   mockFetchPrices.mockRejectedValue(new Error('Offline'));
-  await expect(loadPrices()).resolves.toBeNull();
+  await store.updatePrices();
+  const close = store.subscribeToPrices(jest.fn());
+  close();
+  expect(store.getPrices()).toBeNull();
 });

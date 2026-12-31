@@ -6,6 +6,7 @@ export function listArtPrices({ usd }: Prices, number: string): { art: number; p
   const prefix = artPhotoId(number, 1).slice(0, -1);
   return (
     Object.entries(usd)
+      .filter((entry): entry is [string, number] => entry[1] !== null)
       .filter(([photoId]) => photoId === number || photoId.startsWith(prefix))
       // Nothing is left of the normal one, which counts as 0.
       .map(([photoId, price]) => ({ art: Number(photoId.slice(prefix.length)), price }))
