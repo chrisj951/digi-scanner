@@ -282,17 +282,18 @@ async function main() {
   report([
     `- ${matched.filter((art) => typeof art === 'number').length} products have an art`,
     `- ${comparedCount} of ${toCompare.length} images to compare were compared in this run`,
-    `- ${unclear.length} products are unclear. To settle one, replace its "?" in ` +
-      '`scripts/tcgplayerArts.json` with the number of its art:',
+    `- ${unclear.length} products are unclear, the most valuable first. To settle one, replace ` +
+      'its "?" in `scripts/tcgplayerArts.json` with the number of its art:',
     '',
-    '| Card | Product | Price |',
-    '| --- | --- | --- |',
+    // Runs are public, so prices are left out.
+    '| Card | Product |',
+    '| --- | --- |',
     ...unclear
       .sort((a, b) => (b.product.price ?? 0) - (a.product.price ?? 0))
-      .map(({ number, product: { id, name, price } }) => {
-        const link = `[${name}](https://www.tcgplayer.com/product/${id})`;
-        return `| ${number} | ${link} | ${price === null ? '–' : `$${price}`} |`;
-      }),
+      .map(
+        ({ number, product: { id, name } }) =>
+          `| ${number} | [${name}](https://www.tcgplayer.com/product/${id}) |`,
+      ),
   ]);
   if (failure) throw failure;
 }
