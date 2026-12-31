@@ -15,3 +15,4 @@ src/scanner/knownArts.json
 # Written by scripts/match-tcgplayer-arts.mjs, with one line per card.
 scripts/tcgplayerArts.json
 src/cards/tcgplayerArtNames.json
+src/cards/tcgplayerCardPages.json

@@ -38,6 +38,10 @@ Each line is a card, with the art of each product by its number on TCGplayer: `"
 
 Each run also makes `src/cards/tcgplayerArtNames.json` from this file, with the name of each art on TCGplayer. `src/prices/nameArts.ts` has the rules. Don't edit it by hand: correct the art of the product instead. It is part of the app, so new names need a new build. Arts without a product have no name, and the app calls them "Normal art" or "Alternate art 1".
 
+## The sets of each card
+
+Each run also makes `src/cards/tcgplayerCardPages.json`, with all sets that each card is sold in, as they are named in addresses on TCGplayer (`src/prices/listSetPages.ts`). **Open on TCGplayer** needs them to find all versions of a card. Installed apps download this file from the `main` branch once a day, so its place and format have to stay. If TCGCSV has far fewer cards than before, the run fails and keeps the old file.
+
 ## Running it by hand
 
 Open the Action on GitHub and choose **Run workflow**, or run `gh workflow run match-tcgplayer-arts.yml -f limit=20`. The limit is how many images it may download. It starts with the most valuable products, and the next run does the rest.

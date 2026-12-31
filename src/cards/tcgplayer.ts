@@ -1,12 +1,38 @@
 import data from './tcgplayerCards.json' with { type: 'json' };
 import savedArtNames from './tcgplayerArtNames.json' with { type: 'json' };
+import savedCardPages from './tcgplayerCardPages.json' with { type: 'json' };
 import type { Card } from './types.ts';
 
 const sets: Record<string, string | undefined> = data.sets;
 const setPages: Record<string, string | undefined> = data.setPages;
 const cardSets: Record<string, string | undefined> = data.cardSets;
 const cardNames: Record<string, string | undefined> = data.cardNames;
+/** The pages of the limited sets, which reprint cards of all other sets. */
+const limitedPages = Object.entries(data.setPages)
+  .filter(([set]) => set.startsWith('LM-'))
+  .map(([, page]) => page);
 const artNames: Record<string, Record<string, string | undefined> | undefined> = savedArtNames;
+
+/** The sets that each card is sold in, by its number, as they are named in addresses. */
+export type CardPages = Record<string, string[] | undefined>;
+
+let cardPages: CardPages = savedCardPages;
+
+/** Adds newer sets to those that came with the app. */
+export function addCardPages(pages: CardPages) {
+  cardPages = { ...cardPages, ...pages };
+}
+
+export function isCardPages(value: unknown): value is CardPages {
+  const lists = Object.values(value ?? {});
+  return (
+    lists.length > 0 &&
+    lists.every(
+      (pages) =>
+        Array.isArray(pages) && pages.length > 0 && pages.every((page) => typeof page === 'string'),
+    )
+  );
+}
 
 /**
  * The code of the set that TCGplayer sells a card in, for example "BT-17" for
@@ -30,12 +56,19 @@ export function findTcgplayerArtName(number: string, art: number): string | unde
 }
 
 /**
- * The page on TCGplayer with all versions of a card. It searches for the name within the set, as
- * searching for the number misses most cards.
+ * The page on TCGplayer with all versions of a card. It searches for the name within the sets that
+ * the card is sold in, as searching for the number misses most cards.
  */
 export function tcgplayerUrl(card: Card): string {
-  const set = findTcgplayerSet(card);
-  const page = (set && setPages[set]) ?? 'product';
+  const pages = cardPages[card.number] ?? guessPages(card);
+  const filter = pages.length > 0 ? `setName=${encodeURIComponent(pages.join('|'))}&` : '';
   const query = `productLineName=digimon-card-game&q=${encodeURIComponent(toTcgplayerName(card))}`;
-  return `https://www.tcgplayer.com/search/digimon-card-game/${page}?${query}`;
+  return `https://www.tcgplayer.com/search/digimon-card-game/product?${filter}${query}`;
+}
+
+/** For cards that are newer than the list. None means all sets. */
+function guessPages(card: Card): string[] {
+  const set = findTcgplayerSet(card);
+  const page = set && setPages[set];
+  return page ? [page, ...limitedPages] : [];
 }

@@ -1,7 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { loadCardPages } from '../cards/cardPagesStore.ts';
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { tcgplayerUrl } from '../cards/tcgplayer.ts';
 import { metaDecksUrl, tournamentDecksUrl } from '../cards/tournamentDecks.ts';
@@ -53,6 +55,7 @@ export function CardDetailsScreen() {
   // Copies that were swapped on their own are left out from then on.
   const scans = opened.filter(({ card }) => photoIdOf(card) === photoIdOf(shown));
   const catalogState = useCardCatalog();
+  useEffect(() => void loadCardPages(), []);
 
   const swapTo = (label: string, swapped: Scan[]) => ({
     label,

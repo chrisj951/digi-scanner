@@ -28,10 +28,23 @@ test('uses the name on TCGplayer where it differs', () => {
 
 const SEARCH = 'https://www.tcgplayer.com/search/digimon-card-game';
 
-test('searches for a card within its set', () => {
-  expect(tcgplayerUrl(card('BT17-078', 'Omnimon'))).toBe(
-    `${SEARCH}/secret-crisis?productLineName=digimon-card-game&q=Omnimon%20ACE`,
+test('searches for a card within all sets that it is sold in', () => {
+  expect(tcgplayerUrl(card('P-178', 'Sagittarimon'))).toBe(
+    `${SEARCH}/product?setName=digimon-promotion-cards%7Climited-card-pack-another-knight` +
+      '&productLineName=digimon-card-game&q=Sagittarimon',
   );
+});
+
+test('searches for a card that is not in the list within its set and all limited sets', () => {
+  const url = tcgplayerUrl(card('BT17-999', 'New'));
+  expect(new URL(url).searchParams.get('setName')?.split('|')).toEqual([
+    'secret-crisis',
+    'special-limited-set',
+    'limited-card-pack-billion-bullet',
+    'limited-card-pack-another-knight',
+    'limited-card-pack-final-crest',
+    'limited-card-pack-distancia-cero',
+  ]);
 });
 
 test('searches for a card of an unknown set in all sets', () => {

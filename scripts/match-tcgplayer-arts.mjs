@@ -1,6 +1,7 @@
 /**
- * Updates `tcgplayerArts.json`, which has the art of each product that TCGplayer sells, and
- * `tcgplayerArtNames.json`, which has the names of the arts for the app. A GitHub Action runs this
+ * Updates `tcgplayerArts.json`, which has the art of each product that TCGplayer sells,
+ * `tcgplayerArtNames.json`, which has the names of the arts for the app, and
+ * `tcgplayerCardPages.json`, which has the sets that each card is sold in. A GitHub Action runs this
  * every week. See `docs/tcgplayer-arts.md`.
  *
  * Products come from TCGCSV, a daily copy of TCGplayer's data. The name of most tells which art
@@ -16,6 +17,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 
 import { artPhotoId } from '../src/cards/cardPhoto.ts';
+import { listSetPages } from '../src/prices/listSetPages.ts';
 import { matchByName } from '../src/prices/matchByName.ts';
 import { nameArts } from '../src/prices/nameArts.ts';
 
@@ -25,6 +27,7 @@ const OFFICIAL_IMAGES = 'https://world.digimoncard.com/images/cardlist/card';
 const OFFICIAL_ARTS = new URL('knownImages.json', import.meta.url);
 const RESULT = new URL('tcgplayerArts.json', import.meta.url);
 const NAMES = new URL('../src/cards/tcgplayerArtNames.json', import.meta.url);
+const CARD_PAGES = new URL('../src/cards/tcgplayerCardPages.json', import.meta.url);
 /** TCGCSV blocks requests without a name of their own. */
 const HEADERS = { 'User-Agent': 'card-art-matcher/1.0' };
 const TCGCSV_PAUSE_MS = 150;
@@ -212,6 +215,16 @@ function writeByCard(file, cards) {
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
 }
 
+/** Apps use the file as soon as it is pushed, so an incomplete one must not replace it. */
+function writeCardPages(cards) {
+  const known = Object.keys(readJson(CARD_PAGES)).length;
+  if (cards.size < known * 0.9) {
+    throw new Error(`TCGCSV only has ${cards.size} cards, but there were ${known}`);
+  }
+  const pages = [...cards].map(([number, products]) => [number, listSetPages(products)]);
+  writeByCard(CARD_PAGES, Object.fromEntries(pages));
+}
+
 function readLimit() {
   const index = process.argv.indexOf('--limit');
   if (index < 0) return Infinity;
@@ -235,6 +248,7 @@ async function main() {
   const unclear = [];
 
   const cards = await findProducts();
+  writeCardPages(cards);
   for (const [number, products] of cards) {
     const arts = officialArts[number] ?? [0];
     // Says how many arts there were, as it is worth another look once there are more.
