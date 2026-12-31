@@ -98,7 +98,7 @@ Text alone can't tell two identical cards apart, and a card sliding in reveals t
 1. `readThumbnail` reduces the camera picture to a 16×12 grid of brightness values, about ten times per second.
 2. `PlacementDetector` adds up how much of the grid changes. A big change followed by stillness means that a card was placed.
 3. Meanwhile, text recognition reads the picture. `CardCatalog` matches the text to known card numbers and allows for look-alike characters such as `O` and `0`.
-4. `CardTracker` combines both: each placement counts as one card, using the first number read once the picture is still. Later reads can correct the card without counting it again.
+4. `CardTracker` combines both: each placement counts as one card, using the first number read once the picture is still. A number that was not in view before can't be a late read of the card below, so it already counts while the card settles. Copies have to wait until the picture is surely still. Later reads can correct the card without counting it again.
 
 The border around the camera picture is green from each scan until the picture moves, and white otherwise. `useScanFeedback` decides that. It only watches, with a `PlacementDetector` of its own, so it can't affect what is scanned.
 

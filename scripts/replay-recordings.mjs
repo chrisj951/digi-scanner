@@ -40,11 +40,20 @@ function replay(reads, catalog) {
     const index = counted.length - 1;
     if (count !== null) stars[index] = { count, delay: time - countedAt[index] };
   };
+  const handleState = (state, time) => {
+    // The card may still be corrected after it was counted.
+    if (state.card) {
+      countedAt[state.scanCount - 1] ??= time;
+      counted[state.scanCount - 1] = state.card.number;
+    }
+    setStars(starReader.handleCard(state.card, state.scanCount, time), time);
+  };
   for (const [time, data] of reads) {
     if (typeof data === 'string') {
       const cells = data.match(/../g).map((value) => parseInt(value, 16));
       detector.update(cells, time);
       starReader.handleThumbnail(cells, time);
+      handleState(tracker.updateScene(detector.scene, time), time);
       continue;
     }
     if (!Array.isArray(data)) {
@@ -55,13 +64,7 @@ function replay(reads, catalog) {
     const sightings = data.flatMap(([text, x, y, width, height]) =>
       catalog.findInText(text).map((card) => ({ card, line: { text, x, y, width, height } })),
     );
-    const state = tracker.update(sightings, detector.scene, time);
-    // The card may still be corrected after it was counted.
-    if (state.card) {
-      countedAt[state.scanCount - 1] ??= time;
-      counted[state.scanCount - 1] = state.card.number;
-    }
-    setStars(starReader.handleCard(state.card, state.scanCount, time), time);
+    handleState(tracker.update(sightings, detector.scene, time), time);
   }
   return { counted, stars };
 }

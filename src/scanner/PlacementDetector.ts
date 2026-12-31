@@ -19,6 +19,11 @@ export type Scene = {
   still: { since: number; until: number } | null;
   /** How many times something large moved into place. */
   placements: number;
+  /**
+   * Something large that moved into view and may still be moving. It becomes a placement once the
+   * picture is still. Until then, `quietSince` is when it last seemed to stop, or null if it moves.
+   */
+  arriving: { quietSince: number | null } | null;
 };
 
 /**
@@ -51,7 +56,8 @@ export class PlacementDetector {
   }
 
   get scene(): Scene {
-    return { still: this.still, placements: this.placements };
+    const { still, placements, moved, quietSince } = this;
+    return { still, placements, arriving: moved >= PLACEMENT_SHARE ? { quietSince } : null };
   }
 }
 

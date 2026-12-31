@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import type { Card } from '../cards/types.ts';
-import { CardTracker } from './CardTracker.ts';
+import { CardTracker, type ScanState } from './CardTracker.ts';
 import { PlacementDetector } from './PlacementDetector.ts';
 import type { TextLine, Thumbnail } from './types.ts';
 
@@ -13,10 +13,20 @@ export function useCardIdentifier(catalog: CardCatalog | null) {
   const tracker = useRef<CardTracker | null>(null);
   const placements = useRef<PlacementDetector | null>(null);
 
-  const handleThumbnail = useCallback((thumbnail: Thumbnail) => {
-    placements.current ??= new PlacementDetector();
-    placements.current.update(thumbnail, Date.now());
+  const show = useCallback((state: ScanState) => {
+    setCard(state.card);
+    setScanCount(state.scanCount);
   }, []);
+
+  const handleThumbnail = useCallback(
+    (thumbnail: Thumbnail) => {
+      const now = Date.now();
+      placements.current ??= new PlacementDetector();
+      placements.current.update(thumbnail, now);
+      if (tracker.current) show(tracker.current.updateScene(placements.current.scene, now));
+    },
+    [show],
+  );
 
   const handleRead = useCallback(
     (lines: TextLine[]) => {
@@ -26,11 +36,9 @@ export function useCardIdentifier(catalog: CardCatalog | null) {
       );
       tracker.current ??= new CardTracker();
       placements.current ??= new PlacementDetector();
-      const state = tracker.current.update(sightings, placements.current.scene, Date.now());
-      setCard(state.card);
-      setScanCount(state.scanCount);
+      show(tracker.current.update(sightings, placements.current.scene, Date.now()));
     },
-    [catalog],
+    [catalog, show],
   );
 
   return { card, scanCount, handleRead, handleThumbnail };

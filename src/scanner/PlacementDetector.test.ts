@@ -24,16 +24,22 @@ function show(thumbnail: number[], times = 1) {
 }
 
 test('reports nothing before the first picture', () => {
-  expect(detector.scene).toEqual({ still: null, placements: 0 });
+  expect(detector.scene).toEqual({ still: null, placements: 0, arriving: null });
 });
 
 test('reports a placement once a large movement has ended', () => {
   show(picture(0), 5);
   for (const cells of [20, 40, 60]) {
-    expect(show(picture(cells))).toEqual({ still: { since: 1100, until: 1500 }, placements: 0 });
+    expect(show(picture(cells))).toMatchObject({
+      still: { since: 1100, until: 1500 },
+      placements: 0,
+    });
   }
-  expect(show(picture(60))).toEqual({ still: { since: 1100, until: 1500 }, placements: 0 });
-  expect(show(picture(60), 10)).toEqual({ still: { since: 1900, until: 2900 }, placements: 1 });
+  expect(show(picture(60))).toMatchObject({ still: { since: 1100, until: 1500 }, placements: 0 });
+  expect(show(picture(60), 10)).toMatchObject({
+    still: { since: 1900, until: 2900 },
+    placements: 1,
+  });
 });
 
 test('treats a movement that pauses briefly as one', () => {
@@ -74,11 +80,22 @@ test('ignores small movements, however many', () => {
 
 test('ignores the whole picture getting brighter', () => {
   show(picture(40), 5);
-  expect(show(picture(40, 100), 5)).toEqual({ still: { since: 1100, until: 2000 }, placements: 0 });
+  expect(show(picture(40, 100), 5)).toMatchObject({
+    still: { since: 1100, until: 2000 },
+    placements: 0,
+  });
 });
 
 test('skips pictures that follow too quickly to compare', () => {
   show(picture(0), 5);
   detector.update(picture(80), now + 10);
   expect(show(picture(0), 5).placements).toBe(0);
+});
+
+test('reports something large arriving, and since when it seems to have stopped', () => {
+  show(picture(0), 5);
+  expect(show(picture(30)).arriving).toBeNull();
+  expect(show(picture(60)).arriving).toEqual({ quietSince: null });
+  expect(show(picture(60)).arriving).toEqual({ quietSince: now });
+  expect(show(picture(60), 2)).toMatchObject({ placements: 1, arriving: null });
 });

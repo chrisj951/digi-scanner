@@ -30,7 +30,8 @@ const CARD_NUMBER = /^[A-Z0-9]{1,5}-(?=[A-Z]*\d)[A-Z0-9]{2,3}$/;
 
 const RECOGNITION_OPTIONS = {
   language: 'latin',
-  frameSkipThreshold: 3,
+  // It skips frames while it is busy anyway, so waiting longer would only delay the scanning.
+  frameSkipThreshold: 1,
   useLightweightMode: true,
 } as const;
 

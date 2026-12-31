@@ -47,6 +47,26 @@ test('is on from a scan until the picture moves, and then waits for the next sca
   expect(isScanned()).toBe(true);
 });
 
+test('stays on while a card that was scanned early is still settling', async () => {
+  const { isScanned, scan, see } = await start();
+  for (let i = 0; i < 4; i++) await see(still);
+  await see(
+    moved
+      .map((value) => value + 100)
+      .with(0, 0)
+      .with(1, 0),
+  );
+  await see(still.with(0, 200).with(1, 200));
+  await scan(1);
+  await wait(0);
+  await see(moved);
+  expect(isScanned()).toBe(true);
+  for (let i = 0; i < 4; i++) await see(moved);
+  expect(isScanned()).toBe(true);
+  await see(still);
+  expect(isScanned()).toBe(false);
+});
+
 test('goes off for a moment between scans without movement', async () => {
   const { isScanned, scan } = await start();
   await scan(1);

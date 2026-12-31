@@ -18,6 +18,9 @@ export function useScanFeedback(scanCount: number) {
   /** Since when the feedback is off, or null while it is on. */
   const offSince = useRef<number | null>(0);
 
+  /** Whether the scanned card may still be settling, which isn't the next movement. */
+  const isSettling = useRef(false);
+
   const turnOff = useCallback(() => {
     if (offSince.current !== null) return;
     offSince.current = Date.now();
@@ -26,6 +29,7 @@ export function useScanFeedback(scanCount: number) {
 
   useEffect(() => {
     if (scanCount === 0) return;
+    isSettling.current = Boolean(detector.current?.scene.arriving);
     turnOff(); // Usually it is off already, unless the change of cards was too small to notice.
     const wait = Math.max(0, offSince.current! + MIN_OFF_MS - Date.now());
     const timer = setTimeout(() => {
@@ -40,7 +44,9 @@ export function useScanFeedback(scanCount: number) {
       const now = Date.now();
       detector.current ??= new PlacementDetector();
       detector.current.update(thumbnail, now);
-      const { still } = detector.current.scene;
+      const { still, arriving } = detector.current.scene;
+      if (!arriving) isSettling.current = false;
+      if (isSettling.current) return;
       if (!still || now - still.until >= MOVING_AFTER_MS) turnOff();
     },
     [turnOff],
