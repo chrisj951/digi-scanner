@@ -683,6 +683,20 @@ describe('swapping the art', () => {
     expect(button('Show card 3, Red Memory Boost!, P-035')).toBeOnTheScreen();
   });
 
+  test('names the card like its art on TCGplayer, with the stars that are known', async () => {
+    await openWith(agumon, { ...agumon, stars: 2 });
+    await press('Show card 2, Agumon, BT1-010 ★★');
+    expect(screen.getByRole('header', { name: 'Agumon (Floral Fun)' })).toBeOnTheScreen();
+    expect(screen.getByText('BT1-010 ★★')).toBeOnTheScreen();
+    await act(async () => testRouter.back());
+    await press('Show card 1, Agumon, BT1-010');
+    expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
+    await swipeTo(2);
+    await press('Use this art');
+    expect(screen.getByRole('header', { name: 'Agumon (Floral Fun)' })).toBeOnTheScreen();
+    expect(screen.getByText('BT1-010')).toBeOnTheScreen();
+  });
+
   test('changes the copies in a deck that are listed as one, but no other arts', async () => {
     mockArts = [0, 1, 2, 4];
     const cards = [{ ...boost, art: 1 }, boost, { ...boost, art: 2 }, boost];
