@@ -1,4 +1,4 @@
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import type { Collection } from '../collections/collection.ts';
 import { findPrimaryCard } from '../collections/primaryCard.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { loadShowPictures } from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { CardSummary } from '../components/CardSummary';
@@ -79,6 +80,9 @@ function CollectionList() {
   const catalogState = useCardCatalog();
   const { menuItemsFor, confirmDelete } = useCollectionActions();
   const [menu, setMenu] = useState<{ collection: Collection; anchor: Point } | null>(null);
+  const [showPictures, setShowPictures] = useState(loadShowPictures);
+  // This screen stays open below the settings, where it can change.
+  useFocusEffect(useCallback(() => setShowPictures(loadShowPictures()), []));
 
   function primaryCardOf(collection: Collection) {
     // The default of a deck depends on what kind of cards these are, so it would change.
@@ -113,7 +117,7 @@ function CollectionList() {
             <ListRow
               title={collection.name}
               detail={formatSize(collection)}
-              card={primaryCardOf(collection)}
+              card={showPictures ? primaryCardOf(collection) : undefined}
               onPress={() => router.push(`/collection/${collection.id}`)}
               onLongPress={(anchor) => setMenu({ collection, anchor })}
             />

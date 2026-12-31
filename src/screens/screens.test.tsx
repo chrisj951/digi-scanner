@@ -24,6 +24,7 @@ const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 let mockShowImages: boolean;
+let mockShowPictures: boolean;
 let mockLastTab: string;
 let mockStars: Stars | null;
 let mockArts: number[];
@@ -94,6 +95,8 @@ jest.mock('../collections/collectionStore', () => ({
 jest.mock('../collections/viewSettings', () => ({
   loadShowImages: () => mockShowImages,
   saveShowImages: (showImages: boolean) => (mockShowImages = showImages),
+  loadShowPictures: () => mockShowPictures,
+  saveShowPictures: (showPictures: boolean) => (mockShowPictures = showPictures),
   loadLastTab: () => mockLastTab,
   saveLastTab: (tab: string) => (mockLastTab = tab),
 }));
@@ -159,6 +162,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   scanCount = 0;
   mockShowImages = false;
+  mockShowPictures = true;
   mockLastTab = 'index';
   mockLoad.mockReturnValue([box1, box2]);
   mockSave.mockReset();
@@ -380,6 +384,21 @@ describe('the primary picture', () => {
     await open();
     expect(pictureOf(/Box 1/)).toBe(urlOf(agumon));
     expect(pictureOf(/Empty/)).toBeUndefined();
+  });
+
+  test('can be turned off in the settings, and on again', async () => {
+    jest.mocked(readSavedCards).mockResolvedValue(null);
+    await open();
+    const toggle = () => screen.getByRole('switch', { name: 'Show pictures' });
+    for (const isOn of [false, true]) {
+      await press('Settings');
+      expect(toggle()).toHaveProp('value', !isOn);
+      await fireEvent(toggle(), 'valueChange', isOn);
+      expect(toggle()).toHaveProp('value', isOn);
+      await testRouter.back();
+      expect(pictureOf(/Box 1/)).toBe(isOn ? urlOf(agumon) : undefined);
+    }
+    expect(mockShowPictures).toBe(true);
   });
 
   test('is the highest Digimon of a deck, once the card list is there', async () => {

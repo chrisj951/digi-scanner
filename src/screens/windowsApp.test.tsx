@@ -36,6 +36,7 @@ jest.mock('../collections/collectionStore', () => ({
 }));
 jest.mock('../collections/viewSettings', () => ({
   loadShowImages: () => false,
+  loadShowPictures: () => true,
   loadLastTab: () => 'index',
   saveLastTab: () => {},
 }));

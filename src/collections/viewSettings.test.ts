@@ -1,4 +1,11 @@
-import { loadLastTab, loadShowImages, saveLastTab, saveShowImages } from './viewSettings';
+import {
+  loadLastTab,
+  loadShowImages,
+  loadShowPictures,
+  saveLastTab,
+  saveShowImages,
+  saveShowPictures,
+} from './viewSettings';
 
 let mockContent: string | null;
 let mockFailWrites: boolean;
@@ -51,11 +58,21 @@ test('remembers the last tab, separately from the other choice', () => {
   expect(loadLastTab()).toBe('index');
 });
 
+test('shows pictures of collections until they are turned off', () => {
+  expect(loadShowPictures()).toBe(true);
+  saveShowPictures(false);
+  saveShowImages(true);
+  expect(loadShowPictures()).toBe(false);
+  saveShowPictures(true);
+  expect(loadShowPictures()).toBe(true);
+});
+
 test.each(['{ damaged', '{}'])(
   'uses the defaults when the settings are unusable: %s',
   (content) => {
     mockContent = content;
     expect(loadShowImages()).toBe(false);
+    expect(loadShowPictures()).toBe(true);
     expect(loadLastTab()).toBe('index');
   },
 );

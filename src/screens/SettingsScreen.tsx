@@ -1,11 +1,14 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import type { StoredCards } from '../cards/cardStore.ts';
 import { useCardListRefresh, type RefreshStatus } from '../cards/useCardListRefresh.ts';
+import { loadShowPictures, saveShowPictures } from '../collections/viewSettings.ts';
 import { Button } from '../components/Button';
 import { formatCards } from '../components/formatCount.ts';
 import { formatDate } from '../components/formatDate.ts';
+import { SwitchRow } from '../components/SwitchRow';
 import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
 const STATUS_MESSAGES: Record<RefreshStatus, string | null> = {
@@ -18,11 +21,24 @@ const STATUS_MESSAGES: Record<RefreshStatus, string | null> = {
 export function SettingsScreen() {
   const router = useRouter();
   const { saved, status, refresh } = useCardListRefresh();
+  const [showPictures, setShowPictures] = useState(loadShowPictures);
   const isRefreshing = status === 'refreshing';
   const message = STATUS_MESSAGES[status];
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Collections
+      </Text>
+      <SwitchRow
+        label="Show pictures"
+        description="The primary picture of each collection and deck in the list of them"
+        value={showPictures}
+        onChange={(value) => {
+          setShowPictures(value);
+          saveShowPictures(value);
+        }}
+      />
       <Text accessibilityRole="header" style={styles.heading}>
         Card list
       </Text>
