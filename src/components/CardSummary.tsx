@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
-import { TilePhoto } from './TilePhoto';
+import { CardThumbnail } from './CardThumbnail';
 
 type Props = {
   card: Card;
@@ -19,12 +18,9 @@ type Props = {
 
 /** What every list shows of a card: a small image, its name and its number. */
 export function CardSummary({ card, number, nameLines, isNarrow, problem = null }: Props) {
-  const photoId = photoIdOf(card);
   return (
     <View style={styles.summary}>
-      <View style={styles.photo}>
-        <TilePhoto key={photoId} photoId={photoId} />
-      </View>
+      <CardThumbnail card={card} />
       <View style={styles.text}>
         <Text
           style={[styles.name, isNarrow && styles.narrowName, problem && styles.wrongText]}
@@ -41,16 +37,6 @@ export function CardSummary({ card, number, nameLines, isNarrow, problem = null 
 
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Reaches into the padding of the row, so that the image doesn't make it taller. The background
-  // shows the card's place while the image loads.
-  photo: {
-    height: 50,
-    aspectRatio: CARD_PHOTO_ASPECT_RATIO,
-    marginVertical: -6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    backgroundColor: '#2a3242',
-  },
   text: { flex: 1 },
   name: { color: '#ffffff', fontSize: 18, fontWeight: '600' },
   narrowName: { fontSize: 16 },

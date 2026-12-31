@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { CardSummary } from './CardSummary';
+import type { Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
 
@@ -13,12 +14,23 @@ type Props = {
   problem: string | null;
   canAdd: boolean;
   onOpen: () => void;
+  /** Receives where the row was pressed, to open a menu there. */
+  onLongPress: (point: Point) => void;
   onAdd: () => void;
   onRemove: () => void;
 };
 
 /** All copies of one card with the same art in a deck, in red if that is not allowed. */
-export function DeckRow({ card, count, problem, canAdd, onOpen, onAdd, onRemove }: Props) {
+export function DeckRow({
+  card,
+  count,
+  problem,
+  canAdd,
+  onOpen,
+  onLongPress,
+  onAdd,
+  onRemove,
+}: Props) {
   const name = toTcgplayerName(card);
   const number = formatCardNumber(card);
   return (
@@ -28,6 +40,9 @@ export function DeckRow({ card, count, problem, canAdd, onOpen, onAdd, onRemove 
         accessibilityRole="button"
         accessibilityLabel={`Show ${count} of ${name}, ${number}${problem ? `, ${problem}` : ''}`}
         onPress={onOpen}
+        onLongPress={({ nativeEvent }) =>
+          onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY })
+        }
         style={styles.details}
       >
         <CardSummary card={card} number={number} problem={problem} isNarrow />

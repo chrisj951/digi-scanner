@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { CardSummary } from './CardSummary';
+import type { Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 
 type Props = {
@@ -10,10 +11,12 @@ type Props = {
   position: number;
   card: Card;
   onOpen: () => void;
+  /** Receives where the row was pressed, to open a menu there. */
+  onLongPress: (point: Point) => void;
   onRemove: () => void;
 };
 
-export function ScanRow({ position, card, onOpen, onRemove }: Props) {
+export function ScanRow({ position, card, onOpen, onLongPress, onRemove }: Props) {
   return (
     <View style={styles.row}>
       <Text style={styles.position}>{position}</Text>
@@ -21,6 +24,9 @@ export function ScanRow({ position, card, onOpen, onRemove }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
         onPress={onOpen}
+        onLongPress={({ nativeEvent }) =>
+          onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY })
+        }
         style={styles.details}
       >
         <CardSummary card={card} number={formatCardNumber(card)} />

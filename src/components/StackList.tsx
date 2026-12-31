@@ -33,7 +33,7 @@ export function StackList({
   onChange,
 }: Props) {
   const columns = useTileColumns();
-  /** The card that was long pressed, as tiles have no button to remove it. */
+  /** The card that was long pressed. */
   const [menu, setMenu] = useState<{ scanId: number; position: number; anchor: Point } | null>(
     null,
   );
@@ -56,6 +56,7 @@ export function StackList({
         }
         renderItem={({ item: { id, card }, index }) => {
           const position = isInverted ? scans.length - index : index + 1;
+          const openMenu = (anchor: Point) => setMenu({ scanId: id, position, anchor });
           return showImages ? (
             <CardTile
               card={card}
@@ -63,13 +64,14 @@ export function StackList({
               accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
               columns={columns}
               onOpen={() => onOpen(card, [id])}
-              onLongPress={(anchor) => setMenu({ scanId: id, position, anchor })}
+              onLongPress={openMenu}
             />
           ) : (
             <ScanRow
               position={position}
               card={card}
               onOpen={() => onOpen(card, [id])}
+              onLongPress={openMenu}
               onRemove={() => remove(id)}
             />
           );
@@ -79,6 +81,10 @@ export function StackList({
         <FlyoutMenu
           isOpen
           items={[
+            {
+              label: 'Set as primary picture',
+              onPress: () => onChange({ type: 'primaryPicked', scanId: menu.scanId }),
+            },
             {
               label: `Remove card ${menu.position}`,
               isDestructive: true,

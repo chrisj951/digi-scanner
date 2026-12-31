@@ -7,6 +7,7 @@ import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection } from '../collections/collection.ts';
+import { findPrimaryCard } from '../collections/primaryCard.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { ActionBar } from '../components/ActionBar';
@@ -75,8 +76,19 @@ function CollectionList() {
   const router = useRouter();
   const { collections } = useCollections();
   const { problem } = useDrive();
+  const catalogState = useCardCatalog();
   const { menuItemsFor, confirmDelete } = useCollectionActions();
   const [menu, setMenu] = useState<{ collection: Collection; anchor: Point } | null>(null);
+
+  function primaryCardOf(collection: Collection) {
+    // The default of a deck depends on what kind of cards these are, so it would change.
+    const isUndecided = collection.isDeck && catalogState.status === 'loading';
+    if (isUndecided) return null;
+    return findPrimaryCard(collection, (cardNumber) =>
+      catalogState.status === 'ready' ? catalogState.catalog.findDetails(cardNumber) : undefined,
+    );
+  }
+
   return (
     <>
       {problem && (
@@ -101,6 +113,7 @@ function CollectionList() {
             <ListRow
               title={collection.name}
               detail={formatSize(collection)}
+              card={primaryCardOf(collection)}
               onPress={() => router.push(`/collection/${collection.id}`)}
               onLongPress={(anchor) => setMenu({ collection, anchor })}
             />

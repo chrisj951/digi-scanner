@@ -9,12 +9,20 @@ type CollectionFile = {
   cards: Card[];
   /** Left out unless it is a deck, so that files from before there were decks stay the same. */
   isDeck?: true;
+  /** The place in the stack of the card that was picked as the picture. Left out without one. */
+  primaryPosition?: number;
 };
 
 const isCount = (value: unknown) => Number.isInteger(value) && Number(value) > 0;
 const isText = (value: unknown) => typeof value === 'string' && value !== '';
 
-export function writeCollectionFile({ id, name, scans, isDeck }: Collection): string {
+export function writeCollectionFile({
+  id,
+  name,
+  scans,
+  isDeck,
+  primaryScanId,
+}: Collection): string {
   // Always written the same way, so that equal collections have equal files.
   const cards = scans.map(({ card: { number, name, stars, art } }) => ({
     number,
@@ -23,7 +31,15 @@ export function writeCollectionFile({ id, name, scans, isDeck }: Collection): st
     ...(stars && { stars }),
     ...(art !== undefined && { art }),
   }));
-  const file: CollectionFile = { version: 1, id, name, cards, ...(isDeck && { isDeck }) };
+  const primaryPosition = scans.findIndex((scan) => scan.id === primaryScanId) + 1;
+  const file: CollectionFile = {
+    version: 1,
+    id,
+    name,
+    cards,
+    ...(isDeck && { isDeck }),
+    ...(primaryPosition > 0 && { primaryPosition }),
+  };
   return JSON.stringify(file);
 }
 
@@ -39,7 +55,7 @@ export function readCollectionFile(content: string): Collection {
   ) {
     throw new Error('The file is not a collection');
   }
-  return file.cards.reduce(
+  const collection = file.cards.reduce(
     (collection, { number, name, stars, art }) =>
       changeCollection(collection, {
         type: 'scanned',
@@ -52,4 +68,8 @@ export function readCollectionFile(content: string): Collection {
       }),
     createCollection(file.id!, file.name!, [], file.isDeck),
   );
+  const primary = collection.scans[Number(file.primaryPosition) - 1];
+  return primary
+    ? changeCollection(collection, { type: 'primaryPicked', scanId: primary.id })
+    : collection;
 }

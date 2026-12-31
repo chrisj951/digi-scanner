@@ -51,7 +51,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
     };
   }, [scans, catalog]);
 
-  /** The card that was long pressed, as tiles have no button to remove it. */
+  /** The card that was long pressed. */
   const [menu, setMenu] = useState<{ entry: DeckEntry; anchor: Point } | null>(null);
   const removeOne = ({ scanIds }: DeckEntry) =>
     onChange({ type: 'removed', scanId: scanIds.at(-1)! });
@@ -79,6 +79,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         }
         renderItem={({ item: entry }) => {
           const { card, count, scanIds, problem } = entry;
+          const openMenu = (anchor: Point) => setMenu({ entry, anchor });
           return showImages ? (
             <CardTile
               card={card}
@@ -87,7 +88,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               columns={columns}
               problem={problem}
               onOpen={() => onOpen(card, scanIds)}
-              onLongPress={(anchor) => setMenu({ entry, anchor })}
+              onLongPress={openMenu}
             />
           ) : (
             <DeckRow
@@ -96,6 +97,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               problem={problem}
               canAdd={!refusals!.get(card.number)}
               onOpen={() => onOpen(card, scanIds)}
+              onLongPress={openMenu}
               onAdd={() => onChange({ type: 'scanned', card })}
               onRemove={() => removeOne(entry)}
             />
@@ -106,6 +108,11 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         <FlyoutMenu
           isOpen
           items={[
+            {
+              label: 'Set as primary picture',
+              // The copy that is removed last, so that the picture stays as long as there is one.
+              onPress: () => onChange({ type: 'primaryPicked', scanId: menu.entry.scanIds[0] }),
+            },
             { label: 'Remove one copy', isDestructive: true, onPress: () => removeOne(menu.entry) },
           ]}
           anchor={menu.anchor}

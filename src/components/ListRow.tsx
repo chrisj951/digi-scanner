@@ -1,5 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import type { Card } from '../cards/types.ts';
+import { CardThumbnail } from './CardThumbnail';
 import type { Point } from './FlyoutMenu';
 
 type Props = {
@@ -7,13 +9,15 @@ type Props = {
   detail: string;
   /** Smaller text below the title. */
   note?: string;
+  /** Shown as a small image. Null keeps its place empty, and without it there is none. */
+  card?: Card | null;
   onPress: () => void;
   /** Receives where the row was pressed, to open a menu there. */
   onLongPress?: (point: Point) => void;
 };
 
 /** A row that opens something. */
-export function ListRow({ title, detail, note, onPress, onLongPress }: Props) {
+export function ListRow({ title, detail, note, card, onPress, onLongPress }: Props) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -24,6 +28,7 @@ export function ListRow({ title, detail, note, onPress, onLongPress }: Props) {
       }
       style={styles.row}
     >
+      {card !== undefined && <CardThumbnail card={card} />}
       <View style={styles.texts}>
         <Text style={styles.title}>{title}</Text>
         {!!note && <Text style={styles.note}>{note}</Text>}

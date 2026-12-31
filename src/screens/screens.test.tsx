@@ -353,6 +353,77 @@ describe('the list of collections', () => {
   });
 });
 
+describe('the primary picture', () => {
+  const pictureOf = (name: RegExp) =>
+    button(name).queryAll(({ type }) => type === 'Image')[0]?.props.source.uri;
+  const urlOf = ({ number }: Card) =>
+    `https://world.digimoncard.com/images/cardlist/card/${number}.png`;
+  const hold = (name: string) =>
+    fireEvent(button(name), 'longPress', { nativeEvent: { pageX: 100, pageY: 200 } });
+  const levels = new CardCatalog(
+    [agumon, gabumon].map((card, index) => ({
+      ...card,
+      details: {
+        type: 'Digimon',
+        level: 3 + index,
+        colors: [],
+        traits: [],
+        effects: {},
+        keywords: [],
+      },
+    })),
+  );
+  const deck = createCollection('deck', 'Deck', [agumon, agumon, gabumon], true);
+
+  test('is the first card of a collection, and none if it is empty', async () => {
+    mockLoad.mockReturnValue([box1, createCollection('empty', 'Empty')]);
+    await open();
+    expect(pictureOf(/Box 1/)).toBe(urlOf(agumon));
+    expect(pictureOf(/Empty/)).toBeUndefined();
+  });
+
+  test('is the highest Digimon of a deck, once the card list is there', async () => {
+    mockLoad.mockReturnValue([deck]);
+    mockCatalogState = { status: 'loading' };
+    await open();
+    expect(pictureOf(/Deck/)).toBeUndefined();
+    await screen.unmount();
+
+    mockCatalogState = { status: 'ready', catalog: levels };
+    await open();
+    expect(pictureOf(/Deck/)).toBe(urlOf(gabumon));
+    await screen.unmount();
+
+    mockCatalogState = { status: 'error', retry: jest.fn() };
+    await open();
+    expect(pictureOf(/Deck/)).toBe(urlOf(agumon));
+  });
+
+  test.each([
+    ['a collection', box1, 'Show card 2, Gabumon, BT1-029', 2, gabumon],
+    ['a deck', deck, 'Show 2 of Agumon, BT1-010', 1, agumon],
+  ])(
+    'can be picked with a long press in %s, as a list or images',
+    async (_, collection, row, primaryScanId, card) => {
+      mockCatalogState = { status: 'ready', catalog: levels };
+      for (const showImages of [false, true]) {
+        mockShowImages = showImages;
+        mockSave.mockReset();
+        mockLoad.mockReturnValue([collection]);
+        await open();
+        expect(pictureOf(new RegExp(collection.name))).not.toBe(urlOf(card));
+        await press(new RegExp(collection.name));
+        await hold(row);
+        await press('Set as primary picture');
+        expect(mockSave).toHaveBeenLastCalledWith([{ ...collection, primaryScanId }]);
+        await testRouter.back();
+        expect(pictureOf(new RegExp(collection.name))).toBe(urlOf(card));
+        await screen.unmount();
+      }
+    },
+  );
+});
+
 describe('searching', () => {
   const search = async (query: string) => {
     await open();

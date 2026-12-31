@@ -15,6 +15,11 @@ export type Collection = {
   nextScanId: number;
   /** Decks have rules and are listed without their order, but keep it. Missing in older data. */
   isDeck?: boolean;
+  /**
+   * The scan whose card was picked as the picture of the collection. It may have been removed since.
+   * `findPrimaryCard` has the picture that is shown.
+   */
+  primaryScanId?: number;
 };
 
 /** Finds copies of a card, where another art is another card. */
@@ -47,7 +52,9 @@ export type CollectionChange =
   | { type: 'copyRemoved' }
   | { type: 'removed'; scanId: number }
   /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
-  | { type: 'artSwapped'; scanIds: number[]; art: number };
+  | { type: 'artSwapped'; scanIds: number[]; art: number }
+  /** The card was picked as the picture of the collection. */
+  | { type: 'primaryPicked'; scanId: number };
 
 /** Creates a collection of the given cards, starting at the bottom of the stack. */
 export function createCollection(
@@ -143,6 +150,8 @@ export function changeCollection(collection: Collection, change: CollectionChang
     }
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
+    case 'primaryPicked':
+      return { ...collection, primaryScanId: change.scanId };
     case 'artSwapped': {
       const swap = (card: Card) => withArt(card, change.art);
       const isSwapped = ({ id }: Scan) => change.scanIds.includes(id);

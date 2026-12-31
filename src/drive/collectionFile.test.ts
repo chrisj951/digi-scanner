@@ -52,6 +52,21 @@ test('keeps the arts that were picked by hand', () => {
   expect(readCollectionFile(JSON.stringify(edited)).scans[0].card).toEqual(agumon);
 });
 
+test('keeps the picked picture, without changing the files of other collections', () => {
+  const picked = changeCollection(box, { type: 'primaryPicked', scanId: 2 });
+  expect(readCollectionFile(writeCollectionFile(picked))).toEqual(picked);
+  expect(file).not.toHaveProperty('primaryPosition');
+
+  // Scans get new ids when they are loaded.
+  const shorter = changeCollection(picked, { type: 'removed', scanId: 1 });
+  expect(readCollectionFile(writeCollectionFile(shorter)).primaryScanId).toBe(1);
+  const removed = changeCollection(shorter, { type: 'removed', scanId: 2 });
+  expect(JSON.parse(writeCollectionFile(removed))).not.toHaveProperty('primaryPosition');
+  for (const primaryPosition of [0, 4, 1.5, 'first', null]) {
+    expect(readCollectionFile(JSON.stringify({ ...file, primaryPosition }))).toEqual(box);
+  }
+});
+
 test('keeps different arts of the same card apart in a deck', () => {
   const arts = [{ ...agumon, art: 2 }, agumon, { ...agumon, stars: 1 }, { ...agumon, art: 3 }];
   const deck = createCollection('deck', 'Deck', arts, true);
