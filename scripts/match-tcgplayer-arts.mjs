@@ -9,6 +9,7 @@
  *
  * `--limit 20` downloads at most that many images from TCGplayer. The next run does the rest.
  */
+import { Buffer } from 'node:buffer';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
@@ -25,6 +26,8 @@ const RESULT = new URL('tcgplayerArts.json', import.meta.url);
 const HEADERS = { 'User-Agent': 'card-art-matcher/1.0' };
 const TCGCSV_PAUSE_MS = 150;
 const TCGPLAYER_PAUSE_MS = 1000;
+/** This many refused images in a row are no missing images, but mean that we should stop. */
+const MAX_REFUSED = 3;
 
 /** Images are compared at this size, without their margin. */
 const WIDTH = 80;
@@ -39,15 +42,23 @@ const LIMITS = [
   { similarity: 0.95, lead: 0.01 },
 ];
 
+/** The server has no such image, or doesn't want to give it to us. Both look the same. */
+class RefusedError extends Error {}
+
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 async function load(url, attempts = 3) {
   try {
     const response = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
     if (response.ok) return response;
+    if (response.status === 403 || response.status === 404) {
+      throw new RefusedError(
+        `${url}: ${response.status}, ${(await response.text()).slice(0, 200)}`,
+      );
+    }
     throw new Error(`${url}: ${response.status}`);
   } catch (error) {
-    if (attempts === 1) throw error;
+    if (attempts === 1 || error instanceof RefusedError) throw error;
     await sleep(5000);
     return load(url, attempts - 1);
   }
@@ -242,14 +253,25 @@ async function main() {
   // The most valuable ones first, in case there is a limit.
   toCompare.sort((a, b) => (b.product.price ?? 0) - (a.product.price ?? 0));
   const compared = toCompare.slice(0, limit);
+  let comparedCount = 0;
+  let refusedInARow = 0;
   let failure;
   try {
     for (const entry of compared) {
       const { number, product, arts, known, unknown } = entry;
       await sleep(TCGPLAYER_PAUSE_MS);
-      const art = await matchByImage(number, product, arts);
-      known[product.id] = art ?? unknown;
-      if (art === null) unclear.push(entry);
+      try {
+        const art = await matchByImage(number, product, arts);
+        known[product.id] = art ?? unknown;
+        if (art === null) unclear.push(entry);
+        comparedCount++;
+        refusedInARow = 0;
+      } catch (error) {
+        if (!(error instanceof RefusedError) || ++refusedInARow === MAX_REFUSED) throw error;
+        // It is not in the file, so the next run tries again.
+        console.log(`${number} ${product.name} (${product.id}): ${error.message}`);
+        unclear.push(entry);
+      }
     }
   } catch (error) {
     failure = error; // Keeps what was found until then.
@@ -259,7 +281,7 @@ async function main() {
   const matched = Object.values(result).flatMap((known) => Object.values(known));
   report([
     `- ${matched.filter((art) => typeof art === 'number').length} products have an art`,
-    `- ${compared.length} of ${toCompare.length} images to compare were in this run`,
+    `- ${comparedCount} of ${toCompare.length} images to compare were compared in this run`,
     `- ${unclear.length} products are unclear. To settle one, replace its "?" in ` +
       '`scripts/tcgplayerArts.json` with the number of its art:',
     '',

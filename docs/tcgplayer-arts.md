@@ -38,4 +38,4 @@ Each line is a card, with the art of each product by its number on TCGplayer: `"
 
 Open the Action on GitHub and choose **Run workflow**, or run `gh workflow run match-tcgplayer-arts.yml -f limit=20`. The limit is how many images it may download. It starts with the most valuable products, and the next run does the rest.
 
-If a run fails, what it found until then is still saved.
+If a run fails, what it found until then is still saved. An image that the server refuses is skipped, as some are missing. After three in a row, the run stops: TCGplayer may be blocking it then, so don't just start it again.
