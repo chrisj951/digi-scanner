@@ -35,6 +35,9 @@ export function useCollectionActions() {
   function menuItemsFor(collection: Collection, beforeDelete?: () => void): MenuItem[] {
     const { id, isDeck = false } = collection;
     return [
+      ...(isDeck
+        ? [{ label: 'Statistics', onPress: () => router.push(`/collection/${id}/statistics`) }]
+        : []),
       { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
       { label: 'Rename', onPress: () => router.push(`/collection/${id}/rename`) },
       // Needs no confirmation, as it can be converted back without losing anything.

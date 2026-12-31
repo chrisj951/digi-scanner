@@ -27,6 +27,10 @@ export default function RootLayout() {
             <Stack.Screen name="collection/[id]/diff" options={{ title: 'Diff' }} />
             <Stack.Screen name="collection/[id]/export" options={{ title: 'Export collection' }} />
             <Stack.Screen name="collection/[id]/image" options={{ title: 'Export as image' }} />
+            <Stack.Screen
+              name="collection/[id]/statistics"
+              options={{ title: 'Deck statistics' }}
+            />
             <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
             <Stack.Screen name="collection/[id]/add" options={{ title: 'Add cards' }} />
             <Stack.Screen name="collection/[id]/scan" options={{ headerShown: false }} />

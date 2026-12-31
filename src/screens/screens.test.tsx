@@ -431,6 +431,7 @@ describe('a collection', () => {
     '/collection/gone/image',
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
+    '/collection/gone/statistics',
   ])('may no longer exist: %s', async (url) => {
     await open(url);
     expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
@@ -986,6 +987,78 @@ describe('a deck', () => {
     await choose('Delete');
     expect(alert.mock.lastCall![1]).toBe('This removes the deck with 1 card.');
     expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  describe('has statistics', () => {
+    const noLevel = { number: 'BT3-001', name: 'No level' };
+    const tamer = { number: 'BT3-002', name: 'Tamer' };
+    const openStatistics = (...cards: Card[]) => openDeck(cards, '/statistics');
+
+    beforeEach(() => {
+      const catalog = new CardCatalog([
+        { ...egg, details: { ...details, type: 'Digi-Egg' } },
+        { ...agumon, details: { ...details, type: 'Digimon', level: 3, playCost: 3 } },
+        { ...gabumon, details: { ...details, type: 'Digimon', level: 5, playCost: 5 } },
+        { ...noLevel, details: { ...details, type: 'Digimon' } },
+        { ...tamer, details: { ...details, type: 'Tamer', playCost: 3 } },
+      ]);
+      mockCatalogState = { status: 'ready', catalog };
+    });
+
+    test('that open from its menu', async () => {
+      await openDeck([egg, agumon, agumon, gabumon, noLevel, tamer]);
+      await choose('Statistics');
+      expect(screen).toHavePathname('/collection/deck/statistics');
+      expect(screen.getByText('Main deck: 5 cards, without Digi-Eggs')).toBeOnTheScreen();
+      for (const label of [
+        'Digimon: 4 cards',
+        'Tamers: 1 card',
+        'Options: 0 cards',
+        'Level 3: 2 cards',
+        'Level 4: 0 cards',
+        'Level 5: 1 card',
+        'No level: 1 card',
+        'Red: 5 cards',
+        'Cost 3: 3 cards',
+        'Cost 4: 0 cards',
+        'Cost 5: 1 card',
+        'No cost: 1 card',
+      ]) {
+        expect(screen.getByLabelText(label)).toBeOnTheScreen();
+      }
+    });
+
+    test('that are not offered for a collection', async () => {
+      await open('/collection/box1');
+      await press('Menu');
+      expect(screen.queryByRole('button', { name: 'Statistics' })).toBeNull();
+    });
+
+    test('without levels if there are no Digimon', async () => {
+      await openStatistics(tamer);
+      expect(screen.getByText('Card types')).toBeOnTheScreen();
+      expect(screen.queryByText('Digimon levels')).toBeNull();
+    });
+
+    test('that say when cards have no details', async () => {
+      await openStatistics(patamon);
+      expect(screen.getByText(/^1 card without details, not counted/)).toBeOnTheScreen();
+      expect(screen.queryByText('Card types')).toBeNull();
+    });
+
+    test('that need the card list', async () => {
+      mockCatalogState = { status: 'loading' };
+      await openStatistics(agumon);
+      expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
+    });
+
+    test('that offer a retry when the card list fails to download', async () => {
+      const retry = jest.fn();
+      mockCatalogState = { status: 'error', retry };
+      await openStatistics(agumon);
+      await press('Try again');
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
   });
 
   test('needs the card list', async () => {

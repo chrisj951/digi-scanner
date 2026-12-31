@@ -6,7 +6,6 @@
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
 - "Owned" filter in the Cards tab, which combines with the other filters, such as "red AND level 6 AND owned"
-- Deck statistics: the level curve, colors, play costs, and the split between Digimon, Tamers and Options
 - Show the total value of a collection and its most valuable cards
   - Needs a source of prices whose terms allow it
   - Prices depend on knowing the right art
