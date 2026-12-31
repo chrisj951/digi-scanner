@@ -1,6 +1,16 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  net,
+  protocol,
+  session,
+  shell,
+} = require('electron');
 
 const { answerFromCardServer } = require('./cardServer.js');
 const CARD_SERVERS = require('./cardServers.json');
@@ -82,7 +92,11 @@ function openWindow() {
     backgroundColor: '#10141c',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Links open in the browser, never in the app itself.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://www.tcgplayer.com/')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   window.webContents.on('will-navigate', (event) => {
     if (!event.url.startsWith(`${ORIGIN}/`)) event.preventDefault();
   });

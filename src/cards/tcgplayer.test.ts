@@ -1,4 +1,5 @@
-import { findTcgplayerSet, toTcgplayerName } from './tcgplayer';
+import { findTcgplayerSet, tcgplayerUrl, toTcgplayerName } from './tcgplayer';
+import data from './tcgplayerCards.json';
 
 const card = (number: string, name = '') => ({ number, name });
 
@@ -23,4 +24,23 @@ test('does not guess the set of an unknown card', () => {
 test('uses the name on TCGplayer where it differs', () => {
   expect(toTcgplayerName(card('BT17-078', 'Omnimon'))).toBe('Omnimon ACE');
   expect(toTcgplayerName(card('BT17-007', 'Agumon'))).toBe('Agumon');
+});
+
+const SEARCH = 'https://www.tcgplayer.com/search/digimon-card-game';
+
+test('searches for a card within its set', () => {
+  expect(tcgplayerUrl(card('BT17-078', 'Omnimon'))).toBe(
+    `${SEARCH}/secret-crisis?productLineName=digimon-card-game&q=Omnimon%20ACE`,
+  );
+});
+
+test('searches for a card of an unknown set in all sets', () => {
+  expect(tcgplayerUrl(card('BT99-001', 'A & B'))).toBe(
+    `${SEARCH}/product?productLineName=digimon-card-game&q=A%20%26%20B`,
+  );
+});
+
+test('knows the page of every set', () => {
+  const codes = [...Object.values(data.sets), ...Object.values(data.cardSets)];
+  expect(Object.keys(data.setPages).sort()).toEqual([...new Set(codes)].sort());
 });

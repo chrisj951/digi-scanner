@@ -2,6 +2,7 @@ import data from './tcgplayerCards.json';
 import type { Card } from './types.ts';
 
 const sets: Record<string, string | undefined> = data.sets;
+const setPages: Record<string, string | undefined> = data.setPages;
 const cardSets: Record<string, string | undefined> = data.cardSets;
 const cardNames: Record<string, string | undefined> = data.cardNames;
 
@@ -16,4 +17,15 @@ export function findTcgplayerSet({ number }: Card): string | undefined {
 /** A card's name on TCGplayer, which for example adds "ACE". */
 export function toTcgplayerName({ number, name }: Card): string {
   return cardNames[number] ?? name;
+}
+
+/**
+ * The page on TCGplayer with all versions of a card. It searches for the name within the set, as
+ * searching for the number misses most cards.
+ */
+export function tcgplayerUrl(card: Card): string {
+  const set = findTcgplayerSet(card);
+  const page = (set && setPages[set]) ?? 'product';
+  const query = `productLineName=digimon-card-game&q=${encodeURIComponent(toTcgplayerName(card))}`;
+  return `https://www.tcgplayer.com/search/digimon-card-game/${page}?${query}`;
 }

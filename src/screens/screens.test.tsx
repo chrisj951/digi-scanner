@@ -511,6 +511,27 @@ describe('card details', () => {
     await open('/card/BT99-999');
     expect(screen.getByText('BT99-999')).toBeOnTheScreen();
     expect(screen.getByText(/no details for this card yet/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Open on TCGplayer' })).toBeNull();
+  });
+
+  test('open the card on TCGplayer', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await open('/card/BT1-010');
+    await press('Open on TCGplayer');
+    expect(openURL).toHaveBeenCalledWith(
+      expect.stringMatching(/^https:\/\/www\.tcgplayer\.com\/.*q=Agumon$/),
+    );
+    openURL.mockRestore();
+  });
+
+  test('explain that TCGplayer could not be opened', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('No browser'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await open('/card/BT1-010');
+    await press('Open on TCGplayer');
+    expect(alert.mock.lastCall![0]).toBe('Could not open TCGplayer');
+    openURL.mockRestore();
+    alert.mockRestore();
   });
 
   test('show that the card list is loading', async () => {

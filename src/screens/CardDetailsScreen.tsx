@@ -1,15 +1,19 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
-import type { CardDetails, EffectKind } from '../cards/types.ts';
+import { tcgplayerUrl } from '../cards/tcgplayer.ts';
+import type { Card, CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { BottomBar } from '../components/BottomBar';
+import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { Notice } from '../components/Notice';
+import { showAlert } from '../platform/showAlert.ts';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
   ['requirements', 'Special requirements'],
@@ -44,6 +48,8 @@ export function CardDetailsScreen() {
   // Copies that were swapped on their own are left out from then on.
   const scans = opened.filter(({ card }) => photoIdOf(card) === photoIdOf(shown));
   const catalogState = useCardCatalog();
+  const card =
+    catalogState.status === 'ready' ? catalogState.catalog.findByNumber(number) : undefined;
 
   const swapTo = (label: string, swapped: Scan[]) => ({
     label,
@@ -72,7 +78,6 @@ export function CardDetailsScreen() {
         />
       );
     }
-    const card = catalogState.catalog.findByNumber(number);
     const details = catalogState.catalog.findDetails(number);
     return (
       <>
@@ -93,10 +98,28 @@ export function CardDetailsScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + 20 }]}>
-      {renderContent()}
-    </ScrollView>
+    <>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.screen, { paddingBottom: card ? 20 : insets.bottom + 20 }]}
+      >
+        {renderContent()}
+      </ScrollView>
+      {card && (
+        <BottomBar>
+          <Button label="Open on TCGplayer" onPress={() => void openOnTcgplayer(card)} />
+        </BottomBar>
+      )}
+    </>
   );
+}
+
+async function openOnTcgplayer(card: Card) {
+  try {
+    await Linking.openURL(tcgplayerUrl(card));
+  } catch {
+    showAlert('Could not open TCGplayer', 'Check that a web browser is installed.');
+  }
 }
 
 function Details({ details }: { details: CardDetails }) {
@@ -157,6 +180,7 @@ function Effect({ title, text }: { title: string; text?: string }) {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   screen: { padding: 20 },
   name: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
   number: { color: '#ffb545', fontSize: 16, marginTop: 4, marginBottom: 16 },
