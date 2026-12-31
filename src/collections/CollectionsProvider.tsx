@@ -1,4 +1,13 @@
-import { createContext, use, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
@@ -12,6 +21,7 @@ import {
   type CollectionChange,
 } from './collection.ts';
 import { loadCollections, saveCollections } from './collectionStore.ts';
+import { sortCollections } from './sortCollections.ts';
 
 type NewCollection = { cards?: Card[]; isDeck?: boolean };
 
@@ -22,6 +32,7 @@ type Action =
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
+  /** Sorted by name. */
   collections: Collection[];
   /** Creates a collection, empty unless cards are given, and returns its id. */
   create: (name: string, options: NewCollection) => string;
@@ -86,8 +97,9 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     }
   }, [collections]);
 
+  const sorted = useMemo(() => sortCollections(collections), [collections]);
   const value: Collections = {
-    collections,
+    collections: sorted,
     create: (name, options) => {
       const id = Date.now().toString(36);
       dispatch({ type: 'created', id, name, options });

@@ -252,6 +252,14 @@ describe('the estimated value', () => {
 });
 
 describe('the list of collections', () => {
+  test('sorts collections by name, with numbers by their value', async () => {
+    const box10 = collectionOf('box10', 'Box 10');
+    mockLoad.mockReturnValue([box10, box2, box1]);
+    await open();
+    const names = screen.getAllByText(/^Box \d+$/).map(({ props }) => props.children);
+    expect(names).toEqual(['Box 1', 'Box 2', 'Box 10']);
+  });
+
   test('shows each collection with its size, and opens it', async () => {
     await open();
     expect(button(/Box 1.*3 cards/)).toBeOnTheScreen();
