@@ -59,7 +59,10 @@ export function CollectionScreen() {
     header: (
       <>
         <Text style={styles.size}>{formatSize(collection)}</Text>
-        <EstimatedValue collection={collection} />
+        <EstimatedValue
+          collection={collection}
+          onShowUnpriced={() => router.push(`/collection/${id}/unpriced`)}
+        />
       </>
     ),
     showImages,

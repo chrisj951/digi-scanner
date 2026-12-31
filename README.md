@@ -8,7 +8,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately. **Statistics** in the menu of a deck shows its card types, levels, colors and play costs.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it. Then tap the art you have.
 - **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. Below its details is how many you have, with links to where they are and how many of each art are there. It also shows the market price of each of its arts. **Open on TCGplayer** opens the card there, and **Find tournament decks** shows decks on [DigiLab](https://digimon.digilab.cards) that use it and did well. For level 6 and 7 Digimon, **Find meta decks** shows the decks named after them there.
-- **See what it is worth.** The top of a collection or deck shows its estimated value.
+- **See what it is worth.** The top of a collection or deck shows its estimated value. Tap **Without a price** below it to see which cards it leaves out.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once per art and its count.

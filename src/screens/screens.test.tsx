@@ -167,12 +167,50 @@ describe('the estimated value', () => {
     expect(screen.getByText('Estimated value: $2,001.00')).toBeOnTheScreen();
   });
 
-  test('says how many cards have no price', async () => {
-    mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
-    await open('/collection/box1');
-    expect(
-      screen.getByText('Estimated value: $3.00, without a price for 1 card'),
-    ).toBeOnTheScreen();
+  describe('says how many cards have no price, and shows which', () => {
+    beforeEach(() => {
+      mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
+    });
+
+    test('with their places in a collection', async () => {
+      await open('/collection/box1');
+      expect(screen.getByText('Estimated value: $3.00')).toBeOnTheScreen();
+      await press(/Without a price for 1 card/);
+      expect(screen).toHavePathname('/collection/box1/unpriced');
+      expect(screen.queryByRole('button', { name: /Agumon/ })).toBeNull();
+      await press('Show card 2, Gabumon, BT1-029');
+      expect(screen).toHavePathname('/card/BT1-029');
+      expect(screen).toHaveSearchParams({ number: 'BT1-029', collectionId: 'box1', scanIds: '2' });
+    });
+
+    test('with their number of copies in a deck', async () => {
+      mockLoad.mockReturnValue([
+        createCollection('deck', 'Deck', [gabumon, agumon, gabumon, patamon], true),
+      ]);
+      await open('/collection/deck');
+      await press(/Without a price for 3 cards/);
+      expect(button('Show 1 of Patamon, BT1-048')).toBeOnTheScreen();
+      await press('Show 2 of Gabumon, BT1-029');
+      expect(screen).toHaveSearchParams({
+        number: 'BT1-029',
+        collectionId: 'deck',
+        scanIds: '1,3',
+      });
+    });
+  });
+
+  test.each([
+    ['all cards have a price', '/collection/box1/unpriced', 'All cards have a price.'],
+    ['the collection is gone', '/collection/gone/unpriced', 'This collection no longer exists.'],
+  ])('has a list of cards without a price that says if %s', async (_, url, message) => {
+    mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5, 'BT1-029': 1 } };
+    await open(url);
+    expect(screen.getByText(message)).toBeOnTheScreen();
+  });
+
+  test('has an empty list of cards without a price if there are no prices', async () => {
+    await open('/collection/box1/unpriced');
+    expect(screen.queryByRole('button', { name: /Show card/ })).toBeNull();
   });
 
   test('is not there if no price is known', async () => {
