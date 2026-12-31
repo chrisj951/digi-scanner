@@ -173,6 +173,39 @@ describe('swapping the art', () => {
   });
 });
 
+describe('a recognized art', () => {
+  const recognized = (card: Card, ...arts: number[]): CollectionChange => ({
+    type: 'artRecognized',
+    card,
+    arts,
+  });
+
+  test('belongs to the last scan only, and to copies of it', () => {
+    const { scans } = run(...scanned, recognized(agumon, 3), { type: 'copyAdded' });
+    expect(scans.map(({ card }) => card.art)).toEqual([undefined, undefined, 3, 3]);
+  });
+
+  test('changes nothing if the card already has one that looks the same', () => {
+    const normal = run(...scanned);
+    expect(changeCollection(normal, recognized(agumon, 0, 4))).toBe(normal);
+    const picked = run(...scanned, recognized(agumon, 4));
+    expect(changeCollection(picked, recognized(agumon, 0, 4))).toBe(picked);
+  });
+
+  test('is ignored if the card was already removed', () => {
+    const stack = run(...scanned);
+    expect(changeCollection(stack, recognized(patamon, 1))).toBe(stack);
+  });
+
+  test('is kept when the stars are counted later, and wins over them', () => {
+    const starsCounted = { type: 'starsCounted', card: agumon, stars: 1 } as const;
+    const same = run(...scanned, recognized(agumon, 1), starsCounted);
+    expect(same.lastScanned).toEqual({ ...agumon, stars: 1 });
+    const other = run(...scanned, recognized(agumon, 3), starsCounted);
+    expect(other.lastScanned).toEqual({ ...agumon, stars: 1, art: 3 });
+  });
+});
+
 describe('counted stars', () => {
   const counted = (card: Card, stars: Stars): CollectionChange => ({
     type: 'starsCounted',

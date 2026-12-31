@@ -21,9 +21,11 @@ import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
 import { RefusalMessage } from '../components/RefusalMessage';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
+import { starMark } from '../scanner/marks.ts';
+import { useAreaReader } from '../scanner/useAreaReader.ts';
+import { useArtReader } from '../scanner/useArtReader.ts';
 import { useCardIdentifier } from '../scanner/useCardIdentifier.ts';
 import { useScanFeedback } from '../scanner/useScanFeedback.ts';
-import { useStarReader } from '../scanner/useStarReader.ts';
 
 export function ScannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,8 +52,11 @@ function CollectionScanner({ collection, onChange }: Props) {
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
   useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
 
-  const starReader = useStarReader(catalog, { card, scanCount }, (scanned, stars) =>
+  const starReader = useAreaReader(starMark, catalog, { card, scanCount }, (scanned, stars) =>
     change({ type: 'starsCounted', card: scanned, stars }),
+  );
+  const artReader = useArtReader(catalog, { card, scanCount }, (scanned, arts) =>
+    change({ type: 'artRecognized', card: scanned, arts }),
   );
 
   const start = useRef(() => change({ type: 'scanningStarted' }));
@@ -118,11 +123,14 @@ function CollectionScanner({ collection, onChange }: Props) {
             style={StyleSheet.absoluteFill}
             device={device}
             onRead={handleRead}
-            onStarArea={starReader.handleStarArea}
+            onStarArea={starReader.handleArea}
+            readsArt={artReader.readsArt}
+            onArtArea={artReader.handleArea}
             onThumbnail={(thumbnail) => {
               handleThumbnail(thumbnail);
               feedback.handleThumbnail(thumbnail);
               starReader.handleThumbnail(thumbnail);
+              artReader.handleThumbnail(thumbnail);
             }}
           />
           <View

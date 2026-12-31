@@ -11,6 +11,7 @@ import type { CardCatalogState } from '../cards/useCardCatalog';
 import { copyText, readCopiedText } from '../collections/clipboard';
 import { shareImage } from '../collections/shareImage';
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
+import artAreas from '../scanner/fixtures/artAreas.json';
 
 type Detection = { card: Card | null; scanCount: number };
 
@@ -1454,6 +1455,30 @@ describe('scanning', () => {
     expect(screen.getByLabelText('Image of BT1-010 SP')).toHaveProp('source', {
       uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010_P2.png',
     });
+  });
+
+  test('recognizes an art without stars, and shows it in the collection', async () => {
+    const boost = { number: 'P-036', name: 'Blue Memory Boost!' };
+    mockCatalogState = { status: 'ready', catalog: new CardCatalog([boost]) };
+    mockLoad.mockReturnValue([createCollection('box', 'Box')]);
+    await open('/collection/box/scan');
+    const readsArt = () => mockCamera.mock.lastCall![0].readsArt;
+    expect(readsArt()).toBe(false);
+    await scan({ number: 'BT99-001', name: 'Not listed' });
+    expect(readsArt()).toBe(false);
+    await scan(boost);
+    expect(readsArt()).toBe(true);
+    const { pixels } = artAreas.find(({ image }) => image === 'P-036_P3')!;
+    await act(async () => {
+      const { onArtArea } = mockCamera.mock.lastCall![0];
+      for (let i = 0; i < 2; i++) onArtArea('P-036', Buffer.from(pixels, 'base64'));
+    });
+    expect(screen.getByText('P-036, alternate art 3')).toBeOnTheScreen();
+    expect(mockSave.mock.lastCall![0][0].scans[1].card).toEqual({ ...boost, art: 3 });
+    // It is known now, but the next copy can have another one.
+    expect(readsArt()).toBe(false);
+    await scan(boost);
+    expect(readsArt()).toBe(true);
   });
 
   test('corrects a misread card', async () => {

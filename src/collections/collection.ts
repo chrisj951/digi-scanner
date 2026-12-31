@@ -36,6 +36,11 @@ export type CollectionChange =
   | { type: 'corrected'; from: Card; to: Card }
   /** The stars on the last scan were counted, which takes longer than reading its number. */
   | { type: 'starsCounted'; card: Card; stars: Stars }
+  /**
+   * The art of the last scan was recognized, as one of several that look the same. The first of
+   * them is used, unless the card already has another one.
+   */
+  | { type: 'artRecognized'; card: Card; arts: number[] }
   /** Adds another copy of the last scanned card. */
   | { type: 'copyAdded' }
   /** Removes a copy of the last scanned card. Unless it is a deck, only from the top. */
@@ -76,6 +81,22 @@ export function putCollection(collections: Collection[], added: Collection): Col
     : [...collections, named];
 }
 
+/** Gives a card another art, but keeps its stars, as they were seen on it. */
+function withArt({ number, name, stars }: Card, art: number): Card {
+  const scanned = { number, name, ...(stars && { stars }) };
+  return artOf(scanned) === art ? scanned : { ...scanned, art };
+}
+
+/** Replaces the card on top, which was scanned last. */
+function changeTop(collection: Collection, card: Card): Collection {
+  const { scans } = collection;
+  return {
+    ...collection,
+    scans: [...scans.slice(0, -1), { ...scans.at(-1)!, card }],
+    lastScanned: card,
+  };
+}
+
 export function changeCollection(collection: Collection, change: CollectionChange): Collection {
   const { scans, lastScanned, nextScanId } = collection;
   const top = scans.at(-1);
@@ -96,18 +117,20 @@ export function changeCollection(collection: Collection, change: CollectionChang
     case 'corrected':
       // The wrong card may have been removed by hand already.
       if (top?.card.number !== change.from.number) return collection;
-      return {
-        ...collection,
-        scans: [...scans.slice(0, -1), { ...top, card: change.to }],
-        lastScanned: change.to,
-      };
+      return changeTop(collection, change.to);
     case 'starsCounted': {
       // The card may have been removed by hand already.
       if (top?.card.number !== change.card.number) return collection;
-      const { number, name, stars = 0 } = top.card;
+      const { number, name, stars = 0, art } = top.card;
       if (stars === change.stars) return collection;
       const card = { number, name, ...(change.stars !== 0 && { stars: change.stars }) };
-      return { ...collection, scans: [...scans.slice(0, -1), { ...top, card }], lastScanned: card };
+      // An art that was recognized says more than the stars.
+      return changeTop(collection, art === undefined ? card : withArt(card, art));
+    }
+    case 'artRecognized': {
+      if (top?.card.number !== change.card.number) return collection;
+      if (change.arts.includes(artOf(top.card))) return collection;
+      return changeTop(collection, withArt(top.card, change.arts[0]));
     }
     case 'copyAdded':
       return lastScanned
@@ -121,10 +144,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
     case 'artSwapped': {
-      const swap = ({ number, name, stars }: Card): Card => {
-        const scanned = { number, name, ...(stars && { stars }) };
-        return artOf(scanned) === change.art ? scanned : { ...scanned, art: change.art };
-      };
+      const swap = (card: Card) => withArt(card, change.art);
       const isSwapped = ({ id }: Scan) => change.scanIds.includes(id);
       // Copies that are added from now on are like the one that was scanned last.
       const lastCopy = scans.findLast(isCopyOf(lastScanned));

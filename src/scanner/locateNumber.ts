@@ -1,6 +1,6 @@
 import type { Frame } from 'react-native-vision-camera';
 
-import type { NumberPosition } from './readStarArea.ts';
+import type { NumberPosition } from './readArea.ts';
 
 type Point = { x: number; y: number };
 
@@ -25,7 +25,7 @@ export function locateNumber(
   // Half of the way from the middle of the left end to the middle of the right end.
   let x = (topRight.x + bottomRight.x - topLeft.x - bottomLeft.x) / 4;
   let y = (topRight.y + bottomRight.y - topLeft.y - bottomLeft.y) / 4;
-  // The opposite of `toFrame` in `readStarArea.ts`.
+  // The opposite of `toFrame` in `readArea.ts`.
   if (orientation === 'down') [x, y] = [-x, -y];
   if (orientation === 'left') [x, y] = [-y, x];
   if (orientation === 'right') [x, y] = [y, -x];

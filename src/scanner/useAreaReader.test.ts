@@ -3,7 +3,8 @@ import { renderHook } from '@testing-library/react-native';
 import { CardCatalog } from '../cards/CardCatalog';
 import type { Card } from '../cards/types';
 import type { StarArea } from './readStarArea';
-import { useStarReader } from './useStarReader';
+import { starMark } from './marks';
+import { useAreaReader } from './useAreaReader';
 
 jest.mock('./countStars', () => ({ countStars: ([stars]: StarArea) => stars }));
 
@@ -15,7 +16,7 @@ type Props = { catalog: CardCatalog | null; card: Card | null; scanCount: number
 async function start(initialProps: Props) {
   const onStars = jest.fn();
   const { result, rerender } = await renderHook(
-    ({ catalog, ...detection }: Props) => useStarReader(catalog, detection, onStars),
+    ({ catalog, ...detection }: Props) => useAreaReader(starMark, catalog, detection, onStars),
     { initialProps },
   );
   let now = 10_000;
@@ -24,7 +25,7 @@ async function start(initialProps: Props) {
     for (let i = 0; i < times; i++) {
       now += 100;
       result.current.handleThumbnail(Array(192).fill(0));
-      result.current.handleStarArea('BT1-010', Uint8Array.of(stars));
+      result.current.handleArea('BT1-010', Uint8Array.of(stars));
     }
   };
   return { onStars, rerender, show };

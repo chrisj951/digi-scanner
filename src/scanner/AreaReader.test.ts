@@ -1,6 +1,8 @@
 import { CardCatalog } from '../cards/CardCatalog';
+import type { Stars } from '../cards/types';
+import { AreaReader } from './AreaReader';
+import { starMark } from './marks';
 import type { StarArea } from './readStarArea';
-import { StarReader } from './StarReader';
 
 const mockCountStars = jest.fn();
 jest.mock('./countStars', () => ({ countStars: (area: StarArea) => mockCountStars(area) }));
@@ -11,11 +13,11 @@ const gabumon = { number: 'BT1-029', name: 'Gabumon' };
 /** What an area reads as if its stars can't be told. */
 const UNKNOWN = 9;
 
-let reader: StarReader;
+let reader: AreaReader<Stars>;
 let now: number;
 
 beforeEach(() => {
-  reader = new StarReader(new CardCatalog([agumon, gabumon]));
+  reader = new AreaReader(new CardCatalog([agumon, gabumon]), starMark);
   now = 0;
   mockCountStars
     .mockReset()

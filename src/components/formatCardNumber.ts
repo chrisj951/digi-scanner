@@ -2,7 +2,7 @@ import type { Card } from '../cards/types.ts';
 
 /**
  * The number of a card with the stars of its art, such as "BT17-102 ★" or "BT17-018 SP", or with
- * the art that was picked by hand if it has no known stars, such as "P-035, alternate art 2".
+ * the art that was picked or recognized if it has no known stars, such as "P-035, alternate art 2".
  */
 export function formatCardNumber({
   number,

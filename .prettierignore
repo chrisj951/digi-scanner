@@ -7,3 +7,6 @@ AGENTS.md
 # recorded data
 /recordings/
 /src/scanner/fixtures/
+
+# Written by scripts/make-known-arts.mjs, with one line per card.
+src/scanner/knownArts.json

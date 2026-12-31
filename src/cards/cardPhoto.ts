@@ -1,5 +1,5 @@
-import oneStarPhotos from './oneStarPhotos.json';
-import spPhotos from './spPhotos.json';
+import oneStarPhotos from './oneStarPhotos.json' with { type: 'json' };
+import spPhotos from './spPhotos.json' with { type: 'json' };
 import type { Card } from './types.ts';
 
 /** Width divided by height of the images. */

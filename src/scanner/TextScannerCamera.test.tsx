@@ -42,6 +42,12 @@ const mockReadStarArea = jest.fn();
 jest.mock('./readStarArea', () => ({
   readStarArea: (...args: unknown[]) => mockReadStarArea(...args),
 }));
+let readsArt = true;
+const onArtArea = jest.fn();
+const mockReadArtArea = jest.fn();
+jest.mock('./readArtArea', () => ({
+  readArtArea: (...args: unknown[]) => mockReadArtArea(...args),
+}));
 
 const frameOutputOptions = (): FrameOutputOptions => mockUseFrameOutput.mock.lastCall[0];
 const isCameraActive = () => mockCamera.mock.lastCall[0].isActive;
@@ -83,9 +89,9 @@ function sendFrame(...texts: string[]): Frame {
 beforeEach(() => {
   jest.clearAllMocks();
   now = 10_000;
-  const memory = globalThis as { lastThumbnailAt?: number; lastStarsAt?: number };
+  const memory = globalThis as { lastThumbnailAt?: number; lastAreasAt?: number };
   delete memory.lastThumbnailAt;
-  delete memory.lastStarsAt;
+  delete memory.lastAreasAt;
   AppState.currentState = 'active';
   mockUseFrameOutput.mockReturnValue('frame-output');
   jest.spyOn(Date, 'now').mockImplementation(() => now);
@@ -108,6 +114,8 @@ test('passes the device and frame output to the camera', async () => {
       onRead={jest.fn()}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   expect(mockCamera).toHaveBeenLastCalledWith(
@@ -123,6 +131,8 @@ test('reports new text at once but limits repeats, and releases every frame', as
       onRead={onRead}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
 
@@ -148,6 +158,8 @@ test('reports a thumbnail at most ten times a second', async () => {
       onRead={jest.fn()}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   for (let i = 0; i < 7; i++) {
@@ -166,6 +178,8 @@ test('uses the latest callback', async () => {
       onRead={first}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   await rerender(
@@ -174,6 +188,8 @@ test('uses the latest callback', async () => {
       onRead={second}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   sendFrame('BT1-010');
@@ -190,6 +206,8 @@ test('survives a frame that cannot be read', async () => {
       onRead={onRead}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
 
@@ -215,6 +233,8 @@ test.each([
       onRead={jest.fn()}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   expect(frameOutputOptions().pixelFormat).toBe(pixelFormat);
@@ -227,6 +247,8 @@ test('runs the camera only while the app is in the foreground', async () => {
       onRead={jest.fn()}
       onThumbnail={onThumbnail}
       onStarArea={onStarArea}
+      readsArt={readsArt}
+      onArtArea={onArtArea}
     />,
   );
   await act(async () => changeAppState('background'));
@@ -245,6 +267,8 @@ describe('the area with the stars', () => {
         onRead={jest.fn()}
         onThumbnail={onThumbnail}
         onStarArea={onStarArea}
+        readsArt={readsArt}
+        onArtArea={onArtArea}
       />,
     );
 
@@ -254,11 +278,14 @@ describe('the area with the stars', () => {
     sendFrame('Greymon');
     expect(onStarArea).not.toHaveBeenCalled();
     const frame = sendFrame('DIGI-EGG', 'Greymon BT17-102', 'BT17-1020');
-    expect(mockReadStarArea).toHaveBeenCalledWith(frame, {
-      text: 'BT17-102',
-      left: { x: 10, y: 18 },
-      right: { x: 90, y: 22 },
-    });
+    expect(mockReadStarArea).toHaveBeenCalledWith(
+      frame,
+      expect.objectContaining({
+        text: 'BT17-102',
+        left: { x: 10, y: 18 },
+        right: { x: 90, y: 22 },
+      }),
+    );
     now += 50;
     sendFrame('BT17-102');
     expect(onStarArea.mock.calls).toEqual([['BT17-102', [1, 2, 3]]]);
@@ -267,15 +294,46 @@ describe('the area with the stars', () => {
     expect(onStarArea).toHaveBeenCalledTimes(2);
   });
 
+  test('is passed on together with the art', async () => {
+    mockReadArtArea.mockReturnValue([4, 5, 6]);
+    await show();
+    const frame = sendFrame('BT17-102');
+    expect(onArtArea.mock.calls).toEqual([['BT17-102', [4, 5, 6]]]);
+    const number = expect.objectContaining({ text: 'BT17-102' });
+    expect(mockReadArtArea).toHaveBeenCalledWith(frame, number, false);
+  });
+
+  test('is passed on without the art if that is not needed', async () => {
+    readsArt = false;
+    await show();
+    readsArt = true;
+    sendFrame('BT17-102');
+    expect(onStarArea).toHaveBeenCalledTimes(1);
+    expect(mockReadArtArea).not.toHaveBeenCalled();
+    expect(onArtArea).not.toHaveBeenCalled();
+  });
+
+  test('is left out if the rarity is next to the number, unlike the art', async () => {
+    await show();
+    sendFrame('P-036S');
+    expect(onStarArea).not.toHaveBeenCalled();
+    const number = expect.objectContaining({ text: 'P-036S' });
+    expect(mockReadArtArea).toHaveBeenCalledWith(expect.anything(), number, true);
+    expect(onArtArea).toHaveBeenCalledTimes(1);
+  });
+
   test('is found on Android, where the corners lie like the sensor', async () => {
     Platform.OS = 'android';
     await show();
     sendFrame('BT17-102');
-    expect(mockReadStarArea).toHaveBeenCalledWith(expect.anything(), {
-      text: 'BT17-102',
-      left: { x: 52, y: -20 },
-      right: { x: 48, y: 60 },
-    });
+    expect(mockReadStarArea).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        text: 'BT17-102',
+        left: { x: 52, y: -20 },
+        right: { x: 48, y: 60 },
+      }),
+    );
   });
 
   test('is left out if the position of the number is not known exactly', async () => {
@@ -298,6 +356,8 @@ describe('the area with the stars', () => {
         onRead={onRead}
         onThumbnail={onThumbnail}
         onStarArea={onStarArea}
+        readsArt={readsArt}
+        onArtArea={onArtArea}
       />,
     );
     const frame = sendFrame('BT17-102');

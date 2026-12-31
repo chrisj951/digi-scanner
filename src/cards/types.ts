@@ -10,9 +10,9 @@ export type Card = {
    */
   stars?: Stars;
   /**
-   * The art that was picked by hand, as the official card list counts them, where 0 is the normal
-   * one. It selects the image instead of the stars, which are kept. Left out if it makes no
-   * difference.
+   * The art that was picked by hand or recognized by the scanner, as the official card list
+   * counts them, where 0 is the normal one. It selects the image instead of the stars, which are
+   * kept. Left out if it makes no difference.
    */
   art?: number;
 };

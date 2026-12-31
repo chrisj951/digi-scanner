@@ -19,8 +19,9 @@ import { inflateRawSync } from 'node:zlib';
 
 import { CardCatalog } from '../src/cards/CardCatalog.ts';
 import { CardTracker } from '../src/scanner/CardTracker.ts';
+import { AreaReader } from '../src/scanner/AreaReader.ts';
 import { PlacementDetector } from '../src/scanner/PlacementDetector.ts';
-import { StarReader } from '../src/scanner/StarReader.ts';
+import { starMark } from '../src/scanner/marks.ts';
 
 const CARD_LIST = 'card-list.json';
 /** Later than this, stars would visibly appear after the card. */
@@ -31,7 +32,7 @@ const read = (name) => JSON.parse(readFileSync(new URL(name, folder), 'utf8'));
 function replay(reads, catalog) {
   const tracker = new CardTracker();
   const detector = new PlacementDetector();
-  const starReader = new StarReader(catalog);
+  const starReader = new AreaReader(catalog, starMark);
   const counted = [];
   const countedAt = [];
   /** For each card, its stars and how long after the card they were known. */
