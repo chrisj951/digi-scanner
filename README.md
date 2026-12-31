@@ -7,7 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **See the images.** Lists show a small image of each card. Switch to a grid to see them bigger. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it. Then tap the art you have.
-- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. **Open on TCGplayer** shows its prices there.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once per art and its count.
@@ -114,7 +114,7 @@ About 1,100 cards have arts that the stars don't tell apart, mostly older ones a
 
 Arts that look the same are in one group, of which the first is used, such as a reprint with another border, background or an added logo. Real foil cards are less similar to the official images than others: about 0.5, where 1 is the same picture and other arts are below 0.25. An iPhone only has the brightness of the picture, so it recognizes fewer.
 
-After a new set was released, delete `node_modules/.cache/digimon-cards/ids.json` if it is there and run `npm run make:arts`. It finds all arts in the official card list, downloads their images (about 700 MB the first time), searches each for its card number, groups the arts and keeps the cards that need it. It names the few images where it can't find the number.
+New arts without stars come out occasionally. [Adding new alternate arts without stars](docs/alternate-arts.md) has the steps to update `knownArts.json`.
 
 ### Card data
 
@@ -211,6 +211,8 @@ The lists count copies, so the order of the stack is lost. An import always beco
 **Export as image** draws the cards with `DeckImage`, sorted like a deck, and captures that view as one long JPEG to share. It has three cards next to each other, and more only if it would get too tall (`imageRows.ts`).
 
 TCGplayer uses its own set codes, and other names for some cards. `tcgplayerCards.json` has them, taken from [tcgcsv.com](https://tcgcsv.com/tcgplayer/63/groups) in December 2026. Add new sets there: until then, their cards are left out of TCGplayer exports, and the app names them.
+
+**Open on TCGplayer** in a card's details searches for its name within its set, as searching for the number misses most cards. `setPages` in the same file has each set's name in the address of that search. For sets that are not in the list, it searches in all sets.
 
 ## Google Drive
 
