@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
@@ -12,6 +12,7 @@ import { FilterEditor } from '../components/FilterEditor';
 import { formatCards } from '../components/formatCount.ts';
 import { Notice } from '../components/Notice';
 import { TextField } from '../components/TextField';
+import { useBackAction } from '../components/useBackAction.ts';
 
 /** Shows all known cards, and searches them. */
 export function CardsScreen() {
@@ -36,6 +37,11 @@ function CardBrowser({ catalog }: { catalog: CardCatalog }) {
   const columns = useTileColumns();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CardFilter>([]);
+  const clearAll = useCallback(() => {
+    setQuery('');
+    setFilter([]);
+  }, []);
+  useBackAction(query.trim() !== '' || filter.length > 0, clearAll);
   // Typing stays smooth while thousands of cards are searched.
   const searched = useDeferredValue(query);
   const cards = useMemo(() => {

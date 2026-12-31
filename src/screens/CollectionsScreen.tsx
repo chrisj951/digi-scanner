@@ -1,5 +1,5 @@
 import { Tabs, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
@@ -20,6 +20,7 @@ import { Notice } from '../components/Notice';
 import { PlaceRow } from '../components/PlaceRow';
 import { SwipeToDelete } from '../components/SwipeToDelete';
 import { TextField } from '../components/TextField';
+import { useBackAction } from '../components/useBackAction.ts';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { useDrive } from '../drive/DriveProvider';
 import { isWindowsApp } from '../platform/isWindowsApp.ts';
@@ -44,6 +45,8 @@ export function CollectionsScreen() {
   usePreparedCardsTab();
   const [query, setQuery] = useState('');
   const isSearching = query.trim() !== '';
+  const clearSearch = useCallback(() => setQuery(''), []);
+  useBackAction(isSearching, clearSearch);
 
   return (
     <View style={styles.screen}>

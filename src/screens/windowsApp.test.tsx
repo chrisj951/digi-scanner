@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { BackHandler } from 'react-native';
 
 import { CardCatalog } from '../cards/CardCatalog';
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
@@ -70,6 +71,15 @@ test('continues a new collection by adding cards by name', async () => {
   await fireEvent.changeText(screen.getByLabelText('Collection name'), 'Box 2');
   await fireEvent.press(screen.getByRole('button', { name: 'Add cards' }));
   expect(getPathname()).toMatch(/^\/collection\/\w+\/add$/);
+});
+
+test('searches without the back gesture, which only Android has', async () => {
+  await open('/');
+  // The router listens as well, but only from the start.
+  const addEventListener = jest.spyOn(BackHandler, 'addEventListener');
+  await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+  expect(screen.getByRole('button', { name: /Box 1/ })).toBeOnTheScreen();
+  expect(addEventListener).not.toHaveBeenCalled();
 });
 
 test('saves the image of a collection instead of sharing it', async () => {

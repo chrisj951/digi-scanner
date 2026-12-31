@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
-import { Alert, Dimensions, Keyboard, Linking, StyleSheet } from 'react-native';
+import { Alert, BackHandler, Dimensions, Keyboard, Linking, StyleSheet } from 'react-native';
 import * as swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
@@ -129,6 +129,29 @@ const savedCards = (name: string) =>
   (mockSave.mock.lastCall![0] as Collection[])
     .find((collection) => collection.name === name)
     ?.scans.map(({ card }) => card.name);
+
+/** Replaces Android's back gesture in the tests around it. */
+function mockBackGesture() {
+  const handlers = new Set<() => boolean | null | undefined>();
+  /** Whether the app handles the gesture. If not, Android closes it. */
+  const goBack = async () => {
+    let isHandled = false;
+    await act(async () => {
+      isHandled = [...handlers].reverse().some((handler) => handler());
+    });
+    return isHandled;
+  };
+
+  beforeEach(() => {
+    handlers.clear();
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
+      handlers.add(handler as () => boolean);
+      return { remove: () => handlers.delete(handler as () => boolean) };
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+  return goBack;
+}
 
 beforeEach(() => {
   mockArts = [0];
@@ -346,6 +369,29 @@ describe('searching', () => {
     expect(screen.getByText('Card 3')).toBeOnTheScreen();
     expect(screen.getByText('0 cards on top of it')).toBeOnTheScreen();
     expect(screen.queryByText('Card 2')).toBeNull();
+  });
+
+  describe('goes back', () => {
+    const goBack = mockBackGesture();
+
+    test('to all collections first, and only then out of the app', async () => {
+      await search('agumon');
+      expect(screen.queryByText('Box 2')).toBeNull();
+      expect(await goBack()).toBe(true);
+      expect(screen.getByLabelText('Search cards')).toHaveProp('value', '');
+      expect(screen.getByText('Box 2')).toBeOnTheScreen();
+      expect(await goBack()).toBe(false);
+    });
+
+    test('from a card without clearing the search', async () => {
+      await search('agumon');
+      await press(/Box 1.*2×/);
+      expect(await goBack()).toBe(true);
+      expect(screen).toHavePathname('/');
+      expect(screen.getByLabelText('Search cards')).toHaveProp('value', 'agumon');
+      expect(await goBack()).toBe(true);
+      expect(screen.getByLabelText('Search cards')).toHaveProp('value', '');
+    });
   });
 
   test('says when no collection has the card', async () => {
@@ -1376,6 +1422,36 @@ describe('the cards tab', () => {
     await tab('Cards');
     await testRouter.back();
     expect(screen).toHavePathname('/');
+  });
+
+  describe('goes back', () => {
+    const goBack = mockBackGesture();
+
+    test('to all cards first, and only then to the collections', async () => {
+      await open('/cards');
+      await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabu');
+      await press('Add filter');
+      await press('Color');
+      await press('Blue');
+      expect(shown()).toEqual(['Gabumon']);
+      expect(await goBack()).toBe(true);
+      expect(screen).toHavePathname('/cards');
+      expect(screen.getByLabelText('Search all cards')).toHaveProp('value', '');
+      expect(screen.queryByRole('button', { name: /^Remove filter/ })).toBeNull();
+      expect(shown()).toEqual(['Patamon', 'Gabumon', 'Agumon']);
+      expect(await goBack()).toBe(true);
+      expect(screen).toHavePathname('/');
+    });
+
+    test('from a filter without a search', async () => {
+      await open('/cards');
+      await press('Add filter');
+      await press('Color');
+      await press('Blue');
+      expect(await goBack()).toBe(true);
+      expect(screen).toHavePathname('/cards');
+      expect(shown()).toEqual(['Patamon', 'Gabumon', 'Agumon']);
+    });
   });
 
   test('the app opens on the tab that was last open', async () => {
