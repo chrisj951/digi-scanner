@@ -1,5 +1,6 @@
 import { artOf, photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, Stars } from '../cards/types.ts';
+import type { DeckColor } from './deckColors.ts';
 
 /** One physical card in a stack. */
 export type Scan = { id: number; card: Card };
@@ -15,6 +16,11 @@ export type Collection = {
   nextScanId: number;
   /** Decks have rules and are listed without their order, but keep it. Missing in older data. */
   isDeck?: boolean;
+  /**
+   * The color of the box the deck is in, if one was picked. Kept while it is not a deck.
+   * `findDeckColor` has the color that is shown.
+   */
+  deckColor?: DeckColor;
   /**
    * The scan whose card was picked as the picture of the collection. It may have been removed since.
    * `findPrimaryCard` has the picture that is shown.
@@ -34,6 +40,8 @@ export type CollectionChange =
   | { type: 'renamed'; name: string }
   /** Keeps the cards and their order, so that it can be undone. */
   | { type: 'converted'; isDeck: boolean }
+  /** Without a color, it depends on the cards again. */
+  | { type: 'deckColorPicked'; color?: DeckColor }
   /** Continues from the card that is on top now. */
   | { type: 'scanningStarted' }
   | { type: 'scanned'; card: Card }
@@ -112,6 +120,8 @@ export function changeCollection(collection: Collection, change: CollectionChang
       return { ...collection, name: change.name };
     case 'converted':
       return { ...collection, isDeck: change.isDeck };
+    case 'deckColorPicked':
+      return { ...collection, deckColor: change.color };
     case 'scanningStarted':
       return { ...collection, lastScanned: top?.card ?? null };
     case 'scanned':

@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
@@ -10,10 +10,11 @@ import { useCollections } from '../collections/CollectionsProvider';
 import { loadShowImages, saveShowImages } from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
+import { DeckIcon } from '../components/DeckIcon';
 import { DeckList } from '../components/DeckList';
 import { EstimatedValue } from '../components/EstimatedValue';
 import { FlyoutMenu, type MenuItem } from '../components/FlyoutMenu';
-import { formatSize } from '../components/formatCount.ts';
+import { formatCards } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { MissingCollection } from '../components/MissingCollection';
 import { StackList } from '../components/StackList';
@@ -39,7 +40,7 @@ export function CollectionScreen() {
 
   if (!collection) return <MissingCollection />;
 
-  const { name, isDeck = false } = collection;
+  const { name, scans, isDeck = false } = collection;
 
   const menuItems: MenuItem[] = [
     {
@@ -54,11 +55,24 @@ export function CollectionScreen() {
     ...menuItemsFor(collection, () => router.back()),
   ];
 
+  const size = <Text style={styles.size}>{formatCards(scans.length)}</Text>;
   const listProps = {
     collection,
     header: (
       <>
-        <Text style={styles.size}>{formatSize(collection)}</Text>
+        {isDeck ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityHint="Changes the color of the deck box"
+            onPress={() => router.push(`/collection/${id}/color`)}
+            style={styles.deckBox}
+          >
+            <DeckIcon deck={collection} />
+            {size}
+          </TouchableOpacity>
+        ) : (
+          size
+        )}
         <EstimatedValue
           collection={collection}
           onShowUnpriced={() => router.push(`/collection/${id}/unpriced`)}
@@ -102,5 +116,13 @@ export function CollectionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  // Tall enough to tap, and only as wide as its content.
+  deckBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    minHeight: 48,
+  },
   size: { color: '#b8c0cc', fontSize: 16 },
 });

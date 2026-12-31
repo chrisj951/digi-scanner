@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 
 import { countArts, type Place } from '../collections/searchCollections.ts';
+import { DeckIcon } from './DeckIcon';
 import { fullNameOfArt } from './formatCardNumber.ts';
 import { ListRow } from './ListRow';
 
@@ -17,6 +18,7 @@ export function PlaceRow({ place: { collection, count }, cardNumber, showArts }:
     <ListRow
       title={collection.name}
       detail={`${count}×`}
+      icon={collection.isDeck && <DeckIcon deck={collection} />}
       note={arts.map((art) => `${art.count}× ${fullNameOfArt(cardNumber, art.art)}`).join('\n')}
       onPress={() =>
         // The place of a card means nothing in a deck.

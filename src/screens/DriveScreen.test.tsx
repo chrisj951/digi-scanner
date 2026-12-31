@@ -179,6 +179,17 @@ describe('the differences of a collection', () => {
     expect(screen.getByText('The cards are the same, in the same order.')).toBeOnTheScreen();
   });
 
+  test.each([
+    ['red-blue', 'Deck box color on Drive: red and blue'],
+    [undefined, 'Deck box color on Drive: automatic'],
+    ['pink', 'There are no differences.'],
+  ] as const)('says when the deck box has another color, with %s', async (deckColor, message) => {
+    mockLoad.mockReturnValue([{ ...box1, isDeck: true, deckColor: 'pink' }]);
+    jest.mocked(loadFromDrive).mockResolvedValue({ ...box1, isDeck: true, deckColor });
+    await show();
+    expect(screen.getByText(message)).toBeOnTheScreen();
+  });
+
   test('says what is happening, and when it fails', async () => {
     let fail!: (error: Error) => void;
     jest.mocked(loadFromDrive).mockReturnValue(new Promise((_, reject) => (fail = reject)));

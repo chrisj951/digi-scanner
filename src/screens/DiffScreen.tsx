@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { nameDeckColor } from '../collections/deckColors.ts';
 import { diffCards } from '../collections/diffCards.ts';
 import { CardSummary } from '../components/CardSummary';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
@@ -45,6 +46,7 @@ export function DiffScreen() {
   const onPhoneOnly = differences.filter(({ side }) => side === 'left').length;
   const isRenamed = local.name !== onDrive.name;
   const isConverted = Boolean(local.isDeck) !== Boolean(onDrive.isDeck);
+  const isRecolored = local.isDeck && onDrive.isDeck && local.deckColor !== onDrive.deckColor;
   return (
     <FlatList
       data={differences}
@@ -57,6 +59,12 @@ export function DiffScreen() {
           {isConverted && (
             <Text style={styles.text}>
               On Drive, this is a {onDrive.isDeck ? 'deck' : 'collection'}.
+            </Text>
+          )}
+          {isRecolored && (
+            <Text style={styles.text}>
+              Deck box color on Drive:{' '}
+              {onDrive.deckColor ? nameDeckColor(onDrive.deckColor) : 'automatic'}
             </Text>
           )}
           {differences.length > 0 && (
@@ -74,7 +82,7 @@ export function DiffScreen() {
       }
       ListEmptyComponent={
         <Text style={styles.text}>
-          {isRenamed || isConverted
+          {isRenamed || isConverted || isRecolored
             ? 'The cards are the same, in the same order.'
             : 'There are no differences.'}
         </Text>

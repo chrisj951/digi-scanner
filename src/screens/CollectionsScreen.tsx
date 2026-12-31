@@ -14,8 +14,9 @@ import { loadShowPictures } from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { CardSummary } from '../components/CardSummary';
+import { DeckIcon } from '../components/DeckIcon';
 import { FlyoutMenu, type Point } from '../components/FlyoutMenu';
-import { formatSize } from '../components/formatCount.ts';
+import { formatCards } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
@@ -119,7 +120,8 @@ function CollectionList() {
           >
             <ListRow
               title={collection.name}
-              detail={formatSize(collection)}
+              detail={formatCards(collection.scans.length)}
+              icon={collection.isDeck && <DeckIcon deck={collection} />}
               card={showPictures ? primaryCardOf(collection) : undefined}
               onPress={() => router.push(`/collection/${collection.id}`)}
               onLongPress={(anchor) => setMenu({ collection, anchor })}

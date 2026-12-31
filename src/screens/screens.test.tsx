@@ -662,6 +662,7 @@ describe('a collection', () => {
   test.each([
     '/collection/gone',
     '/collection/gone/rename',
+    '/collection/gone/color',
     '/collection/gone/add',
     '/collection/gone/export',
     '/collection/gone/image',
@@ -1123,7 +1124,8 @@ describe('a deck', () => {
     mockLoad.mockReturnValue([collectionOf('box1', 'Box 1', gabumon, agumon, egg, gabumon)]);
     await open('/collection/box1');
     await choose('Convert to deck');
-    expect(screen.getByText('Deck, 4 cards')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Deck, red box')).toBeOnTheScreen();
+    expect(screen.getByText('4 cards')).toBeOnTheScreen();
     expect(rows()).toEqual([
       'Show 1 of Yokomon, BT1-001',
       'Show 1 of Agumon, BT1-010',
@@ -1135,6 +1137,7 @@ describe('a deck', () => {
     expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
 
     await choose('Convert to collection');
+    expect(screen.queryByLabelText(/^Deck, /)).toBeNull();
     expect(button('Show card 1, Gabumon, BT1-029')).toBeOnTheScreen();
     expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
   });
@@ -1208,7 +1211,8 @@ describe('a deck', () => {
     await press('Start scanning');
     await scan(agumon);
     await press('Done');
-    expect(screen.getByText('Deck, 1 card')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Deck, red box')).toBeOnTheScreen();
+    expect(screen.getByText('1 card')).toBeOnTheScreen();
   });
 
   test('refuses scanned cards that break the rules', async () => {
@@ -1268,10 +1272,42 @@ describe('a deck', () => {
     expect(deck.scans.map(({ card }) => card)).toEqual([gabumon, agumon, { ...gabumon, art: 1 }]);
   });
 
+  test.each([
+    ['Black', 'black'],
+    ['Red and black', 'red-black'],
+  ])('can be marked with another box: %s', async (name, deckColor) => {
+    mockLoad.mockReturnValue([deckOf(agumon)]);
+    await open();
+    const marked = (color: string, detail: string) =>
+      button(new RegExp(`Deck, ${color} box.*${detail}`));
+    await fireEvent(marked('red', '1 card'), 'longPress', {
+      nativeEvent: { pageX: 100, pageY: 200 },
+    });
+    await press('Deck box color');
+    expect(button(/^Automatic/)).toBeSelected();
+    await press(name);
+    expect(screen).toHavePathname('/');
+    expect(mockSave).toHaveBeenLastCalledWith([{ ...deckOf(agumon), deckColor }]);
+    expect(marked(name.toLowerCase(), '1 card')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+    expect(marked(name.toLowerCase(), '1×')).toBeOnTheScreen();
+  });
+
+  test('gets its automatic color back by tapping its box', async () => {
+    mockLoad.mockReturnValue([{ ...deckOf(agumon), deckColor: 'pink' }]);
+    await open('/collection/deck');
+    await press(/Deck, pink box/);
+    expect(button('Pink')).toBeSelected();
+    await press(/^Automatic/);
+    expect(screen).toHavePathname('/collection/deck');
+    expect(button(/Deck, red box/)).toBeOnTheScreen();
+    expect(mockSave).toHaveBeenLastCalledWith([deckOf(agumon)]);
+  });
+
   test('opens from the search results', async () => {
     mockLoad.mockReturnValue([deckOf(agumon)]);
     await open();
-    expect(button(/Deck.*Deck, 1 card/)).toBeOnTheScreen();
+    expect(button(/Deck.*Deck.*1 card/)).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
     await press(/Deck.*1×/);
     expect(screen).toHavePathname('/collection/deck');
@@ -1451,6 +1487,12 @@ describe('exporting as an image', () => {
     await press('Share image');
     expect(screen.getByText('Could not share the image.')).toBeOnTheScreen();
     warn.mockRestore();
+  });
+
+  test('says in words that it is a deck', async () => {
+    mockLoad.mockReturnValue([createCollection('deck', 'Red', [agumon], true)]);
+    await open('/collection/deck/image');
+    expect(screen.getByText('Deck, 1 card')).toBeOnTheScreen();
   });
 
   test('puts many cards in one image', async () => {

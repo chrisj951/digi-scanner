@@ -32,6 +32,14 @@ test('keeps decks apart, without changing the files of other collections', () =>
   expect(file).not.toHaveProperty('isDeck');
 });
 
+test('keeps the color of a deck box, without changing the files of other collections', () => {
+  const colored = changeCollection(box, { type: 'deckColorPicked', color: 'red' });
+  expect(readCollectionFile(writeCollectionFile(colored))).toEqual(colored);
+  expect(file).not.toHaveProperty('deckColor');
+  const edited = JSON.stringify({ ...file, deckColor: 'toString' });
+  expect(readCollectionFile(edited)).toEqual(box);
+});
+
 test('keeps the stars of alternate arts, without changing the files of other collections', () => {
   for (const stars of [1, 'SP'] as const) {
     const alternate = changeCollection(box, { type: 'starsCounted', card: agumon, stars });

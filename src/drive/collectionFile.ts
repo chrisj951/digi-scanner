@@ -1,5 +1,6 @@
 import type { Card } from '../cards/types.ts';
 import { changeCollection, createCollection, type Collection } from '../collections/collection.ts';
+import { isDeckColor, type DeckColor } from '../collections/deckColors.ts';
 
 /** What a collection looks like as a file, with its cards from the bottom of the stack up. */
 type CollectionFile = {
@@ -9,6 +10,8 @@ type CollectionFile = {
   cards: Card[];
   /** Left out unless it is a deck, so that files from before there were decks stay the same. */
   isDeck?: true;
+  /** Left out unless one was picked. */
+  deckColor?: DeckColor;
   /** The place in the stack of the card that was picked as the picture. Left out without one. */
   primaryPosition?: number;
 };
@@ -21,6 +24,7 @@ export function writeCollectionFile({
   name,
   scans,
   isDeck,
+  deckColor,
   primaryScanId,
 }: Collection): string {
   // Always written the same way, so that equal collections have equal files.
@@ -38,6 +42,7 @@ export function writeCollectionFile({
     name,
     cards,
     ...(isDeck && { isDeck }),
+    ...(deckColor && { deckColor }),
     ...(primaryPosition > 0 && { primaryPosition }),
   };
   return JSON.stringify(file);
@@ -55,6 +60,7 @@ export function readCollectionFile(content: string): Collection {
   ) {
     throw new Error('The file is not a collection');
   }
+  const empty = createCollection(file.id!, file.name!, [], file.isDeck);
   const collection = file.cards.reduce(
     (collection, { number, name, stars, art }) =>
       changeCollection(collection, {
@@ -66,7 +72,7 @@ export function readCollectionFile(content: string): Collection {
           ...((isCount(art) || art === 0) && { art }),
         },
       }),
-    createCollection(file.id!, file.name!, [], file.isDeck),
+    isDeckColor(file.deckColor) ? { ...empty, deckColor: file.deckColor } : empty,
   );
   const primary = collection.scans[Number(file.primaryPosition) - 1];
   return primary

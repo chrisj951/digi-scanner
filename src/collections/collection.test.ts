@@ -42,6 +42,8 @@ test('converts to a deck and back without losing the order', () => {
   expect(deck).toEqual({ ...stack, isDeck: true });
   const restored = changeCollection(deck, { type: 'converted', isDeck: false });
   expect(restored).toEqual({ ...stack, isDeck: false });
+  const colored = changeCollection(deck, { type: 'deckColorPicked', color: 'red' });
+  expect(colored).toEqual({ ...deck, deckColor: 'red' });
 });
 
 test('counts and removes copies anywhere in a deck', () => {

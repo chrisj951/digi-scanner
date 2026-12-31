@@ -36,7 +36,10 @@ export function useCollectionActions() {
     const { id, isDeck = false } = collection;
     return [
       ...(isDeck
-        ? [{ label: 'Statistics', onPress: () => router.push(`/collection/${id}/statistics`) }]
+        ? [
+            { label: 'Statistics', onPress: () => router.push(`/collection/${id}/statistics`) },
+            { label: 'Deck box color', onPress: () => router.push(`/collection/${id}/color`) },
+          ]
         : []),
       { label: 'Export', onPress: () => router.push(`/collection/${id}/export`) },
       { label: 'Rename', onPress: () => router.push(`/collection/${id}/rename`) },

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Card } from '../cards/types.ts';
@@ -7,6 +8,8 @@ import type { Point } from './FlyoutMenu';
 type Props = {
   title: string;
   detail: string;
+  /** Shown before the detail. */
+  icon?: ReactNode;
   /** Smaller text below the title. */
   note?: string;
   /** Shown as an image in a taller row. Null keeps its place empty, and without it there is none. */
@@ -17,7 +20,7 @@ type Props = {
 };
 
 /** A row that opens something. */
-export function ListRow({ title, detail, note, card, onPress, onLongPress }: Props) {
+export function ListRow({ title, detail, icon, note, card, onPress, onLongPress }: Props) {
   const isLarge = card !== undefined;
   return (
     <TouchableOpacity
@@ -34,6 +37,7 @@ export function ListRow({ title, detail, note, card, onPress, onLongPress }: Pro
         <Text style={styles.title}>{title}</Text>
         {!!note && <Text style={styles.note}>{note}</Text>}
       </View>
+      {icon}
       <Text style={styles.detail}>{detail}</Text>
       <Text style={styles.arrow}>›</Text>
     </TouchableOpacity>
