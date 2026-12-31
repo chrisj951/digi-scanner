@@ -8,6 +8,5 @@
 - "Owned" filter in the Cards tab, which combines with the other filters, such as "red AND level 6 AND owned"
 - Show the total value of a collection and its most valuable cards
   - `src/prices` has the price of each art. Say that totals are estimates, as the scanner can't see stamps
-  - Ask the author of binderloom-data for permission, as it has no license
 - Trade list: share spare cards and wanted cards as text or an image
   - Needs a way to find spares first, such as showing for each set which cards are owned, missing or there more than four times
