@@ -1,4 +1,4 @@
-import type { Product } from './matchByName.ts';
+import { isLimitedSet, type Product } from './matchByName.ts';
 
 /**
  * What TCGplayer calls each art of a card, such as "Omnimon ACE (Textured)", by the number of the
@@ -15,15 +15,26 @@ export function nameArts(
     const art = known[product.id];
     if (typeof art === 'number' && !byArt.has(art)) byArt.set(art, product);
   }
-  // Some names have the card number, which is on screen anyway.
-  const shorten = (name: string) => name.replace(` - ${number}`, '');
-  const names = [...byArt.values()].map(({ name }) => shorten(name));
+  const named = [...byArt].map(([art, { name, setCode }]) => {
+    // Some names have the card number, which is on screen anyway.
+    const short = name.replace(` - ${number}`, '');
+    // The normal art can be sold there again, and their own cards have a normal art there.
+    const isLimitedArt = art !== 0 && isLimitedSet(setCode) && !number.startsWith('LM-');
+    return { art, setCode, name: isLimitedArt ? addLimitedSet(short, setCode) : short };
+  });
   return Object.fromEntries(
-    [...byArt].map(([art, { name, setCode }]) => {
-      const short = shorten(name);
+    named.map(({ art, setCode, name }) => {
       // Different sets can each have an "Alternate Art".
-      const isShared = names.filter((other) => other === short).length > 1;
-      return [art, isShared ? `${short}, ${setCode}` : short];
+      const isShared = named.filter((other) => other.name === name).length > 1;
+      return [art, isShared ? `${name}, ${setCode}` : name];
     }),
   );
+}
+
+/** Says which limited set an art is from, such as "Jesmon (LM-09)", as its name doesn't. */
+function addLimitedSet(name: string, setCode: string): string {
+  const version = /\((Alternate Art|Limited Foil)\)/;
+  if (version.test(name)) return name.replace(version, `(${setCode})`);
+  // Others already say where they are from, such as "Galemon (Event Pack 8)".
+  return name.replace('(X Antibody)', '').includes('(') ? name : `${name} (${setCode})`;
 }

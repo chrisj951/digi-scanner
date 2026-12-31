@@ -21,7 +21,7 @@ export type Product = {
  */
 export type Match = number | 'leftOut' | 'compare' | 'unclear';
 
-/** A wrong art of a product below this makes little difference, so its image is not needed. */
+/** The price of a product below this makes little difference, so its image is not needed for it. */
 const MIN_PRICE_TO_COMPARE = 1;
 
 /**
@@ -61,7 +61,8 @@ export function matchByName(
       if (arts.includes(1) && artOf({ number, stars: 1 }) === 1) return 1;
     }
     if (/reprint\)/i.test(product.name)) return 'leftOut';
-    if (product.price !== null && product.price < MIN_PRICE_TO_COMPARE) return 'leftOut';
+    const isCheap = product.price !== null && product.price < MIN_PRICE_TO_COMPARE;
+    if (isCheap && !isWorthNaming(product)) return 'leftOut';
     // These always have a stamp, which the scanner can't see.
     if (/\(judge pack/i.test(product.name)) return 'unclear';
     if (product.hasImage) return 'compare';
@@ -79,6 +80,16 @@ function isPreRelease({ setCode, setName }: Product) {
 /** Whether the name says which version it is, such as "Omnimon ACE (Textured)". */
 function isNamedVersion({ name }: Product) {
   return name.replace('(X Antibody)', '').includes('(');
+}
+
+/** Limited sets and promos often have an art of their own, which is called after them. */
+function isWorthNaming({ name, setCode }: Product) {
+  return (isLimitedSet(setCode) || setCode === 'D-PR') && !/\(judge pack/i.test(name);
+}
+
+/** The limited sets, such as "LM-07", have new arts of cards from other sets. */
+export function isLimitedSet(setCode: string): boolean {
+  return setCode.startsWith('LM-');
 }
 
 function isAlternateArt({ name }: Product) {

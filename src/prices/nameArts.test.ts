@@ -29,11 +29,28 @@ test('adds the set if two arts have the same name', () => {
   const products = [
     product(1, 'Jesmon', 'BT-23'),
     product(2, 'Jesmon (Alternate Art)', 'BT-23'),
-    product(3, 'Jesmon (Alternate Art)', 'LM-09'),
+    product(3, 'Jesmon (Alternate Art)', 'EX-09'),
   ];
   expect(nameArts('BT23-013', products, { 1: 0, 2: 1, 3: 2 })).toEqual({
     0: 'Jesmon',
     1: 'Jesmon (Alternate Art), BT-23',
-    2: 'Jesmon (Alternate Art), LM-09',
+    2: 'Jesmon (Alternate Art), EX-09',
   });
+});
+
+test.each([
+  ['Justimon: Critical Arm', 'Justimon: Critical Arm (LM-07)'],
+  ['Dinobeemon (X Antibody)', 'Dinobeemon (X Antibody) (LM-07)'],
+  ['Jesmon (Alternate Art)', 'Jesmon (LM-07)'],
+  ['Octomon (Limited Foil)', 'Octomon (LM-07)'],
+  ['Galemon (Event Pack 8)', 'Galemon (Event Pack 8)'],
+])('names the art of "%s" in a limited set "%s"', (name, expected) => {
+  expect(nameArts('P-179', [product(1, name, 'LM-07')], { 1: 3 })).toEqual({ 3: expected });
+});
+
+test('leaves the limited set out of the normal art and of its own cards', () => {
+  const normal = [product(1, 'Gigadramon', 'LM-08')];
+  expect(nameArts('EX7-044', normal, { 1: 0 })).toEqual({ 0: 'Gigadramon' });
+  const own = [product(1, 'Shivamon ACE (Alternate Art)', 'LM-01-05')];
+  expect(nameArts('LM-024', own, { 1: 1 })).toEqual({ 1: 'Shivamon ACE (Alternate Art)' });
 });

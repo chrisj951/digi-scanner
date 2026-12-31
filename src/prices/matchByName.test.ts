@@ -92,7 +92,16 @@ test('compares promos, where the plain one can be a reprint', () => {
     product('Dracomon - P-092 (3rd Anniversary Update Pack)', 0.68, 'D-PR'),
     product('Dracomon (Alternate Art)', 2, 'D-PR'),
   ];
-  expect(match('P-092', [0, 1], products)).toEqual(['compare', 'leftOut', 'compare']);
+  expect(match('P-092', [0, 1], products)).toEqual(['compare', 'compare', 'compare']);
+});
+
+test('compares cheap cards of limited sets, but no cheap judge packs', () => {
+  const products = [
+    product('Impmon', 0.75, 'BT-17'),
+    product('Impmon', 0.31, 'LM-08'),
+    product('Impmon (Judge Pack 9)', 0.5, 'D-PR'),
+  ];
+  expect(match('BT17-061', [0, 1], products)).toEqual(['leftOut', 'compare', 'leftOut']);
 });
 
 test.each([

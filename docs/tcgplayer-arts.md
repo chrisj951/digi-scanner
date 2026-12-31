@@ -18,7 +18,7 @@ Each image is only downloaded once, as the file keeps the result either way. **O
 4. If there are two products and two arts, the other product has the other art.
 5. The only "Alternate Art" from the card's own set has art 1. This doesn't count if the set also has a "Limited Foil", or if the app knows that the art with one star is another one (`oneStarPhotos.json`).
 6. Reprints are left out, as they cost about the same as the regular card.
-7. Products below $1 are left out, as a wrong art makes little difference.
+7. Products below $1 are left out, as a wrong art makes little difference to the price. Those of limited sets (such as LM-07) and promos are not, as their arts are named after them. Cheap judge packs still are.
 8. Judge packs always have a stamp, so they are unclear.
 9. The image decides about all others.
 
@@ -36,7 +36,7 @@ Each line is a card, with the art of each product by its number on TCGplayer: `"
 
 ## The names
 
-Each run also makes `src/cards/tcgplayerArtNames.json` from this file, with the name of each art on TCGplayer. `src/prices/nameArts.ts` has the rules. Don't edit it by hand: correct the art of the product instead. It is part of the app, so new names need a new build. Arts without a product have no name, and the app calls them "Normal art" or "Alternate art 1".
+Each run also makes `src/cards/tcgplayerArtNames.json` from this file, with the name of each art on TCGplayer. `src/prices/nameArts.ts` has the rules. Other arts that come from a limited set get its code, such as "Justimon: Critical Arm (LM-07)", as TCGplayer's name doesn't say it. Don't edit it by hand: correct the art of the product instead. It is part of the app, so new names need a new build. Arts without a product have no name, and the app calls them "Normal art" or "Alternate art 1".
 
 ## The sets of each card
 
