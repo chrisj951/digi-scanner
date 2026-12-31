@@ -16,6 +16,7 @@ import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
+import { PlaceRow } from '../components/PlaceRow';
 import { SwipeToDelete } from '../components/SwipeToDelete';
 import { TextField } from '../components/TextField';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
@@ -145,19 +146,8 @@ function SearchResults({ query }: { query: string }) {
           <CardSummary card={card} number={card.number} />
         </TouchableOpacity>
       )}
-      renderItem={({ item: { collection, count }, section: { card } }) => (
-        <ListRow
-          title={collection.name}
-          detail={`${count}×`}
-          onPress={() =>
-            // The place of a card means nothing in a deck.
-            router.push(
-              collection.isDeck
-                ? `/collection/${collection.id}`
-                : `/collection/${collection.id}/card/${encodeURIComponent(card.number)}`,
-            )
-          }
-        />
+      renderItem={({ item: place, section: { card } }) => (
+        <PlaceRow place={place} cardNumber={card.number} />
       )}
     />
   );

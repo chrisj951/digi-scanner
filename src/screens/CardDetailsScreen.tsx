@@ -9,10 +9,12 @@ import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { findPlaces } from '../collections/searchCollections.ts';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { Notice } from '../components/Notice';
+import { PlaceRow } from '../components/PlaceRow';
 import { showAlert } from '../platform/showAlert.ts';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
@@ -93,6 +95,7 @@ export function CardDetailsScreen() {
         ) : (
           <Notice message="There are no details for this card yet. Refresh the card list in Settings." />
         )}
+        <OwnedCopies cardNumber={number} />
         {card && (
           <View style={styles.links}>
             <Button
@@ -119,6 +122,23 @@ export function CardDetailsScreen() {
     <ScrollView contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + 20 }]}>
       {renderContent()}
     </ScrollView>
+  );
+}
+
+/** How many copies are owned in any art, and where they are. */
+function OwnedCopies({ cardNumber }: { cardNumber: string }) {
+  const { collections } = useCollections();
+  const places = findPlaces(collections, cardNumber);
+  const total = places.reduce((sum, { count }) => sum + count, 0);
+  return (
+    <View style={styles.owned}>
+      <Text accessibilityRole="header" style={styles.title}>
+        You have {total === 0 ? 'none' : total}
+      </Text>
+      {places.map((place) => (
+        <PlaceRow key={place.collection.id} place={place} cardNumber={cardNumber} />
+      ))}
+    </View>
   );
 }
 
@@ -191,6 +211,7 @@ const styles = StyleSheet.create({
   screen: { padding: 20 },
   name: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
   number: { color: '#ffb545', fontSize: 16, marginTop: 4, marginBottom: 16 },
+  owned: { marginTop: 24 },
   fact: {
     flexDirection: 'row',
     gap: 12,

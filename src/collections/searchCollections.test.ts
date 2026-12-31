@@ -1,6 +1,6 @@
 import type { Card } from '../cards/types';
 import { changeCollection, createCollection } from './collection';
-import { searchCollections } from './searchCollections';
+import { findPlaces, searchCollections } from './searchCollections';
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const otherAgumon = { number: 'ST1-03', name: 'Agumon' };
@@ -39,4 +39,15 @@ test.each(['BT1-029', 'bt1 029', 'bt1029', '029'])('finds a card by number: %s',
 
 test.each(['', '  ', '-', 'patamon'])('finds nothing for "%s"', (query) => {
   expect(search(query)).toEqual([]);
+});
+
+test('finds the places of one card in any art', () => {
+  const box3 = collectionOf('Box 3', { ...agumon, art: 1 }, gabumon, agumon);
+  const places = findPlaces([...collections, box3], agumon.number);
+  expect(places.map(({ collection, count }) => [collection.name, count])).toEqual([
+    ['Box 1', 2],
+    ['Box 2', 1],
+    ['Box 3', 2],
+  ]);
+  expect(findPlaces(collections, 'BT1-048')).toEqual([]);
 });

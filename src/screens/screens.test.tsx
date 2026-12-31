@@ -508,6 +508,23 @@ describe('card details', () => {
     expect(screen.getByText(/no details for this card yet/)).toBeOnTheScreen();
   });
 
+  test('show how many copies are owned, with links to where they are', async () => {
+    mockLoad.mockReturnValue([box1, box2, createCollection('red', 'Red deck', [agumon], true)]);
+    await open('/card/BT1-010');
+    expect(screen.getByRole('header', { name: 'You have 3' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Box 2/ })).toBeNull();
+    await press(/Box 1.*2×/);
+    expect(screen).toHavePathname('/collection/box1/card/BT1-010');
+    await testRouter.back();
+    await press(/Red deck.*1×/);
+    expect(screen).toHavePathname('/collection/red');
+  });
+
+  test('say when no copy is owned', async () => {
+    await open('/card/BT1-048');
+    expect(screen.getByRole('header', { name: 'You have none' })).toBeOnTheScreen();
+  });
+
   test('explain that a card is not in the list', async () => {
     await open('/card/BT99-999');
     expect(screen.getByText('BT99-999')).toBeOnTheScreen();

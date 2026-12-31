@@ -1,12 +1,22 @@
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import type { Card } from '../cards/types.ts';
-import type { Collection } from './collection.ts';
+import { findPositions, type Collection } from './collection.ts';
+
+/** A collection that contains a card, and how many copies. */
+export type Place = { collection: Collection; count: number };
 
 export type SearchResult = {
   card: Card;
   /** The collections that contain the card. */
-  places: { collection: Collection; count: number }[];
+  places: Place[];
 };
+
+/** Finds the collections and decks that contain a card in any art. */
+export function findPlaces(collections: Collection[], cardNumber: string): Place[] {
+  return collections
+    .map((collection) => ({ collection, count: findPositions(collection, cardNumber).length }))
+    .filter(({ count }) => count > 0);
+}
 
 /** Finds cards in any collection by part of their name or number. */
 export function searchCollections(collections: Collection[], query: string): SearchResult[] {
