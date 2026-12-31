@@ -156,6 +156,32 @@ test.each([
   });
 });
 
+describe('the estimated value', () => {
+  test.each([
+    ['a collection', false],
+    ['a deck', true],
+  ])('is at the top of %s', async (_, isDeck) => {
+    mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1000.25, 'BT1-029': 0.5 } };
+    mockLoad.mockReturnValue([{ ...box1, isDeck }]);
+    await open('/collection/box1');
+    expect(screen.getByText('Estimated value: $2,001.00')).toBeOnTheScreen();
+  });
+
+  test('says how many cards have no price', async () => {
+    mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
+    await open('/collection/box1');
+    expect(
+      screen.getByText('Estimated value: $3.00, without a price for 1 card'),
+    ).toBeOnTheScreen();
+  });
+
+  test('is not there if no price is known', async () => {
+    mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
+    await open('/collection/box2');
+    expect(screen.queryByText(/Estimated value/)).toBeNull();
+  });
+});
+
 describe('the list of collections', () => {
   test('shows each collection with its size, and opens it', async () => {
     await open();

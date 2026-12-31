@@ -16,6 +16,7 @@ import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber, fullNameOfArt } from '../components/formatCardNumber.ts';
 import { formatDate } from '../components/formatDate.ts';
+import { formatPrice } from '../components/formatPrice.ts';
 import { Notice } from '../components/Notice';
 import { PlaceRow } from '../components/PlaceRow';
 import { showAlert } from '../platform/showAlert.ts';
@@ -152,7 +153,7 @@ function MarketPrices({ cardNumber }: { cardNumber: string }) {
       {artPrices.map(({ art, price }) => (
         <View key={art} accessible style={styles.fact}>
           <Text style={styles.version}>{fullNameOfArt(cardNumber, art)}</Text>
-          <Text style={styles.text}>${price.toFixed(2)}</Text>
+          <Text style={styles.text}>{formatPrice(price)}</Text>
         </View>
       ))}
     </View>

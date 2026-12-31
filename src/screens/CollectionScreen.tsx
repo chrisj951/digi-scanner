@@ -11,6 +11,7 @@ import { loadShowImages, saveShowImages } from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { DeckList } from '../components/DeckList';
+import { EstimatedValue } from '../components/EstimatedValue';
 import { FlyoutMenu, type MenuItem } from '../components/FlyoutMenu';
 import { formatSize } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
@@ -55,7 +56,12 @@ export function CollectionScreen() {
 
   const listProps = {
     collection,
-    header: <Text style={styles.size}>{formatSize(collection)}</Text>,
+    header: (
+      <>
+        <Text style={styles.size}>{formatSize(collection)}</Text>
+        <EstimatedValue collection={collection} />
+      </>
+    ),
     showImages,
     // Decks list copies with the same art as one, so they open several scans.
     onOpen: (card: Card, scanIds: number[]) =>
