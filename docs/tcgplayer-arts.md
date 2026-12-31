@@ -1,6 +1,6 @@
 # Arts of TCGplayer's products
 
-TCGplayer sells each version of a card as a product of its own, with a name such as "Omnimon ACE (Textured)". The official card list has numbers for arts instead, such as `BT17-078_P2`. `scripts/tcgplayerArts.json` connects them, so that TCGplayer's prices can be shown for the right art. The app doesn't use it yet: see [Prices](../README.md#prices) in the README.
+TCGplayer sells each version of a card as a product of its own, with a name such as "Omnimon ACE (Textured)". The official card list has numbers for arts instead, such as `BT17-078_P2`. `scripts/tcgplayerArts.json` connects them, so that TCGplayer's prices can be shown for the right art. The app only uses the names so far, which are in `src/cards/tcgplayerArtNames.json`: see [Prices](../README.md#prices) in the README.
 
 ## How it works
 
@@ -33,6 +33,10 @@ Each line is a card, with the art of each product by its number on TCGplayer: `"
 - **A number is never changed again**, so you can correct one by hand.
 - **`"?4"` is unclear.** The card had 4 arts then, and the product is looked at again once there are more. The page of each run on GitHub lists those it found unclear. To settle one, replace the text with the number of the art.
 - **Products that are missing were left out by the rules.** If prices are ever made from this file, arts without a product should get the lowest price of these, or no price if the card also has an unclear product.
+
+## The names
+
+Each run also makes `src/cards/tcgplayerArtNames.json` from this file, with the name of each art on TCGplayer. `src/prices/nameArts.ts` has the rules. Don't edit it by hand: correct the art of the product instead. It is part of the app, so new names need a new build. Arts without a product have no name, and the app calls them "Normal art" or "Alternate art 1".
 
 ## Running it by hand
 

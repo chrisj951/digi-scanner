@@ -63,6 +63,9 @@ jest.mock('../scanner/useCardIdentifier', () => {
     },
   };
 });
+jest.mock('../cards/tcgplayerArtNames.json', () => ({
+  'BT1-010': { 2: 'Agumon (Floral Fun)' },
+}));
 jest.mock('../prices/priceStore', () => ({ loadPrices: async () => mockPrices }));
 jest.mock('../scanner/knownArtsStore', () => ({ loadKnownArts: jest.fn() }));
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
@@ -530,20 +533,19 @@ describe('card details', () => {
       mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 0.5, 'BT1-010_P2': 12.345 } };
     });
 
-    test('of the normal art', async () => {
+    test('of every art that has one', async () => {
+      mockArts = [0, 1, 2];
       await open('/card/BT1-010');
-      expect(await screen.findByText('$0.50 on Dec 30, 2026')).toBeOnTheScreen();
+      expect(await screen.findByText('TCGplayer, Dec 30, 2026')).toBeOnTheScreen();
+      const rows = screen.getAllByText(/^\$/).map((price) => price.parent!);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveTextContent('Normal art$0.50');
+      expect(rows[1]).toHaveTextContent(/^Agumon \(Floral Fun\)\$12\.3\d$/);
     });
 
-    test('of the art in the collection', async () => {
-      mockLoad.mockReturnValue([collectionOf('box', 'Box', { ...agumon, art: 2 })]);
-      await open('/card/BT1-010?collectionId=box&scanIds=1');
-      expect(await screen.findByText(/^\$12\.3\d on Dec 30, 2026$/)).toBeOnTheScreen();
-    });
-
-    test('and say when it is unknown', async () => {
+    test('unless no art has one', async () => {
       await open('/card/BT1-029');
-      expect(await screen.findByText('Unknown for this art')).toBeOnTheScreen();
+      expect(screen.queryByText('Market price')).toBeNull();
     });
 
     test('unless there are no prices at all', async () => {

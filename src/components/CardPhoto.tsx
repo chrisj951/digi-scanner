@@ -15,7 +15,7 @@ import { findLoadedPhoto } from '../cards/preloadCardPhotos.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardArts } from '../cards/useCardArts.ts';
 import { Button } from './Button';
-import { formatCardNumber, nameOfArt } from './formatCardNumber.ts';
+import { formatCardNumber, fullNameOfArt, nameOfArt } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
 
 type Props = {
@@ -107,7 +107,7 @@ export function CardPhoto({ card, swaps = [] }: Props) {
           onPress={() => scrollTo(shownIndex - 1, true)}
         />
         <Text accessibilityLiveRegion="polite" style={styles.art}>
-          {isLoading ? 'Loading' : nameOfArt(shownArt)}
+          {isLoading ? 'Loading' : fullNameOfArt(number, shownArt)}
         </Text>
         <StepButton
           symbol="›"
@@ -160,6 +160,6 @@ const styles = StyleSheet.create({
   page: { height: '100%', justifyContent: 'center' },
   photo: { width: '100%', height: '100%', borderRadius: 16 },
   message: { color: '#b8c0cc', fontSize: 16, padding: 16, textAlign: 'center' },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  art: { color: '#ffffff', fontSize: 16 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  art: { flex: 1, color: '#ffffff', fontSize: 16, textAlign: 'center' },
 });

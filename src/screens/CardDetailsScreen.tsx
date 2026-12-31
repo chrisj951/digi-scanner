@@ -12,11 +12,12 @@ import { useCollections } from '../collections/CollectionsProvider';
 import { findPlaces } from '../collections/searchCollections.ts';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
-import { formatCardNumber } from '../components/formatCardNumber.ts';
+import { formatCardNumber, fullNameOfArt } from '../components/formatCardNumber.ts';
 import { formatDate } from '../components/formatDate.ts';
 import { Notice } from '../components/Notice';
 import { PlaceRow } from '../components/PlaceRow';
 import { showAlert } from '../platform/showAlert.ts';
+import { listArtPrices } from '../prices/listArtPrices.ts';
 import { usePrices } from '../prices/usePrices.ts';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
@@ -97,7 +98,7 @@ export function CardDetailsScreen() {
         ) : (
           <Notice message="There are no details for this card yet. Refresh the card list in Settings." />
         )}
-        <MarketPrice photoId={photoIdOf(shown)} />
+        <MarketPrices cardNumber={number} />
         <OwnedCopies cardNumber={number} />
         {card && (
           <View style={styles.links}>
@@ -128,21 +129,25 @@ export function CardDetailsScreen() {
   );
 }
 
-/** What the shown art costs on TCGplayer. */
-function MarketPrice({ photoId }: { photoId: string }) {
+/** What each art of the card costs on TCGplayer. Those without a known price are left out. */
+function MarketPrices({ cardNumber }: { cardNumber: string }) {
   const prices = usePrices();
-  if (!prices) return null;
-  const price = prices.usd[photoId];
+  const artPrices = prices ? listArtPrices(prices, cardNumber) : [];
+  if (!prices || artPrices.length === 0) return null;
   // Noon, as midnight in UTC is still the day before in America.
   const day = formatDate(new Date(`${prices.day}T12:00:00`).getTime());
   return (
-    <View style={styles.effect}>
+    <View style={styles.prices}>
       <Text accessibilityRole="header" style={styles.title}>
         Market price
       </Text>
-      <Text style={styles.text}>
-        {price === undefined ? 'Unknown for this art' : `$${price.toFixed(2)} on ${day}`}
-      </Text>
+      <Text style={styles.day}>TCGplayer, {day}</Text>
+      {artPrices.map(({ art, price }) => (
+        <View key={art} accessible style={styles.fact}>
+          <Text style={styles.version}>{fullNameOfArt(cardNumber, art)}</Text>
+          <Text style={styles.text}>${price.toFixed(2)}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -243,6 +248,9 @@ const styles = StyleSheet.create({
   },
   label: { width: 130, color: '#b8c0cc', fontSize: 16 },
   value: { flex: 1, color: '#ffffff', fontSize: 16 },
+  prices: { marginTop: 20 },
+  day: { color: '#b8c0cc', fontSize: 14, marginTop: 4 },
+  version: { flex: 1, color: '#b8c0cc', fontSize: 16, lineHeight: 23 },
   effect: { marginTop: 20, gap: 6 },
   links: { marginTop: 24, gap: 12 },
   title: { color: '#ffb545', fontSize: 16, fontWeight: '600' },

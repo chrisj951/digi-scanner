@@ -1,6 +1,7 @@
 /**
- * Updates `tcgplayerArts.json`, which has the art of each product that TCGplayer sells. A GitHub
- * Action runs this every week. See `docs/tcgplayer-arts.md`.
+ * Updates `tcgplayerArts.json`, which has the art of each product that TCGplayer sells, and
+ * `tcgplayerArtNames.json`, which has the names of the arts for the app. A GitHub Action runs this
+ * every week. See `docs/tcgplayer-arts.md`.
  *
  * Products come from TCGCSV, a daily copy of TCGplayer's data. The name of most tells which art
  * they have (`matchByName.ts`). Only for the others, it downloads the image from TCGplayer and
@@ -16,12 +17,14 @@ import sharp from 'sharp';
 
 import { artPhotoId } from '../src/cards/cardPhoto.ts';
 import { matchByName } from '../src/prices/matchByName.ts';
+import { nameArts } from '../src/prices/nameArts.ts';
 
 const TCGCSV = 'https://tcgcsv.com/tcgplayer/63';
 const OFFICIAL_IMAGES = 'https://world.digimoncard.com/images/cardlist/card';
 /** The numbers of the arts of each card that has several. `make-known-arts.mjs` updates them. */
 const OFFICIAL_ARTS = new URL('knownImages.json', import.meta.url);
 const RESULT = new URL('tcgplayerArts.json', import.meta.url);
+const NAMES = new URL('../src/cards/tcgplayerArtNames.json', import.meta.url);
 /** TCGCSV blocks requests without a name of their own. */
 const HEADERS = { 'User-Agent': 'card-art-matcher/1.0' };
 const TCGCSV_PAUSE_MS = 150;
@@ -201,12 +204,12 @@ async function matchByImage(number, product, arts) {
 }
 
 /** One line per card, so that changes are easy to see. */
-function writeByCard(cards) {
+function writeByCard(file, cards) {
   const lines = Object.keys(cards)
     .filter((number) => Object.keys(cards[number]).length > 0)
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
     .map((number) => `${JSON.stringify(number)}:${JSON.stringify(cards[number])}`);
-  writeFileSync(RESULT, `{\n${lines.join(',\n')}\n}\n`);
+  writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
 }
 
 function readLimit() {
@@ -231,7 +234,8 @@ async function main() {
   const toCompare = [];
   const unclear = [];
 
-  for (const [number, products] of await findProducts()) {
+  const cards = await findProducts();
+  for (const [number, products] of cards) {
     const arts = officialArts[number] ?? [0];
     // Says how many arts there were, as it is worth another look once there are more.
     const unknown = `?${arts.length}`;
@@ -276,7 +280,12 @@ async function main() {
   } catch (error) {
     failure = error; // Keeps what was found until then.
   }
-  writeByCard(result);
+  writeByCard(RESULT, result);
+  const names = [...cards].map(([number, products]) => [
+    number,
+    nameArts(number, products, result[number]),
+  ]);
+  writeByCard(NAMES, Object.fromEntries(names));
 
   const matched = Object.values(result).flatMap((known) => Object.values(known));
   report([

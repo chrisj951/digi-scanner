@@ -7,7 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **See the images.** Lists show a small image of each card. Switch to a grid to see them bigger. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately. **Statistics** in the menu of a deck shows its card types, levels, colors and play costs.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it. Then tap the art you have.
-- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. Below its details is how many you have, with links to where they are. It also shows the market price of its art. **Open on TCGplayer** opens the card there, and **Find tournament decks** shows decks on [DigiLab](https://digimon.digilab.cards) that use it and did well. For level 6 and 7 Digimon, **Find meta decks** shows the decks named after them there.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. Below its details is how many you have, with links to where they are. It also shows the market price of each of its arts. **Open on TCGplayer** opens the card there, and **Find tournament decks** shows decks on [DigiLab](https://digimon.digilab.cards) that use it and did well. For level 6 and 7 Digimon, **Find meta decks** shows the decks named after them there.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once per art and its count.
@@ -158,11 +158,11 @@ To add a source, implement `PhotoSource` or `CardSource`, add it to `sourceOrder
 
 ### Prices
 
-A card's details show the market price of its art. It comes from [BinderLoom's data](https://github.com/istevenful/binderloom-data) on GitHub (`binderloomPrices.ts`), which has TCGplayer's prices by way of [TCGCSV](https://tcgcsv.com) and names arts like the official card list. `priceStore.ts` saves the prices on the device and downloads new ones once they are a day old. The old ones are shown until the next time.
+A card's details show the market price of each of its arts, which `listArtPrices.ts` lists. Arts without a known price are left out. The prices come from [BinderLoom's data](https://github.com/istevenful/binderloom-data) on GitHub (`binderloomPrices.ts`), which has TCGplayer's prices by way of [TCGCSV](https://tcgcsv.com) and names arts like the official card list. `priceStore.ts` saves the prices on the device and downloads new ones once they are a day old. The old ones are shown until the next time.
 
 `priceSource.ts` names the source. To use another one, implement `PriceSource` in a new file, name it there, and add its server to `desktop/cardServers.json`. Saved prices of the old source are then replaced.
 
-That may be needed: in December 2026 the repository was a few days old, belonged to the app of one person, and had no license. To be able to replace it, `scripts/tcgplayerArts.json` has our own list of which art each product on TCGplayer has. A GitHub Action updates it every week, and the app doesn't use it. [Arts of TCGplayer's products](docs/tcgplayer-arts.md) explains how it works.
+That may be needed: in December 2026 the repository was a few days old, belonged to the app of one person, and had no license. To be able to replace it, `scripts/tcgplayerArts.json` has our own list of which art each product on TCGplayer has. A GitHub Action updates it every week, and the app only uses the names of the arts that come from it (`tcgplayerArtNames.json`). [Arts of TCGplayer's products](docs/tcgplayer-arts.md) explains how it works.
 
 ### Collections
 

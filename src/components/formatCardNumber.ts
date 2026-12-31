@@ -1,3 +1,4 @@
+import { findTcgplayerArtName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 
 /**
@@ -13,6 +14,11 @@ export function formatCardNumber({
   if (art === 0) return number;
   if (stars === 0) return art ? `${number}, ${nameOfArt(art).toLowerCase()}` : number;
   return `${number} ${stars === 'SP' ? stars : '★'.repeat(stars)}`;
+}
+
+/** The name of an art on TCGplayer, or what to call it if that is unknown. */
+export function fullNameOfArt(number: string, art: number): string {
+  return findTcgplayerArtName(number, art) ?? nameOfArt(art);
 }
 
 /** What to call an art, where 0 is the normal one. */

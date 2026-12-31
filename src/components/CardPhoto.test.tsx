@@ -7,6 +7,7 @@ import { loadCardPhoto } from '../cards/preloadCardPhotos';
 import { PHOTO_SOURCES } from '../cards/sourceOrder';
 import { CardPhoto } from './CardPhoto';
 
+jest.mock('../cards/tcgplayerArtNames.json', () => ({ 'BT1-011': { 0: 'Agumon Expert' } }));
 jest.mock('../cards/cardArts', () => ({ findArts: jest.fn(), findSavedArts: jest.fn() }));
 
 PHOTO_SOURCES.splice(0, Infinity, officialPhotos); // Tests add a second one where they need it.
@@ -131,6 +132,11 @@ test('tries the next source before it says that there is no image', async () => 
   await fireEvent(photo('BT1-010')!, 'error');
   expect(screen.getByText(/No image to show/)).toBeOnTheScreen();
   PHOTO_SOURCES.pop();
+});
+
+test('names the art like TCGplayer if that is known', async () => {
+  await render(<CardPhoto card={{ number: 'BT1-011' }} />);
+  expect(screen.getByText('Agumon Expert')).toBeOnTheScreen();
 });
 
 test('shows the alternate art of a card with stars, also if no arts are found', async () => {
