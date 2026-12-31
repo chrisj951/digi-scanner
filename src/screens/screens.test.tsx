@@ -24,7 +24,8 @@ const mockIdentifier = jest.fn();
 const mockAwake = new Set<string>();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
-let mockShowImages: boolean;
+let mockShowCollectionImages: boolean;
+let mockShowDeckImages: boolean;
 let mockShowPictures: boolean;
 let mockLastTab: string;
 let mockStars: Stars | null;
@@ -94,8 +95,10 @@ jest.mock('../collections/collectionStore', () => ({
   saveCollections: (collections: unknown) => mockSave(collections),
 }));
 jest.mock('../collections/viewSettings', () => ({
-  loadShowImages: () => mockShowImages,
-  saveShowImages: (showImages: boolean) => (mockShowImages = showImages),
+  loadShowCollectionImages: () => mockShowCollectionImages,
+  saveShowCollectionImages: (showImages: boolean) => (mockShowCollectionImages = showImages),
+  loadShowDeckImages: () => mockShowDeckImages,
+  saveShowDeckImages: (showImages: boolean) => (mockShowDeckImages = showImages),
   loadShowPictures: () => mockShowPictures,
   saveShowPictures: (showPictures: boolean) => (mockShowPictures = showPictures),
   loadLastTab: () => mockLastTab,
@@ -162,7 +165,8 @@ beforeEach(() => {
   mockPrices = null;
   jest.clearAllMocks();
   scanCount = 0;
-  mockShowImages = false;
+  mockShowCollectionImages = false;
+  mockShowDeckImages = true;
   mockShowPictures = true;
   mockLastTab = 'index';
   mockLoad.mockReturnValue([box1, box2]);
@@ -178,6 +182,7 @@ test.each([
   ['the search in collections', '/', 'Show Gabumon, BT1-029'],
   ['adding by name', '/collection/box2/add', 'Add Gabumon, BT1-029'],
 ])('%s has an image in each row', async (_, url, row) => {
+  mockShowDeckImages = false;
   mockLoad.mockReturnValue([box2, createCollection('deck', 'Deck', [gabumon], true)]);
   await open(url);
   const search = screen.queryByLabelText(/^Search/);
@@ -450,7 +455,8 @@ describe('the primary picture', () => {
     async (_, collection, row, primaryScanId, card) => {
       mockCatalogState = { status: 'ready', catalog: levels };
       for (const showImages of [false, true]) {
-        mockShowImages = showImages;
+        mockShowCollectionImages = showImages;
+        mockShowDeckImages = showImages;
         mockSave.mockReset();
         mockLoad.mockReturnValue([collection]);
         await open();
@@ -944,7 +950,7 @@ describe('swapping the art', () => {
     mockLoad.mockReturnValue([createCollection('deck', 'Deck', cards, true)]);
     await open('/collection/deck');
     const other = 'Show 1 of Red Memory Boost!, P-035, alternate art 2';
-    for (const view of ['Show images', 'Show list']) {
+    for (const view of ['Show list', 'Show images', 'Show list']) {
       await choose(view);
       expect(button('Show 2 of Red Memory Boost!, P-035')).toBeOnTheScreen();
       expect(button('Show 1 of Red Memory Boost!, P-035, alternate art 1')).toBeOnTheScreen();
@@ -1143,6 +1149,7 @@ describe('a deck', () => {
   });
 
   test('shows in red what breaks the rules', async () => {
+    mockShowDeckImages = false;
     await openDeck([...Array(5).fill(agumon), ...Array(6).fill(egg), ...numbered(46)]);
     expect(screen.getByText('Main deck: 51 of 50 cards')).toHaveStyle(red);
     expect(screen.getByText('Digi-Eggs: 6 of at most 5')).toHaveStyle(red);
@@ -1152,9 +1159,8 @@ describe('a deck', () => {
     expect(screen.getByText('Card 0')).not.toHaveStyle(red);
   });
 
-  test('can be shown as images, one per card with its count', async () => {
+  test('is shown as images at first, one per card with its count', async () => {
     await openDeck([gabumon, ...Array(5).fill(agumon)]);
-    await choose('Show images');
     expect(rows()).toEqual([
       'Show 5 of Agumon, BT1-010, At most 4 copies allowed',
       'Show 1 of Gabumon, BT1-029',
@@ -1168,7 +1174,6 @@ describe('a deck', () => {
 
   test('lets one copy be removed from the images with a long press', async () => {
     await openDeck([agumon, gabumon, agumon]);
-    await choose('Show images');
     const hold = (name: string) =>
       fireEvent(button(name), 'longPress', { nativeEvent: { pageX: 100, pageY: 200 } });
     await hold('Show 2 of Agumon, BT1-010');
@@ -1180,7 +1185,25 @@ describe('a deck', () => {
     expect(savedCards('Deck')).toEqual(['Agumon', 'Gabumon']);
   });
 
+  test('keeps its view apart from that of collections', async () => {
+    mockLoad.mockReturnValue([deckOf(agumon), box1]);
+    await open('/collection/deck');
+    await choose('Show list');
+    await screen.unmount();
+
+    await open('/collection/box1');
+    await choose('Show images');
+    await screen.unmount();
+
+    await open('/collection/deck');
+    expect(button('Remove one Agumon, BT1-010')).toBeOnTheScreen();
+    await choose('Convert to collection');
+    expect(button('Show card 1, Agumon, BT1-010')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Remove card/ })).toBeNull();
+  });
+
   test('says when it is valid', async () => {
+    mockShowDeckImages = false;
     await openDeck([...numbered(50), egg]);
     expect(screen.getByText('This deck is valid.')).toBeOnTheScreen();
     expect(button('Add one Card 0, BT2-10')).toBeDisabled();
@@ -1188,6 +1211,7 @@ describe('a deck', () => {
   });
 
   test('lets the copies of each card be changed within the rules', async () => {
+    mockShowDeckImages = false;
     await openDeck([agumon, agumon, agumon, gabumon]);
     await press('Add one Agumon, BT1-010');
     expect(button('Add one Agumon, BT1-010')).toBeDisabled();

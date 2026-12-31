@@ -7,7 +7,12 @@ import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import type { CollectionChange } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { loadShowImages, saveShowImages } from '../collections/viewSettings.ts';
+import {
+  loadShowCollectionImages,
+  loadShowDeckImages,
+  saveShowCollectionImages,
+  saveShowDeckImages,
+} from '../collections/viewSettings.ts';
 import { ActionBar } from '../components/ActionBar';
 import { Button } from '../components/Button';
 import { DeckIcon } from '../components/DeckIcon';
@@ -28,7 +33,9 @@ export function CollectionScreen() {
   const { collections, change } = useCollections();
   const { menuItemsFor } = useCollectionActions();
   const collection = collections.find((other) => other.id === id);
-  const [showImages, setShowImages] = useState(loadShowImages);
+  // Both, as a collection can become a deck while this screen is open.
+  const [showCollectionImages, setShowCollectionImages] = useState(loadShowCollectionImages);
+  const [showDeckImages, setShowDeckImages] = useState(loadShowDeckImages);
   const [isInverted, setIsInverted] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
@@ -41,15 +48,20 @@ export function CollectionScreen() {
   if (!collection) return <MissingCollection />;
 
   const { name, scans, isDeck = false } = collection;
+  const showImages = isDeck ? showDeckImages : showCollectionImages;
+
+  const toggleImages = () => {
+    if (isDeck) {
+      setShowDeckImages(!showImages);
+      saveShowDeckImages(!showImages);
+    } else {
+      setShowCollectionImages(!showImages);
+      saveShowCollectionImages(!showImages);
+    }
+  };
 
   const menuItems: MenuItem[] = [
-    {
-      label: showImages ? 'Show list' : 'Show images',
-      onPress: () => {
-        setShowImages(!showImages);
-        saveShowImages(!showImages);
-      },
-    },
+    { label: showImages ? 'Show list' : 'Show images', onPress: toggleImages },
     // Decks are sorted, so there is no order to invert.
     ...(isDeck ? [] : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
     ...menuItemsFor(collection, () => router.back()),

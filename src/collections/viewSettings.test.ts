@@ -1,9 +1,11 @@
 import {
   loadLastTab,
-  loadShowImages,
+  loadShowCollectionImages,
+  loadShowDeckImages,
   loadShowPictures,
   saveLastTab,
-  saveShowImages,
+  saveShowCollectionImages,
+  saveShowDeckImages,
   saveShowPictures,
 } from './viewSettings';
 
@@ -35,24 +37,31 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('shows a list at first', () => {
-  expect(loadShowImages()).toBe(false);
+test('shows collections as a list and decks as images at first', () => {
+  expect(loadShowCollectionImages()).toBe(false);
+  expect(loadShowDeckImages()).toBe(true);
   expect(warn).not.toHaveBeenCalled();
 });
 
-test('remembers the last choice', () => {
-  saveShowImages(true);
-  expect(loadShowImages()).toBe(true);
-  saveShowImages(false);
-  expect(loadShowImages()).toBe(false);
+test('remembers the last choice for collections and decks separately', () => {
+  saveShowCollectionImages(true);
+  expect(loadShowCollectionImages()).toBe(true);
+  expect(loadShowDeckImages()).toBe(true);
+  saveShowDeckImages(false);
+  expect(loadShowCollectionImages()).toBe(true);
+  expect(loadShowDeckImages()).toBe(false);
+  saveShowCollectionImages(false);
+  saveShowDeckImages(true);
+  expect(loadShowCollectionImages()).toBe(false);
+  expect(loadShowDeckImages()).toBe(true);
 });
 
 test('remembers the last tab, separately from the other choice', () => {
   expect(loadLastTab()).toBe('index');
-  saveShowImages(true);
+  saveShowCollectionImages(true);
   saveLastTab('cards');
   expect(loadLastTab()).toBe('cards');
-  saveShowImages(false);
+  saveShowCollectionImages(false);
   expect(loadLastTab()).toBe('cards');
   saveLastTab('index');
   expect(loadLastTab()).toBe('index');
@@ -61,7 +70,7 @@ test('remembers the last tab, separately from the other choice', () => {
 test('shows pictures of collections until they are turned off', () => {
   expect(loadShowPictures()).toBe(true);
   saveShowPictures(false);
-  saveShowImages(true);
+  saveShowCollectionImages(true);
   expect(loadShowPictures()).toBe(false);
   saveShowPictures(true);
   expect(loadShowPictures()).toBe(true);
@@ -71,7 +80,8 @@ test.each(['{ damaged', '{}'])(
   'uses the defaults when the settings are unusable: %s',
   (content) => {
     mockContent = content;
-    expect(loadShowImages()).toBe(false);
+    expect(loadShowCollectionImages()).toBe(false);
+    expect(loadShowDeckImages()).toBe(true);
     expect(loadShowPictures()).toBe(true);
     expect(loadLastTab()).toBe('index');
   },
@@ -79,6 +89,6 @@ test.each(['{ damaged', '{}'])(
 
 test('continues when the choice cannot be saved', () => {
   mockFailWrites = true;
-  saveShowImages(true);
+  saveShowCollectionImages(true);
   expect(warn).toHaveBeenCalledTimes(1);
 });
