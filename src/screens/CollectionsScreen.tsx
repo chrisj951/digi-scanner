@@ -113,7 +113,10 @@ function CollectionList() {
           </Text>
         }
         renderItem={({ item: collection }) => (
-          <SwipeToDelete onSwipe={() => confirmDelete(collection)}>
+          <SwipeToDelete
+            testID={`swipe-${collection.id}`}
+            onSwipe={() => confirmDelete(collection)}
+          >
             <ListRow
               title={collection.name}
               detail={formatSize(collection)}

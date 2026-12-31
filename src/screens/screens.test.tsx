@@ -1,7 +1,8 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import { Alert, BackHandler, Dimensions, Keyboard, Linking, StyleSheet } from 'react-native';
-import * as swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { readSavedCards, refreshCards } from '../cards/cardStore';
 import { CardCatalog } from '../cards/CardCatalog';
@@ -323,9 +324,14 @@ describe('the list of collections', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockLoad.mockReturnValue([swiped, box2]);
     await open();
-    await fireEvent(button(new RegExp(swiped.name)), 'swipeableWillOpen');
-    const { close } = swipeable as unknown as { close: jest.Mock };
-    expect(close).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId(`swipe-${swiped.id}`), [
+        { state: State.BEGAN },
+        { state: State.ACTIVE, translationX: 150 },
+        { state: State.END, translationX: 150 },
+      ]);
+      jest.advanceTimersByTime(0); // The gesture calls back in a microtask, which is faked too.
+    });
     expect(alert).toHaveBeenCalledTimes(1);
     expect(alert.mock.lastCall![0]).toBe(`Delete ${swiped.name}?`);
     expect(alert.mock.lastCall![1]).toContain(`This removes the ${kind}`);
