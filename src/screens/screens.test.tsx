@@ -535,6 +535,36 @@ describe('card details', () => {
     openURL.mockRestore();
   });
 
+  test('find meta decks named after a Digimon of level 6 or 7', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    const examon = {
+      number: 'BT23-047',
+      name: 'Examon',
+      details: {
+        type: 'Digimon' as const,
+        colors: [],
+        level: 6,
+        traits: [],
+        effects: {},
+        keywords: [],
+      },
+    };
+    mockCatalogState = { status: 'ready', catalog: new CardCatalog([examon]) };
+    await open('/card/BT23-047');
+    await press('Find meta decks');
+    expect(openURL).toHaveBeenCalledWith(
+      'https://digimon.digilab.cards/meta?search=Examon&format=all',
+    );
+    openURL.mockRestore();
+  });
+
+  test('leave out meta decks for other cards', async () => {
+    mockCatalogState = { status: 'ready', catalog: detailed };
+    await open('/card/BT1-010');
+    expect(screen.getByRole('button', { name: 'Find tournament decks' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Find meta decks' })).toBeNull();
+  });
+
   test('explain that TCGplayer could not be opened', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('No browser'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

@@ -5,5 +5,3 @@
   - Find out which kind of client works without a client secret, as that must not be committed
   - Keep to the drive.file scope, and the same rules for never replacing a file that something else changed
   - Texts say "this phone", which is wrong on Windows
-- See if meta decks can link to their page on DigiLab, such as https://digimon.digilab.cards/deck/examon
-  - DigiLab has a search in its meta section, which may help to find the right page: https://digimon.digilab.cards/meta

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { tcgplayerUrl } from '../cards/tcgplayer.ts';
-import { tournamentDecksUrl } from '../cards/tournamentDecks.ts';
+import { metaDecksUrl, tournamentDecksUrl } from '../cards/tournamentDecks.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
@@ -78,6 +78,7 @@ export function CardDetailsScreen() {
     }
     const card = catalogState.catalog.findByNumber(number);
     const details = catalogState.catalog.findDetails(number);
+    const metaDecks = card && metaDecksUrl(card, details);
     return (
       <>
         {card && (
@@ -102,6 +103,12 @@ export function CardDetailsScreen() {
               label="Find tournament decks"
               onPress={() => void openWebsite('DigiLab', tournamentDecksUrl(card))}
             />
+            {metaDecks && (
+              <Button
+                label="Find meta decks"
+                onPress={() => void openWebsite('DigiLab', metaDecks)}
+              />
+            )}
           </View>
         )}
       </>
