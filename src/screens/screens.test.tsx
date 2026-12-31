@@ -401,6 +401,16 @@ describe('the primary picture', () => {
     expect(mockShowPictures).toBe(true);
   });
 
+  test('can be turned off by pressing anywhere in the row of the setting', async () => {
+    jest.mocked(readSavedCards).mockResolvedValue(null);
+    await open('/settings');
+    for (const isOn of [false, true]) {
+      await fireEvent.press(screen.getByTestId('switch-row'));
+      expect(screen.getByRole('switch', { name: 'Show pictures' })).toHaveProp('value', isOn);
+      expect(mockShowPictures).toBe(isOn);
+    }
+  });
+
   test('is the highest Digimon of a deck, once the card list is there', async () => {
     mockLoad.mockReturnValue([deck]);
     mockCatalogState = { status: 'loading' };
