@@ -1,17 +1,19 @@
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { Point } from './FlyoutMenu';
 
 type Props = {
   title: string;
   detail: string;
+  /** Smaller text below the title. */
+  note?: string;
   onPress: () => void;
   /** Receives where the row was pressed, to open a menu there. */
   onLongPress?: (point: Point) => void;
 };
 
 /** A row that opens something. */
-export function ListRow({ title, detail, onPress, onLongPress }: Props) {
+export function ListRow({ title, detail, note, onPress, onLongPress }: Props) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -22,7 +24,10 @@ export function ListRow({ title, detail, onPress, onLongPress }: Props) {
       }
       style={styles.row}
     >
-      <Text style={styles.title}>{title}</Text>
+      <View style={styles.texts}>
+        <Text style={styles.title}>{title}</Text>
+        {!!note && <Text style={styles.note}>{note}</Text>}
+      </View>
       <Text style={styles.detail}>{detail}</Text>
       <Text style={styles.arrow}>›</Text>
     </TouchableOpacity>
@@ -39,7 +44,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#2a3242',
   },
-  title: { flex: 1, color: '#ffffff', fontSize: 18 },
+  texts: { flex: 1 },
+  title: { color: '#ffffff', fontSize: 18 },
+  note: { color: '#b8c0cc', fontSize: 15, lineHeight: 21, marginTop: 2 },
   detail: { color: '#ffb545', fontSize: 16, fontVariant: ['tabular-nums'] },
   arrow: { color: '#b8c0cc', fontSize: 22 },
 });

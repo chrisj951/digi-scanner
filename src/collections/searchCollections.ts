@@ -1,3 +1,4 @@
+import { artOf } from '../cards/cardPhoto.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import type { Card } from '../cards/types.ts';
 import { findPositions, type Collection } from './collection.ts';
@@ -16,6 +17,17 @@ export function findPlaces(collections: Collection[], cardNumber: string): Place
   return collections
     .map((collection) => ({ collection, count: findPositions(collection, cardNumber).length }))
     .filter(({ count }) => count > 0);
+}
+
+/** How many copies of a card a collection has of each art, in order, where 0 is the normal one. */
+export function countArts({ scans }: Collection, cardNumber: string) {
+  const counts = new Map<number, number>();
+  for (const { card } of scans) {
+    if (card.number !== cardNumber) continue;
+    const art = artOf(card);
+    counts.set(art, (counts.get(art) ?? 0) + 1);
+  }
+  return [...counts].map(([art, count]) => ({ art, count })).sort((a, b) => a.art - b.art);
 }
 
 /** Finds cards in any collection by part of their name or number. */

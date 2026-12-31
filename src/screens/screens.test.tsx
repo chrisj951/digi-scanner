@@ -529,6 +529,13 @@ describe('card details', () => {
     expect(screen).toHavePathname('/collection/red');
   });
 
+  test('show how many copies of each art are owned, named like on TCGplayer', async () => {
+    const floral = { ...agumon, art: 2 };
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', floral, agumon, floral)]);
+    await open('/card/BT1-010');
+    expect(screen.getByText('1× Normal art\n2× Agumon (Floral Fun)')).toBeOnTheScreen();
+  });
+
   describe('have the market price', () => {
     beforeEach(() => {
       mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 0.5, 'BT1-010_P2': 12.345 } };

@@ -155,7 +155,7 @@ function MarketPrices({ cardNumber }: { cardNumber: string }) {
   );
 }
 
-/** How many copies are owned in any art, and where they are. */
+/** How many copies are owned, where they are, and which arts they have. */
 function OwnedCopies({ cardNumber }: { cardNumber: string }) {
   const { collections } = useCollections();
   const places = findPlaces(collections, cardNumber);
@@ -166,7 +166,7 @@ function OwnedCopies({ cardNumber }: { cardNumber: string }) {
         You have {total === 0 ? 'none' : total}
       </Text>
       {places.map((place) => (
-        <PlaceRow key={place.collection.id} place={place} cardNumber={cardNumber} />
+        <PlaceRow key={place.collection.id} place={place} cardNumber={cardNumber} showArts />
       ))}
     </View>
   );
