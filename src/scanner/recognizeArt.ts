@@ -1,4 +1,4 @@
-import knownArts from './knownArts.json' with { type: 'json' };
+import artsOfApp from './knownArts.json' with { type: 'json' };
 import { ART_AREA, type ArtArea } from './readArtArea.ts';
 
 /** What `scripts/make-known-arts.mjs` writes for each group of arts that look the same. */
@@ -8,6 +8,8 @@ type KnownArt = {
   /** `takePicture` of the art in base64, once per place where the number is printed. */
   pictures: string[];
 };
+/** By card number. Only has cards with several arts that look different. */
+export type KnownArts = Record<string, KnownArt[]>;
 type Picture = { arts: number[]; values: Float32Array };
 
 /** The points that are compared, in characters from the right end of the card number. */
@@ -38,14 +40,42 @@ const MIN_SIMILARITY = 0.45;
 /** How much more similar the art has to be than any other. */
 const MIN_LEAD = 0.18;
 
+/** How long each of the pictures in `KnownArt` is. */
+const PICTURE_LENGTH = (COLUMNS * ROWS * 3 * 4) / 3;
+
+let knownArts: KnownArts = artsOfApp;
+const picturesByNumber = new Map<string, Picture[]>();
+
+/** Also uses these arts, which win over those that came with the app. */
+export function addKnownArts(arts: KnownArts) {
+  knownArts = { ...artsOfApp, ...arts };
+  picturesByNumber.clear();
+}
+
+/** Whether something that was downloaded can be used as known arts. */
+export function isKnownArts(value: unknown): value is KnownArts {
+  const isPicture = (picture: unknown) =>
+    typeof picture === 'string' && picture.length === PICTURE_LENGTH;
+  const isKnownArt = (art: Partial<KnownArt> | null) =>
+    Array.isArray(art?.arts) &&
+    art.arts.length > 0 &&
+    art.arts.every(Number.isInteger) &&
+    Array.isArray(art.pictures) &&
+    art.pictures.length > 0 &&
+    art.pictures.every(isPicture);
+  const cards = Object.values(value ?? {});
+  return (
+    cards.length > 0 &&
+    cards.every((arts) => Array.isArray(arts) && arts.length > 1 && arts.every(isKnownArt))
+  );
+}
+
 /** Whether the arts of a card can be told apart by looking at them. */
 export const hasKnownArts = (number: string): boolean => number in knownArts;
 
-const picturesByNumber = new Map<string, Picture[]>();
-
 /**
- * Finds out which art a card has by comparing it with those in `knownArts.json`. Returns the arts
- * that look like it, or null if the card is not in there or it isn't certain.
+ * Finds out which art a card has by comparing it with the known ones. Returns the arts that look
+ * like it, or null if the card has none or it isn't certain.
  */
 export function recognizeArt(number: string, area: ArtArea): number[] | null {
   const pictures = findPictures(number);
@@ -122,7 +152,7 @@ export function takePicture(area: ArtArea, { size, angle, x: shiftX, y: shiftY }
 function findPictures(number: string): Picture[] {
   let pictures = picturesByNumber.get(number);
   if (!pictures) {
-    const known: KnownArt[] = (knownArts as Record<string, KnownArt[]>)[number] ?? [];
+    const known = knownArts[number] ?? [];
     pictures = known.flatMap(({ arts, pictures }) =>
       pictures.map((picture) => ({ arts, values: normalize(decode(picture)) })),
     );

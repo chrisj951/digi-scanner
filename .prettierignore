@@ -9,4 +9,5 @@ AGENTS.md
 /src/scanner/fixtures/
 
 # Written by scripts/make-known-arts.mjs, with one line per card.
+scripts/knownImages.json
 src/scanner/knownArts.json

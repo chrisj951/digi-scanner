@@ -1,13 +1,14 @@
 /**
- * Makes `src/scanner/knownArts.json`, which the scanner uses to tell apart arts that the stars on
- * a card can't. Run it with `npm run make:arts` after a new set was released.
+ * Updates `src/scanner/knownArts.json`, which the scanner uses to tell apart arts that the stars on
+ * a card can't. A GitHub Action runs this every week, and `npm run make:arts` runs it by hand.
  *
- * It looks at all images in the official card list and keeps a tiny picture of each art, but only
+ * It looks for new images in the official card list and keeps a tiny picture of each art, but only
  * for cards that need it. Arts that look the same are grouped, such as reprints with an added logo
  * or a shiny border. The app can't tell those apart, and uses the first one.
  *
- * The first run downloads about 700 MB and takes some minutes. The images are kept in `CACHE`, so
- * delete `ids.json` in there to look for new ones.
+ * `knownImages.json` has the images it knows already. Only cards with a new one are looked at, and
+ * the others stay as they are. `npm run make:arts -- --all` looks at all cards again, which
+ * downloads about 700 MB unless the images are still in `CACHE`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -23,6 +24,8 @@ import { locateCardNumber } from './locateCardNumber.mjs';
 
 const SITE = 'https://world.digimoncard.com';
 const CACHE = new URL('../node_modules/.cache/digimon-cards/', import.meta.url);
+/** The numbers of the arts of each card that has several. */
+const IMAGES = new URL('knownImages.json', import.meta.url);
 const RESULT = new URL('../src/scanner/knownArts.json', import.meta.url);
 const WIDTH = 430;
 const DOWNLOADS_AT_ONCE = 12;
@@ -83,7 +86,39 @@ async function findImages() {
       if ((await load(imageUrl(id), { method: 'HEAD' })).ok) ids.add(id);
     },
   );
+  if (ids.size === 0)
+    throw new Error('The official card list has no cards, so it may have changed');
   return [...ids];
+}
+
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+
+/** One line per card, so that changes are easy to see. */
+function writeByCard(file, cards) {
+  const lines = Object.keys(cards)
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    .map((number) => `${JSON.stringify(number)}:${JSON.stringify(cards[number])}`);
+  writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+}
+
+/** Returns whether there is an image. The list can have a card before its image is there. */
+async function download(id) {
+  if (existsSync(imageFile(id))) return true;
+  const image = await load(imageUrl(id));
+  if (image.ok) writeFileSync(imageFile(id), Buffer.from(await image.arrayBuffer()));
+  return image.ok;
+}
+
+const idOf = (number, art) => (art === 0 ? number : `${number}_P${art}`);
+
+/** The arts of all cards, those that were known before and new ones. */
+async function findArts(before) {
+  const arts = {};
+  for (const [number, ids] of groupByCard(await findImages())) {
+    const all = new Set([...(before[number] ?? []), ...ids.map(artNumberOf)]);
+    arts[number] = [...all].sort((a, b) => a - b);
+  }
+  return { ...before, ...arts };
 }
 
 /** A few images have more after their end, which pngjs doesn't accept. */
@@ -198,20 +233,21 @@ function describeCard([number, ids]) {
 
 async function main() {
   mkdirSync(new URL('images/', CACHE), { recursive: true });
-  const idsFile = new URL('ids.json', CACHE);
-  if (!existsSync(idsFile)) writeFileSync(idsFile, JSON.stringify(await findImages()));
-  const all = groupByCard(JSON.parse(readFileSync(idsFile, 'utf8')));
-  const cards = [...all].filter(([, ids]) => ids.length > 1);
-  await forEach(
-    cards.flatMap(([, ids]) => ids).filter((id) => !existsSync(imageFile(id))),
-    async (id) => {
-      const image = await load(imageUrl(id));
-      if (!image.ok) throw new Error(`${id} has no image`);
-      writeFileSync(imageFile(id), Buffer.from(await image.arrayBuffer()));
-    },
-  );
+  const looksAtAll = process.argv.includes('--all');
+  const before = readJson(IMAGES);
+  const images = { ...before };
+  const cards = [];
+  await forEach(Object.entries(await findArts(before)), async ([number, arts]) => {
+    const isNew = arts.length > (before[number]?.length ?? 1);
+    if (arts.length < 2 || !(isNew || looksAtAll)) return;
+    const found = [];
+    for (const art of arts) if (await download(idOf(number, art))) found.push(art);
+    if (found.length < 2) return;
+    images[number] = found;
+    cards.push([number, found.map((art) => idOf(number, art))]);
+  });
 
-  const threads = Math.max(1, availableParallelism() - 2);
+  const threads = Math.min(cards.length, Math.max(1, availableParallelism() - 2));
   const results = await Promise.all(
     Array.from({ length: threads }, (_, thread) => {
       const share = cards.filter((_card, index) => index % threads === thread);
@@ -224,15 +260,15 @@ async function main() {
   );
   const described = results.flat();
   described.flatMap(({ problems }) => problems).forEach((problem) => console.log(problem));
-  const known = described
-    .filter((card) => card.known)
-    .sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true }));
-  // One line per card, so that changes are easy to see.
-  const lines = known.map(
-    ({ number, known: arts }) => `${JSON.stringify(number)}:${JSON.stringify(arts)}`,
-  );
-  writeFileSync(RESULT, `{\n${lines.join(',\n')}\n}\n`);
-  console.log(`${known.length} of ${cards.length} cards with alternate arts need pictures`);
+  const known = readJson(RESULT);
+  for (const { number, known: arts } of described) {
+    if (arts) known[number] = arts;
+    else delete known[number];
+  }
+  writeByCard(RESULT, known);
+  writeByCard(IMAGES, images);
+  console.log(`Looked at ${cards.length} cards: ${cards.map(([number]) => number).join(' ')}`);
+  console.log(`${Object.keys(known).length} cards need pictures`);
 }
 
 if (isMainThread) await main();

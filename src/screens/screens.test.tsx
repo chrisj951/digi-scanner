@@ -61,6 +61,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
     },
   };
 });
+jest.mock('../scanner/knownArtsStore', () => ({ loadKnownArts: jest.fn() }));
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
 jest.mock('../cards/cardArts', () => ({

@@ -1,0 +1,41 @@
+# Looks for new alternate arts without stars, which the app downloads. See docs/alternate-arts.md.
+name: Update known arts
+
+on:
+  schedule:
+    - cron: '17 9 * * 1' # Mondays, in UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-known-arts
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run make:arts
+      # Apps use the file as soon as it is pushed, so it has to be right.
+      - run: npx jest src/scanner
+      - name: Commit and push new arts
+        run: |
+          git add scripts/knownImages.json src/scanner/knownArts.json
+          if git diff --cached --quiet; then
+            echo 'No new arts'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update known arts'
+          git pull --rebase
+          git push

@@ -1,7 +1,13 @@
 import artAreas from './fixtures/artAreas.json';
 import knownArts from './knownArts.json';
 import { ART_AREA } from './readArtArea';
-import { compareAreas, hasKnownArts, recognizeArt } from './recognizeArt';
+import {
+  addKnownArts,
+  compareAreas,
+  hasKnownArts,
+  isKnownArts,
+  recognizeArt,
+} from './recognizeArt';
 
 // Those of real cards are from a phone in the hand. The others are official images with simulated
 // blur, light, glare and a number whose place is a bit off.
@@ -52,4 +58,39 @@ test('compares two areas, for grouping arts that look the same', () => {
   const real = areaOf('ST21-10_P3 (real card)');
   expect(compareAreas(real, areaOf('ST21-10_P3'))).toBeGreaterThan(0.4);
   expect(compareAreas(real, areaOf('ST21-10_P1'))).toBeLessThan(0.3);
+});
+
+test('uses added arts together with those of the app, until others are added', () => {
+  const { number, pixels, arts } = artAreas[0];
+  const groups = (knownArts as Record<string, { arts: number[]; pictures: string[] }[]>)[number];
+  const area = decode(pixels);
+  expect(recognizeArt(number, area)).toEqual(arts);
+
+  addKnownArts({ [number]: groups.map((group) => ({ ...group, arts: [group.arts[0] + 10] })) });
+  expect(recognizeArt(number, area)).toEqual([arts![0] + 10]);
+  expect(hasKnownArts('ST21-10')).toBe(true);
+
+  addKnownArts({});
+  expect(recognizeArt(number, area)).toEqual(arts);
+});
+
+test('accepts the known arts of the app', () => {
+  expect(isKnownArts(knownArts)).toBe(true);
+});
+
+const art = { arts: [0], pictures: ['A'.repeat(504)] };
+test.each([
+  ['nothing', null],
+  ['no cards', {}],
+  ['a text', { 'P-036': 'text' }],
+  ['only one art', { 'P-036': [art] }],
+  ['an empty art', { 'P-036': [art, null] }],
+  ['no art numbers', { 'P-036': [art, { ...art, arts: [] }] }],
+  ['other art numbers', { 'P-036': [art, { ...art, arts: ['_P1'] }] }],
+  ['a missing picture', { 'P-036': [art, { arts: [1] }] }],
+  ['no pictures', { 'P-036': [art, { ...art, pictures: [] }] }],
+  ['a picture of another size', { 'P-036': [art, { ...art, pictures: ['AAAA'] }] }],
+  ['a picture that is no text', { 'P-036': [art, { ...art, pictures: [1] }] }],
+])('does not accept %s as known arts', (_name, value) => {
+  expect(isKnownArts(value)).toBe(false);
 });

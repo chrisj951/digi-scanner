@@ -114,7 +114,7 @@ About 1,100 cards have arts that the stars don't tell apart, mostly older ones a
 
 Arts that look the same are in one group, of which the first is used, such as a reprint with another border, background or an added logo. Real foil cards are less similar to the official images than others: about 0.5, where 1 is the same picture and other arts are below 0.25. An iPhone only has the brightness of the picture, so it recognizes fewer.
 
-New arts without stars come out occasionally. [Adding new alternate arts without stars](docs/alternate-arts.md) has the steps to update `knownArts.json`.
+New arts without stars come out occasionally. A GitHub Action looks for them every week, and the app downloads `knownArts.json` from GitHub, so they need no new version of the app. [New alternate arts without stars](docs/alternate-arts.md) explains how this works, and how to update it right away.
 
 ### Card data
 
