@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import {
@@ -21,6 +21,14 @@ type Props = {
 export function FilterEditor({ catalog, filter, onChange }: Props) {
   /** The group that a condition is being chosen for, which may be a new one. */
   const [addingTo, setAddingTo] = useState<number | null>(null);
+
+  /** Starts or stops choosing a condition. */
+  function setPicking(group: number | null) {
+    // A search field that keeps the focus behind the picker gets its keyboard back afterwards.
+    Keyboard.dismiss();
+    setAddingTo(group);
+  }
+
   return (
     <View style={styles.editor}>
       {filter.map((conditions, group) => (
@@ -48,7 +56,7 @@ export function FilterEditor({ catalog, filter, onChange }: Props) {
               label="+ AND"
               accessibilityLabel={`Add a filter that cards must also match, group ${group + 1}`}
               variant="secondary"
-              onPress={() => setAddingTo(group)}
+              onPress={() => setPicking(group)}
             />
           </View>
         </Fragment>
@@ -60,7 +68,7 @@ export function FilterEditor({ catalog, filter, onChange }: Props) {
             filter.length === 0 ? undefined : 'Add a filter that cards can match instead'
           }
           variant="secondary"
-          onPress={() => setAddingTo(filter.length)}
+          onPress={() => setPicking(filter.length)}
         />
       </View>
       {addingTo !== null && (
@@ -68,9 +76,9 @@ export function FilterEditor({ catalog, filter, onChange }: Props) {
           catalog={catalog}
           onPick={(condition) => {
             onChange(addCondition(filter, addingTo, condition));
-            setAddingTo(null);
+            setPicking(null);
           }}
-          onClose={() => setAddingTo(null)}
+          onClose={() => setPicking(null)}
         />
       )}
     </View>

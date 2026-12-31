@@ -1314,6 +1314,19 @@ describe('the cards tab', () => {
     dismiss.mockRestore();
   });
 
+  test('does not leave the keyboard open after choosing a filter', async () => {
+    await open('/cards');
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await press('Add filter');
+    // The search field would otherwise get the keyboard back when the picker closes.
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    await press('Trait');
+    await fireEvent.changeText(screen.getByLabelText('Find a trait'), 'rep');
+    await press('All containing “rep”');
+    expect(dismiss).toHaveBeenCalledTimes(2);
+    dismiss.mockRestore();
+  });
+
   test('adds no filter when that is cancelled', async () => {
     await open('/cards');
     await press('Add filter');
