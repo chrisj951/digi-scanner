@@ -5,6 +5,7 @@ import { FlatList, SectionList, StyleSheet, Text, TouchableOpacity, View } from 
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection } from '../collections/collection.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -139,7 +140,7 @@ function SearchResults({ query }: { query: string }) {
       renderSectionHeader={({ section: { card } }) => (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={`Show ${card.name}, ${card.number}`}
+          accessibilityLabel={`Show ${toTcgplayerName(card)}, ${card.number}`}
           onPress={() => router.push(`/card/${encodeURIComponent(card.number)}`)}
           style={styles.card}
         >

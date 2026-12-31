@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import {
@@ -135,7 +136,7 @@ function CardSearch({ catalog, hint, onSelect }: CardSearchProps) {
         renderItem={({ item: card }) => (
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={`Add ${card.name}, ${card.number}`}
+            accessibilityLabel={`Add ${toTcgplayerName(card)}, ${card.number}`}
             onPress={() => select(card)}
             style={styles.row}
           >

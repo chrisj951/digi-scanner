@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loadCardPages } from '../cards/cardPagesStore.ts';
 import { artOf, photoIdOf } from '../cards/cardPhoto.ts';
-import { findTcgplayerArtName, tcgplayerUrl } from '../cards/tcgplayer.ts';
+import { findTcgplayerArtName, tcgplayerUrl, toTcgplayerName } from '../cards/tcgplayer.ts';
 import { metaDecksUrl, tournamentDecksUrl } from '../cards/tournamentDecks.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
@@ -87,7 +87,7 @@ export function CardDetailsScreen() {
     const card = catalogState.catalog.findByNumber(number);
     const details = catalogState.catalog.findDetails(number);
     const artName = findTcgplayerArtName(number, artOf(shown));
-    const name = artName ?? card?.name;
+    const name = artName ?? (card && toTcgplayerName(card));
     // The name already says which art it is, so the number only needs its stars.
     const numbered = artName && shown.art ? { ...shown, art: undefined } : shown;
     const metaDecks = card && metaDecksUrl(card, details);

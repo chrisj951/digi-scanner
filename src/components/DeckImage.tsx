@@ -2,6 +2,7 @@ import type { ComponentRef, Ref } from 'react';
 import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 
 import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { toImageRows } from '../collections/imageRows.ts';
 import { formatCardNumber } from './formatCardNumber.ts';
@@ -40,13 +41,13 @@ export function DeckImage({ ref, title, detail, entries, onSettled }: Props) {
             <View
               key={photoIdOf(card)}
               accessible
-              accessibilityLabel={`${count} of ${card.name}, ${formatCardNumber(card)}`}
+              accessibilityLabel={`${count} of ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
               style={styles.tile}
             >
               <View style={styles.card}>
                 {/* The image covers this, unless there is none. */}
                 <Text allowFontScaling={false} numberOfLines={4} style={styles.name}>
-                  {card.name}
+                  {toTcgplayerName(card)}
                 </Text>
                 <Text allowFontScaling={false} style={styles.number}>
                   {formatCardNumber(card)}

@@ -57,6 +57,11 @@ test('finds part of the name', () => {
   expect(matches({ field: 'name', value: 'Gabu' })).toBe(false);
 });
 
+test("finds part of TCGplayer's name", () => {
+  const examon = { number: 'BT20-045', name: 'Examon' };
+  expect(matchesFilter([[{ field: 'name', value: 'examon ace' }]], examon)).toBe(true);
+});
+
 test('compares whole traits and keywords', () => {
   expect(matches({ field: 'trait', value: 'Holy Beast' })).toBe(true);
   expect(matches({ field: 'trait', value: 'Beast' })).toBe(false);

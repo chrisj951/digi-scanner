@@ -1,5 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Refusal } from '../collections/deck.ts';
 
 /** Says why a card was not added to a deck, if that just happened. */
@@ -8,7 +9,7 @@ export function RefusalMessage({ refusal }: { refusal: Refusal | null }) {
   const { card, reason } = refusal;
   return (
     <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.text}>
-      {card.name} ({card.number}) was not added. {reason}.
+      {toTcgplayerName(card)} ({card.number}) was not added. {reason}.
     </Text>
   );
 }

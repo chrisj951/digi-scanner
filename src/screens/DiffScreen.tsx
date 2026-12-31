@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { diffCards } from '../collections/diffCards.ts';
@@ -84,7 +85,7 @@ export function DiffScreen() {
         return (
           <View
             accessible
-            accessibilityLabel={`Only on ${isOnPhone ? 'this phone' : 'Drive'}: card ${position}, ${card.name}, ${formatCardNumber(card)}`}
+            accessibilityLabel={`Only on ${isOnPhone ? 'this phone' : 'Drive'}: card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
             style={styles.row}
           >
             <Text style={[color, styles.position]}>

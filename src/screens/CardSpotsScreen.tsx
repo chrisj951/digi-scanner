@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import { findPositions } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { formatCards } from '../components/formatCount.ts';
@@ -24,7 +25,7 @@ export function CardSpotsScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.name}>{card?.name}</Text>
+            <Text style={styles.name}>{card && toTcgplayerName(card)}</Text>
             <Text style={styles.number}>{number}</Text>
           </View>
         }

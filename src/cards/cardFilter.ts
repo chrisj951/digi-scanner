@@ -1,4 +1,5 @@
 import { setOf } from './cardNumber.ts';
+import { toTcgplayerName } from './tcgplayer.ts';
 import type { Card, CardColor, CardDetails, CardType } from './types.ts';
 
 export type Comparison = 'exactly' | 'at least' | 'at most';
@@ -83,7 +84,9 @@ function meetsCriterion(
   card: Card,
   details?: CardDetails,
 ): boolean | undefined {
-  if (condition.field === 'name') return contains(card.name, condition.value);
+  if (condition.field === 'name') {
+    return [card.name, toTcgplayerName(card)].some((name) => contains(name, condition.value));
+  }
   if (condition.field === 'set') return setOf(card.number) === condition.value;
   if (!details) return undefined;
   switch (condition.field) {

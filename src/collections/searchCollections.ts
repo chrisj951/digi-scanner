@@ -1,5 +1,6 @@
 import { artOf } from '../cards/cardPhoto.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { findPositions, type Collection } from './collection.ts';
 
@@ -45,6 +46,8 @@ export function searchCollections(collections: Collection[], query: string): Sea
     }
   }
   return [...results.values()].sort(
-    (a, b) => a.card.name.localeCompare(b.card.name) || a.card.number.localeCompare(b.card.number),
+    (a, b) =>
+      toTcgplayerName(a.card).localeCompare(toTcgplayerName(b.card)) ||
+      a.card.number.localeCompare(b.card.number),
   );
 }

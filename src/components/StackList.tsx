@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
 import { CardTile, useTileColumns } from './CardTile';
@@ -59,7 +60,7 @@ export function StackList({
             <CardTile
               card={card}
               caption={String(position)}
-              accessibilityLabel={`Show card ${position}, ${card.name}, ${formatCardNumber(card)}`}
+              accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
               columns={columns}
               onOpen={() => onOpen(card, [id])}
               onLongPress={(anchor) => setMenu({ scanId: id, position, anchor })}

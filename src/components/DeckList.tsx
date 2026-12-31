@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
@@ -82,7 +83,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
             <CardTile
               card={card}
               caption={`${count}×`}
-              accessibilityLabel={`Show ${count} of ${card.name}, ${formatCardNumber(card)}${problem ? `, ${problem}` : ''}`}
+              accessibilityLabel={`Show ${count} of ${toTcgplayerName(card)}, ${formatCardNumber(card)}${problem ? `, ${problem}` : ''}`}
               columns={columns}
               problem={problem}
               onOpen={() => onOpen(card, scanIds)}

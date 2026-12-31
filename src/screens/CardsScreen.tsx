@@ -6,6 +6,7 @@ import type { CardCatalog } from '../cards/CardCatalog.ts';
 import { matchesFilter, type CardFilter } from '../cards/cardFilter.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import { CardTile, useTileColumns } from '../components/CardTile';
 import { FilterEditor } from '../components/FilterEditor';
 import { formatCards } from '../components/formatCount.ts';
@@ -82,7 +83,7 @@ function CardBrowser({ catalog }: { catalog: CardCatalog }) {
           <CardTile
             card={card}
             caption={card.number}
-            accessibilityLabel={`Show ${card.name}, ${card.number}`}
+            accessibilityLabel={`Show ${toTcgplayerName(card)}, ${card.number}`}
             columns={columns}
             onOpen={() => router.push(`/card/${encodeURIComponent(card.number)}`)}
           />

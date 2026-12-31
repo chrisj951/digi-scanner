@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { TilePhoto } from './TilePhoto';
 
@@ -29,7 +30,7 @@ export function CardSummary({ card, number, nameLines, isNarrow, problem = null 
           style={[styles.name, isNarrow && styles.narrowName, problem && styles.wrongText]}
           numberOfLines={nameLines}
         >
-          {card.name}
+          {toTcgplayerName(card)}
         </Text>
         <Text style={[styles.number, problem && styles.wrongText]}>{number}</Text>
         {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}

@@ -1,5 +1,6 @@
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, CardDetails } from '../cards/types.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection, CollectionChange, Scan } from './collection.ts';
 import {
   findBannedPartners,
@@ -86,7 +87,7 @@ export function readDeck({ scans }: Pick<Collection, 'scans'>, findDetails: Find
 }
 
 const formatNames = (all: Copies[]) =>
-  all.map(({ card }) => `${card.name} (${card.number})`).join(', ');
+  all.map(({ card }) => `${toTcgplayerName(card)} (${card.number})`).join(', ');
 
 function findProblem({ card, count, maxCopies }: Copies, all: Copies[]): string | null {
   if (maxCopies === 0) return 'Banned';

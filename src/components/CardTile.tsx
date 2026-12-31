@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 import { CARD_PHOTO_ASPECT_RATIO, photoIdOf } from '../cards/cardPhoto.ts';
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import type { Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
@@ -50,7 +51,7 @@ export function CardTile({
       <View style={[styles.card, problem && styles.wrongCard]}>
         {/* The image covers this, unless it is still loading or there is none. */}
         <Text style={styles.name} numberOfLines={4}>
-          {card.name}
+          {toTcgplayerName(card)}
         </Text>
         <Text style={styles.number}>{formatCardNumber(card)}</Text>
         <TilePhoto key={photoIdOf(card)} photoId={photoIdOf(card)} />

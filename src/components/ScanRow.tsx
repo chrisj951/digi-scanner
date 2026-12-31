@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { CardSummary } from './CardSummary';
 import { formatCardNumber } from './formatCardNumber.ts';
@@ -18,7 +19,7 @@ export function ScanRow({ position, card, onOpen, onRemove }: Props) {
       <Text style={styles.position}>{position}</Text>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Show card ${position}, ${card.name}, ${formatCardNumber(card)}`}
+        accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
         onPress={onOpen}
         style={styles.details}
       >
@@ -26,7 +27,7 @@ export function ScanRow({ position, card, onOpen, onRemove }: Props) {
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Remove card ${position}, ${card.name}`}
+        accessibilityLabel={`Remove card ${position}, ${toTcgplayerName(card)}`}
         onPress={onRemove}
         style={styles.remove}
       >

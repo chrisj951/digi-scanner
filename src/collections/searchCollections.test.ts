@@ -33,6 +33,17 @@ test('sorts different cards by name', () => {
   expect(search('mon').map(([number]) => number)).toEqual(['BT1-010', 'ST1-03', 'BT1-029']);
 });
 
+test("finds and sorts cards by TCGplayer's names, but also finds their own", () => {
+  const examon = { number: 'BT20-045', name: 'Examon' };
+  const others = [examon, { number: 'BT23-047', name: 'Examon' }];
+  const find = (query: string) =>
+    searchCollections([collectionOf('Box', ...others)], query).map(({ card }) => card.number);
+  expect(find('examon')).toEqual(['BT23-047', 'BT20-045']);
+  expect(find('Examon ACE')).toEqual(['BT20-045']);
+  const tyrannomon = { number: 'BT22-070', name: 'DarkTyrannomon (X Antibody)' };
+  expect(searchCollections([collectionOf('Box', tyrannomon)], 'darkty')).toHaveLength(1);
+});
+
 test.each(['BT1-029', 'bt1 029', 'bt1029', '029'])('finds a card by number: %s', (query) => {
   expect(search(query)).toEqual([['BT1-029', ['Box 1: 1']]]);
 });

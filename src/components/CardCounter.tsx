@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { StepButton } from './StepButton';
@@ -17,20 +18,20 @@ export function CardCounter({ card, count, onAdd, onRemove }: Props) {
     <View style={styles.row}>
       <View style={styles.details} accessibilityLiveRegion="polite">
         <Text style={styles.name} numberOfLines={2}>
-          {card.name}
+          {toTcgplayerName(card)}
         </Text>
         <Text style={styles.number}>{formatCardNumber(card)}</Text>
       </View>
       <StepButton
         symbol="−"
-        label={`Remove one ${card.name}`}
+        label={`Remove one ${toTcgplayerName(card)}`}
         onPress={onRemove}
         disabled={count === 0}
       />
-      <Text style={styles.count} accessibilityLabel={`${count} of ${card.name}`}>
+      <Text style={styles.count} accessibilityLabel={`${count} of ${toTcgplayerName(card)}`}>
         {count}
       </Text>
-      <StepButton symbol="+" label={`Add one ${card.name}`} onPress={onAdd} />
+      <StepButton symbol="+" label={`Add one ${toTcgplayerName(card)}`} onPress={onAdd} />
     </View>
   );
 }

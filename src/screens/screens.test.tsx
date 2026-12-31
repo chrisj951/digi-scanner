@@ -517,6 +517,18 @@ describe('card details', () => {
     expect(screen.getByText(/no details for this card yet/)).toBeOnTheScreen();
   });
 
+  test('have the same name in lists and search results, as on TCGplayer', async () => {
+    const examon = { number: 'BT20-045', name: 'Examon' };
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', examon)]);
+    await open('/collection/box');
+    expect(button('Show card 1, Examon ACE, BT20-045')).toBeOnTheScreen();
+    expect(screen.getByText('Examon ACE')).toBeOnTheScreen();
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'examon');
+    expect(screen.getByText('Examon ACE')).toBeOnTheScreen();
+    expect(button('Show Examon ACE, BT20-045')).toBeOnTheScreen();
+  });
+
   test('show how many copies are owned, with links to where they are', async () => {
     mockLoad.mockReturnValue([box1, box2, createCollection('red', 'Red deck', [agumon], true)]);
     await open('/card/BT1-010');
