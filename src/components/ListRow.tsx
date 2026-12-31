@@ -9,7 +9,7 @@ type Props = {
   detail: string;
   /** Smaller text below the title. */
   note?: string;
-  /** Shown as a small image. Null keeps its place empty, and without it there is none. */
+  /** Shown as an image in a taller row. Null keeps its place empty, and without it there is none. */
   card?: Card | null;
   onPress: () => void;
   /** Receives where the row was pressed, to open a menu there. */
@@ -18,6 +18,7 @@ type Props = {
 
 /** A row that opens something. */
 export function ListRow({ title, detail, note, card, onPress, onLongPress }: Props) {
+  const isLarge = card !== undefined;
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -26,9 +27,9 @@ export function ListRow({ title, detail, note, card, onPress, onLongPress }: Pro
         onLongPress &&
         (({ nativeEvent }) => onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY }))
       }
-      style={styles.row}
+      style={[styles.row, isLarge && styles.largeRow]}
     >
-      {card !== undefined && <CardThumbnail card={card} />}
+      {isLarge && <CardThumbnail card={card} isLarge />}
       <View style={styles.texts}>
         <Text style={styles.title}>{title}</Text>
         {!!note && <Text style={styles.note}>{note}</Text>}
@@ -49,6 +50,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#2a3242',
   },
+  largeRow: { minHeight: 84, gap: 16 },
   texts: { flex: 1 },
   title: { color: '#ffffff', fontSize: 18 },
   note: { color: '#b8c0cc', fontSize: 15, lineHeight: 21, marginTop: 2 },
