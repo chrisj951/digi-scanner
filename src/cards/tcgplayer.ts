@@ -1,4 +1,4 @@
-import data from './tcgplayerCards.json';
+import data from './tcgplayerCards.json' with { type: 'json' };
 import type { Card } from './types.ts';
 
 const sets: Record<string, string | undefined> = data.sets;

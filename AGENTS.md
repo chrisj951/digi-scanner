@@ -11,6 +11,7 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 - **Run the emulator without a window.** When you start it yourself, pass `-no-window` so it does not take over the user's screen, and check the UI with `adb` screenshots. Show a window only if the user asks to watch. Never restart or wipe an emulator another thread is using.
 - **Never lose collections.** They exist only on the user's phone. Keep the write-then-replace saving in `collectionStore.ts`, never overwrite data that could not be read, keep reading the existing format, and ask before replacing or deleting.
 - **Google Drive uses the `drive.file` scope only.** Don't request a broader one. Saving automatically must never replace a file on Drive that something else changed.
+- **Don't download images from TCGplayer on this computer.** Only the GitHub Action does that (`docs/tcgplayer-arts.md`).
 - **Never commit secrets.** That includes client secrets, API keys, tokens, passwords, release keystores and `.env` files other than `.env.example`. Before every commit, check the staged files and read `git diff --cached` for them. If you find one, stop and tell the user.
 - **Don't commit `recordings/card-list.json` or `.env.local`.** Republishing the card list is not cleared with its source. Check new recordings for text other than card numbers.
 - **The Windows app is the web version in Electron** (see the README). Anything that needs a native library must have a `.web.ts` file or be left out with `isWindowsApp`, or the Windows app stops building or crashes. `Alert` does nothing there: use `showAlert`. Store files with `documentFile`, not `expo-file-system` directly.
@@ -19,7 +20,7 @@ An app that scans physical Digimon cards while they are stacked, and remembers w
 
 - `src/app` holds routes only: one-line files that export a screen from `src/screens`.
 - Keep logic in plain TypeScript modules without React (`collection.ts`, `CardTracker.ts`), with hooks and screens as thin layers on top.
-- `src/cards`, `src/scanner`, `src/collections` and `src/drive` each hide their storage, network or native library. Screens don't call those directly.
+- `src/cards`, `src/scanner`, `src/collections`, `src/drive` and `src/prices` each hide their storage, network or native library. Screens don't call those directly.
 - Imports of `.ts` files include the extension, so Node can run them without a build (`scripts/replay-recordings.mjs`). Imports of `.tsx` files don't.
 - `react-native.config.js` leaves the Google library out of iOS, so load it on demand as `googleAccount.ts` does. Don't add its config plugin to `app.json`: it fails without iOS credentials.
 - `src/platform` has what differs between phones and Windows, and `desktop` the Electron part. It has a `package.json` of its own, so that phone packages stay out of the installer.

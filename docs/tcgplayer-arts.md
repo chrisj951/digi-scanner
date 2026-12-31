@@ -1,0 +1,41 @@
+# Arts of TCGplayer's products
+
+TCGplayer sells each version of a card as a product of its own, with a name such as "Omnimon ACE (Textured)". The official card list has numbers for arts instead, such as `BT17-078_P2`. `scripts/tcgplayerArts.json` connects them, so that TCGplayer's prices can be shown for the right art. The app doesn't use it yet: see [Prices](../README.md#prices) in the README.
+
+## How it works
+
+The Action [Match TCGplayer arts](../.github/workflows/match-tcgplayer-arts.yml) runs every Monday. It runs `scripts/match-tcgplayer-arts.mjs`, which loads all products and prices from [TCGCSV](https://tcgcsv.com), a daily copy of TCGplayer's data. For most products, the name is enough. For the others, it downloads the image from TCGplayer, one per second, and compares it with the official images of the card.
+
+Each image is only downloaded once, as the file keeps the result either way. **Only run this in the Action**, not on your own computer.
+
+## The rules
+
+`src/prices/matchByName.ts` has them, in this order:
+
+1. Pre-release cards are left out. They have a stamp, and the official card list has no art for them.
+2. If a card has only one art, the regular product has it.
+3. The only product with a plain name has the normal art.
+4. If there are two products and two arts, the other product has the other art.
+5. The only "Alternate Art" from the card's own set has art 1. This doesn't count if the set also has a "Limited Foil", or if the app knows that the art with one star is another one (`oneStarPhotos.json`).
+6. Reprints are left out, as they cost about the same as the regular card.
+7. Products below $1 are left out, as a wrong art makes little difference.
+8. Judge packs always have a stamp, so they are unclear.
+9. The image decides about all others.
+
+Rules 3 to 5 don't apply to promos, where the plain name can belong to a later reprint with another art.
+
+In December 2026, the names alone gave 5,900 products an art. Of those that BinderLoom also had a price for, all but two had the same price there, and one of the two led to the exception for "Limited Foil".
+
+## The file
+
+Each line is a card, with the art of each product by its number on TCGplayer: `"BT17-078":{"561480":2}` means that [product 561480](https://www.tcgplayer.com/product/561480) has the art `BT17-078_P2`, where 0 is the normal one.
+
+- **A number is never changed again**, so you can correct one by hand.
+- **`"?4"` is unclear.** The card had 4 arts then, and the product is looked at again once there are more. The page of each run on GitHub lists those it found unclear. To settle one, replace the text with the number of the art.
+- **Products that are missing were left out by the rules.** If prices are ever made from this file, arts without a product should get the lowest price of these, or no price if the card also has an unclear product.
+
+## Running it by hand
+
+Open the Action on GitHub and choose **Run workflow**, or run `gh workflow run match-tcgplayer-arts.yml -f limit=20`. The limit is how many images it may download. It starts with the most valuable products, and the next run does the rest.
+
+If a run fails, what it found until then is still saved.

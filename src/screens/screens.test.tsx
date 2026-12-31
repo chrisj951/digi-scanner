@@ -11,6 +11,7 @@ import type { CardCatalogState } from '../cards/useCardCatalog';
 import { copyText, readCopiedText } from '../collections/clipboard';
 import { shareImage } from '../collections/shareImage';
 import { changeCollection, createCollection, type Collection } from '../collections/collection';
+import type { Prices } from '../prices/types';
 import artAreas from '../scanner/fixtures/artAreas.json';
 
 type Detection = { card: Card | null; scanCount: number };
@@ -26,6 +27,7 @@ let mockShowImages: boolean;
 let mockLastTab: string;
 let mockStars: Stars | null;
 let mockArts: number[];
+let mockPrices: Prices | null;
 let mockDetect: (detection: Detection) => void;
 let mockDevice: object | undefined;
 let mockPermission: { hasPermission: boolean; canRequestPermission: boolean };
@@ -61,6 +63,7 @@ jest.mock('../scanner/useCardIdentifier', () => {
     },
   };
 });
+jest.mock('../prices/priceStore', () => ({ loadPrices: async () => mockPrices }));
 jest.mock('../scanner/knownArtsStore', () => ({ loadKnownArts: jest.fn() }));
 jest.mock('../scanner/countStars', () => ({ countStars: () => mockStars }));
 jest.mock('../cards/useCardCatalog', () => ({ useCardCatalog: () => mockCatalogState }));
@@ -121,6 +124,7 @@ const savedCards = (name: string) =>
 
 beforeEach(() => {
   mockArts = [0];
+  mockPrices = null;
   jest.clearAllMocks();
   scanCount = 0;
   mockShowImages = false;
@@ -519,6 +523,34 @@ describe('card details', () => {
     await testRouter.back();
     await press(/Red deck.*1×/);
     expect(screen).toHavePathname('/collection/red');
+  });
+
+  describe('have the market price', () => {
+    beforeEach(() => {
+      mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 0.5, 'BT1-010_P2': 12.345 } };
+    });
+
+    test('of the normal art', async () => {
+      await open('/card/BT1-010');
+      expect(await screen.findByText('$0.50 on Dec 30, 2026')).toBeOnTheScreen();
+    });
+
+    test('of the art in the collection', async () => {
+      mockLoad.mockReturnValue([collectionOf('box', 'Box', { ...agumon, art: 2 })]);
+      await open('/card/BT1-010?collectionId=box&scanIds=1');
+      expect(await screen.findByText(/^\$12\.3\d on Dec 30, 2026$/)).toBeOnTheScreen();
+    });
+
+    test('and say when it is unknown', async () => {
+      await open('/card/BT1-029');
+      expect(await screen.findByText('Unknown for this art')).toBeOnTheScreen();
+    });
+
+    test('unless there are no prices at all', async () => {
+      mockPrices = null;
+      await open('/card/BT1-010');
+      expect(screen.queryByText('Market price')).toBeNull();
+    });
   });
 
   test('say when no copy is owned', async () => {

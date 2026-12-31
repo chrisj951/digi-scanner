@@ -13,9 +13,11 @@ import { findPlaces } from '../collections/searchCollections.ts';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
+import { formatDate } from '../components/formatDate.ts';
 import { Notice } from '../components/Notice';
 import { PlaceRow } from '../components/PlaceRow';
 import { showAlert } from '../platform/showAlert.ts';
+import { usePrices } from '../prices/usePrices.ts';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
   ['requirements', 'Special requirements'],
@@ -95,6 +97,7 @@ export function CardDetailsScreen() {
         ) : (
           <Notice message="There are no details for this card yet. Refresh the card list in Settings." />
         )}
+        <MarketPrice photoId={photoIdOf(shown)} />
         <OwnedCopies cardNumber={number} />
         {card && (
           <View style={styles.links}>
@@ -122,6 +125,25 @@ export function CardDetailsScreen() {
     <ScrollView contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + 20 }]}>
       {renderContent()}
     </ScrollView>
+  );
+}
+
+/** What the shown art costs on TCGplayer. */
+function MarketPrice({ photoId }: { photoId: string }) {
+  const prices = usePrices();
+  if (!prices) return null;
+  const price = prices.usd[photoId];
+  // Noon, as midnight in UTC is still the day before in America.
+  const day = formatDate(new Date(`${prices.day}T12:00:00`).getTime());
+  return (
+    <View style={styles.effect}>
+      <Text accessibilityRole="header" style={styles.title}>
+        Market price
+      </Text>
+      <Text style={styles.text}>
+        {price === undefined ? 'Unknown for this art' : `$${price.toFixed(2)} on ${day}`}
+      </Text>
+    </View>
   );
 }
 

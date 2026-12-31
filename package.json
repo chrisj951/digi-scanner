@@ -47,6 +47,7 @@
     "jest-expo": "~58.0.18",
     "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "test-renderer": "^1.0.0",
     "typescript": "~6.0.3"
   },
@@ -64,7 +65,8 @@
     "format": "prettier --write .",
     "test:coverage": "jest --coverage",
     "test:recordings": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/replay-recordings.mjs",
-    "make:arts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-known-arts.mjs"
+    "make:arts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/make-known-arts.mjs",
+    "match:tcgplayer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/match-tcgplayer-arts.mjs"
   },
   "private": true,
   "jest": {
