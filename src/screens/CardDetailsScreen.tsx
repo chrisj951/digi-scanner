@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { tcgplayerUrl } from '../cards/tcgplayer.ts';
-import type { Card, CardDetails, EffectKind } from '../cards/types.ts';
+import { tournamentDecksUrl } from '../cards/tournamentDecks.ts';
+import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -92,8 +93,15 @@ export function CardDetailsScreen() {
           <Notice message="There are no details for this card yet. Refresh the card list in Settings." />
         )}
         {card && (
-          <View style={styles.shop}>
-            <Button label="Open on TCGplayer" onPress={() => void openOnTcgplayer(card)} />
+          <View style={styles.links}>
+            <Button
+              label="Open on TCGplayer"
+              onPress={() => void openWebsite('TCGplayer', tcgplayerUrl(card))}
+            />
+            <Button
+              label="Find tournament decks"
+              onPress={() => void openWebsite('DigiLab', tournamentDecksUrl(card))}
+            />
           </View>
         )}
       </>
@@ -107,11 +115,11 @@ export function CardDetailsScreen() {
   );
 }
 
-async function openOnTcgplayer(card: Card) {
+async function openWebsite(name: string, url: string) {
   try {
-    await Linking.openURL(tcgplayerUrl(card));
+    await Linking.openURL(url);
   } catch {
-    showAlert('Could not open TCGplayer', 'Check that a web browser is installed.');
+    showAlert(`Could not open ${name}`, 'Check that a web browser is installed.');
   }
 }
 
@@ -186,7 +194,7 @@ const styles = StyleSheet.create({
   label: { width: 130, color: '#b8c0cc', fontSize: 16 },
   value: { flex: 1, color: '#ffffff', fontSize: 16 },
   effect: { marginTop: 20, gap: 6 },
-  shop: { marginTop: 24 },
+  links: { marginTop: 24, gap: 12 },
   title: { color: '#ffb545', fontSize: 16, fontWeight: '600' },
   text: { color: '#ffffff', fontSize: 16, lineHeight: 23 },
 });

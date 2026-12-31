@@ -7,7 +7,7 @@ A mobile app that catalogs Digimon cards as you stack them, so you can later loo
 - **See the images.** Lists show a small image of each card. Switch to a grid to see them bigger. The app remembers the choice for all collections and decks. Long press an image to remove the card.
 - **Build decks.** Make a new deck or convert a collection. Decks list each card once with its count, and alternate arts separately.
 - **Add by name.** Search all known cards by name or number and put one on top of the stack without scanning it. Then tap the art you have.
-- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. **Open on TCGplayer** shows its prices there.
+- **Look up cards.** Tap a card to see its image, type, colors, level, DP, effects and more. Swipe the image to see its alternate arts, and pick the one you have if the card is in a collection or deck. **Open on TCGplayer** shows its prices there, and **Find tournament decks** shows decks on [DigiLab](https://digimon.digilab.cards) that use it and did well.
 - **Search.** Find which collections have a card, how many, and at which positions.
 - **Browse all cards.** The Cards tab searches every known card by name, color, type, trait, keyword, text, DP and set number, combined with AND and OR.
 - **Export as an image.** Share a picture of a collection or deck, with each card once per art and its count.
@@ -213,6 +213,8 @@ The lists count copies, so the order of the stack is lost. An import always beco
 TCGplayer uses its own set codes, and other names for some cards. `tcgplayerCards.json` has them, taken from [tcgcsv.com](https://tcgcsv.com/tcgplayer/63/groups) in December 2026. Add new sets there: until then, their cards are left out of TCGplayer exports, and the app names them.
 
 **Open on TCGplayer** in a card's details searches for its name within its set, as searching for the number misses most cards. `setPages` in the same file has each set's name in the address of that search. For sets that are not in the list, it searches in all sets.
+
+**Find tournament decks** opens the deck search of [DigiLab](https://digimon.digilab.cards/decklists), limited to decks with that card number that finished in the top 16 of a regional or store championship (`tournamentDecks.ts`). The app does not load any decks itself. DigiLab forbids scraping, so that would need a key for [its API](https://digilab.cards/docs).
 
 ## Google Drive
 

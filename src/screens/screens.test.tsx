@@ -525,6 +525,16 @@ describe('card details', () => {
     openURL.mockRestore();
   });
 
+  test('find tournament decks with the card', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await open('/card/BT1-010');
+    await press('Find tournament decks');
+    expect(openURL).toHaveBeenCalledWith(
+      expect.stringMatching(/^https:\/\/digimon\.digilab\.cards\/decklists\?card=BT1-010&/),
+    );
+    openURL.mockRestore();
+  });
+
   test('explain that TCGplayer could not be opened', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('No browser'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

@@ -19,6 +19,8 @@ const { findWebFile } = require('./webFiles.js');
 
 const ORIGIN = 'app://digi-scanner';
 const WEB_ROOT = path.join(__dirname, 'web');
+// The websites that the app links to.
+const LINKED_SITES = ['https://www.tcgplayer.com/', 'https://digimon.digilab.cards/'];
 // The page can't load anything from the internet except the card list and the card images.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -94,7 +96,7 @@ function openWindow() {
   });
   // Links open in the browser, never in the app itself.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://www.tcgplayer.com/')) void shell.openExternal(url);
+    if (LINKED_SITES.some((site) => url.startsWith(site))) void shell.openExternal(url);
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event) => {
