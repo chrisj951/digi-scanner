@@ -8,7 +8,6 @@ import type { Card, CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { BottomBar } from '../components/BottomBar';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
@@ -48,8 +47,6 @@ export function CardDetailsScreen() {
   // Copies that were swapped on their own are left out from then on.
   const scans = opened.filter(({ card }) => photoIdOf(card) === photoIdOf(shown));
   const catalogState = useCardCatalog();
-  const card =
-    catalogState.status === 'ready' ? catalogState.catalog.findByNumber(number) : undefined;
 
   const swapTo = (label: string, swapped: Scan[]) => ({
     label,
@@ -78,6 +75,7 @@ export function CardDetailsScreen() {
         />
       );
     }
+    const card = catalogState.catalog.findByNumber(number);
     const details = catalogState.catalog.findDetails(number);
     return (
       <>
@@ -93,24 +91,19 @@ export function CardDetailsScreen() {
         ) : (
           <Notice message="There are no details for this card yet. Refresh the card list in Settings." />
         )}
+        {card && (
+          <View style={styles.shop}>
+            <Button label="Open on TCGplayer" onPress={() => void openOnTcgplayer(card)} />
+          </View>
+        )}
       </>
     );
   }
 
   return (
-    <>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.screen, { paddingBottom: card ? 20 : insets.bottom + 20 }]}
-      >
-        {renderContent()}
-      </ScrollView>
-      {card && (
-        <BottomBar>
-          <Button label="Open on TCGplayer" onPress={() => void openOnTcgplayer(card)} />
-        </BottomBar>
-      )}
-    </>
+    <ScrollView contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + 20 }]}>
+      {renderContent()}
+    </ScrollView>
   );
 }
 
@@ -180,7 +173,6 @@ function Effect({ title, text }: { title: string; text?: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
   screen: { padding: 20 },
   name: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
   number: { color: '#ffb545', fontSize: 16, marginTop: 4, marginBottom: 16 },
@@ -194,6 +186,7 @@ const styles = StyleSheet.create({
   label: { width: 130, color: '#b8c0cc', fontSize: 16 },
   value: { flex: 1, color: '#ffffff', fontSize: 16 },
   effect: { marginTop: 20, gap: 6 },
+  shop: { marginTop: 24 },
   title: { color: '#ffb545', fontSize: 16, fontWeight: '600' },
   text: { color: '#ffffff', fontSize: 16, lineHeight: 23 },
 });
