@@ -75,6 +75,15 @@ describe('native keywords', () => {
     expect(nativeOf({ main })).toEqual([]);
   });
 
+  test('leave out the conditional Blocker of Dorugamon, BT7-062', () => {
+    const main =
+      "[Opponent's Turn] While you have another Digimon in play with the [X Antibody] trait, or a card with the [X Antibody] trait is in this Digimon's digivolution cards, this Digimon gains ＜Blocker＞ (This Digimon can block in the blocker timing.).";
+    const inherited =
+      '[All Turns] While this Digimon has the [X Antibody] trait, it gets +1000 DP.';
+    expect(findKeywords([main, inherited])).toEqual(['Blocker']);
+    expect(nativeOf({ main, inherited })).toEqual([]);
+  });
+
   test('include those of the Option half, but no inherited, link or security effects', () => {
     expect(
       nativeOf({
