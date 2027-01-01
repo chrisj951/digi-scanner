@@ -74,6 +74,15 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             onPickPart={(value) => pick({ field, value, isPartial: true })}
           />
         );
+      case 'native':
+        return (
+          <NamePicker
+            key={field}
+            label="Find a native effect"
+            names={catalog.nativeKeywords}
+            onPick={(value) => pick({ field, value })}
+          />
+        );
       case 'keyword':
         return (
           <NamePicker

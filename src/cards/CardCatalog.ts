@@ -1,5 +1,6 @@
 import { extractLookupKeys, setOf, toLookupKey } from './cardNumber.ts';
 import { createCardMatcher, createCardRanker } from './cardSearch.ts';
+import { findNativeKeywords } from './keywords.ts';
 import { compareNewestFirst, compareSetNames } from './setOrder.ts';
 import type { Card, CardDetails, ListedCard } from './types.ts';
 
@@ -49,6 +50,11 @@ export class CardCatalog {
   /** Every keyword that is named on a card, sorted. */
   get keywords(): string[] {
     return this.listAll(({ keywords }) => keywords);
+  }
+
+  /** Every keyword that some card itself always has, sorted. */
+  get nativeKeywords(): string[] {
+    return this.listAll(findNativeKeywords);
   }
 
   /** Every set that a card is from, sorted so that BT2 comes before BT10. */

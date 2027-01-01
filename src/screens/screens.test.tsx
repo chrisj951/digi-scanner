@@ -2262,6 +2262,21 @@ describe('the cards tab', () => {
     expect(shown()).toEqual(['Agumon']);
   });
 
+  test('finds cards that have a keyword themselves, not those that give it', async () => {
+    const withMain = (main: string) => detailsOf({ keywords: ['Blocker'], effects: { main } });
+    const catalog = new CardCatalog([
+      { ...agumon, details: withMain('＜Blocker＞ (This Digimon can block.)') },
+      { ...gabumon, details: withMain('[Your Turn] Your Digimon gain ＜Blocker＞.') },
+    ]);
+    mockCatalogState = { status: 'ready', catalog };
+    await open('/cards');
+    await press('Add filter');
+    await press('Native effect');
+    await press('Blocker');
+    expect(shown()).toEqual(['Agumon']);
+    expect(button('Remove filter Native effect: Blocker')).toBeOnTheScreen();
+  });
+
   test.each([
     ['Name', 'Part of the name', 'PATA', ['Patamon']],
     ['Text', 'Part of the text', 'gain 1', ['Patamon']],

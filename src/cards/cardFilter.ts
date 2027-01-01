@@ -1,4 +1,5 @@
 import { setOf } from './cardNumber.ts';
+import { findNativeKeywords } from './keywords.ts';
 import { toTcgplayerName } from './tcgplayer.ts';
 import type { Card, CardColor, CardDetails, CardType } from './types.ts';
 
@@ -10,8 +11,10 @@ type Criterion =
   | { field: 'name' | 'text'; value: string }
   /** The whole trait, as there are both "Beast" and "Holy Beast", or part of one. */
   | { field: 'trait'; value: string; isPartial?: boolean }
-  /** The whole keyword. */
+  /** The whole keyword, which the card may also give to others or only refer to. */
   | { field: 'keyword'; value: string }
+  /** A keyword that the card itself always has, with its number, such as "Security A. +1". */
+  | { field: 'native'; value: string }
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
   /** The cost is the one to play the card, or to use it for options and dual cards. */
@@ -35,6 +38,7 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
   color: 'Color',
   type: 'Card type',
   trait: 'Trait',
+  native: 'Native effect',
   keyword: 'Keyword',
   text: 'Text',
   cost: 'Play or use cost',
@@ -104,6 +108,8 @@ function meetsCriterion(
         : details.traits.includes(condition.value);
     case 'keyword':
       return details.keywords.includes(condition.value);
+    case 'native':
+      return findNativeKeywords(details).includes(condition.value);
     case 'text':
       return createTextMatcher(condition.value)(details);
     case 'cost':

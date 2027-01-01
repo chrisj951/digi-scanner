@@ -22,12 +22,24 @@ export function findKeywords(texts: string[]): string[] {
 /** Where Blast Digivolve works. Some cards have it in braces. */
 const HAND_COUNTER = /^[[{]Hand[\]}] \[Counter\]/;
 
+/** Kept, as filtering reads those of thousands of cards on each key press. */
+const nativeByDetails = new WeakMap<CardDetails, string[]>();
+
 /**
  * Finds the keywords that a card itself always has, such as "Blocker" or "Security A. +1". Those
  * stand alone on a line, while any that are given, conditional or activated are part of a sentence
  * or follow a timing such as "[Main]". Inherited, link and security effects don't count.
  */
-export function findNativeKeywords({ effects }: CardDetails): string[] {
+export function findNativeKeywords(details: CardDetails): string[] {
+  let native = nativeByDetails.get(details);
+  if (!native) {
+    native = readNativeKeywords(details);
+    nativeByDetails.set(details, native);
+  }
+  return native;
+}
+
+function readNativeKeywords({ effects }: CardDetails): string[] {
   const lines = [effects.main, effects.option].flatMap((text) => text?.split('\n') ?? []);
   const native = lines
     .map((line) => readLine(line.replace(HAND_COUNTER, '')))

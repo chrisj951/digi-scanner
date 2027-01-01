@@ -69,6 +69,16 @@ test('compares whole traits and keywords', () => {
   expect(matches({ field: 'keyword', value: 'Rush' })).toBe(false);
 });
 
+test('tells keywords that a card has from those it gives', () => {
+  const blocker: Condition = { field: 'native', value: 'Blocker' };
+  expect(matches(blocker)).toBe(true);
+  expect(matches({ field: 'native', value: 'Rush' })).toBe(false);
+  const effects = { main: '[Your Turn] Your Digimon gain ＜Blocker＞.' };
+  expect(matches(blocker, { effects })).toBe(false);
+  expect(matches({ ...blocker, isNegated: true }, { effects })).toBe(true);
+  expect(matches({ field: 'keyword', value: 'Blocker' }, { effects })).toBe(true);
+});
+
 test('finds part of a trait', () => {
   const beast: Condition = { field: 'trait', value: 'beast', isPartial: true };
   const notSeaBeast: Condition = { field: 'trait', value: 'Sea Beast', isNegated: true };
