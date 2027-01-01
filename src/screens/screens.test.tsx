@@ -1204,6 +1204,7 @@ describe('swapping the art', () => {
     expect(button('Use this art for all copies (2)')).toBeDisabled();
     await swipeTo(1);
     await press('Use this art for all copies (2)');
+    await press(/^It was this art all along/);
     expect(button('Use this art for all copies (2)')).toBeDisabled();
     expect(savedScans().map(({ card }) => card.art)).toEqual([1, 1, 2, 1]);
     await act(async () => testRouter.back());
@@ -1220,16 +1221,19 @@ describe('swapping the art', () => {
     expect(button('Use this art for 1 copy')).toBeDisabled();
     await swipeTo(1);
     await press('Use this art for 1 copy');
+    await press(/^It was this art all along/);
     expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, undefined, 1]);
     // The others are still there to be swapped, but not the one that was.
     expect(button('Use this art for all copies (2)')).toBeEnabled();
     await swipeTo(2);
     await press('Use this art for 1 copy');
+    await press(/^It was this art all along/);
     expect(savedScans().map(({ card }) => card.art)).toEqual([undefined, 2, 1]);
     // Both buttons stay, even for the last copy.
     expect(button('Use this art for all copies (1)')).toBeEnabled();
     await swipeTo(3);
     await press('Use this art for 1 copy');
+    await press(/^It was this art all along/);
     expect(savedScans().map(({ card }) => card.art)).toEqual([4, 2, 1]);
     expect(button('Use this art for all copies (1)')).toBeDisabled();
     expect(button('Use this art for 1 copy')).toBeDisabled();

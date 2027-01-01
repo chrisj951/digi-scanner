@@ -68,14 +68,15 @@ export function writeCollectionFile({
   return JSON.stringify(file);
 }
 
-/** How a card got into a deck, if it was not scanned into it. */
+/** How a card got into a deck, and which one lies there. */
 function readPlan({ plannedAt, takenFromId, isMissing, heldArt }: FileCard): Partial<Scan> {
-  if (!Number.isInteger(plannedAt)) return {};
+  const held = isArt(heldArt) && { heldArt };
+  if (!Number.isInteger(plannedAt)) return { ...held };
   return {
     plannedAt,
     ...(isText(takenFromId) && { takenFromId }),
     ...(isMissing === true && { isMissing }),
-    ...(isArt(heldArt) && { heldArt }),
+    ...held,
   };
 }
 

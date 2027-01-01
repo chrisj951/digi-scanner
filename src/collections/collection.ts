@@ -91,7 +91,7 @@ export type CollectionChange =
   | { type: 'movedOut'; scanId: number; now: number }
   /**
    * Another art was picked for these scans, where 0 is the normal one. They keep their places. Use
-   * `swapArt` for decks, as their cards may have another art.
+   * `exchangeArt` for copies in a deck whose card has another art.
    */
   | { type: 'artSwapped'; scanIds: number[]; art: number }
   /** The card was picked as the picture of the collection. */
@@ -138,10 +138,14 @@ export function putCollection(collections: Collection[], added: Collection): Col
 }
 
 /** Gives a card another art, but keeps its stars, as they were seen on it. */
-function withArt({ number, name, stars }: Card, art: number): Card {
+export function withArt({ number, name, stars }: Card, art: number): Card {
   const scanned = { number, name, ...(stars && { stars }) };
   return artOf(scanned) === art ? scanned : { ...scanned, art };
 }
+
+/** The card that lies in a stack for a scan, which may have another art than a deck asks for. */
+export const ownedCardOf = ({ card, plannedAt, heldArt }: Scan): Card =>
+  plannedAt === undefined && heldArt !== undefined ? withArt(card, heldArt) : card;
 
 /** The copy of a deck without a card that a scanned one is for. Any art will do. */
 export function findMissingCopy(scans: Scan[], card: Card): Scan | undefined {
@@ -185,7 +189,8 @@ export function scansBeforeTop(scans: Scan[]): Scan[] {
  */
 export function findLastScan({ scans, nextScanId }: Collection): Scan | undefined {
   const top = scans.at(-1);
-  if (!top || top.plannedAt !== undefined) return undefined;
+  // Those with another art than the deck asks for were scanned before that was picked.
+  if (!top || top.plannedAt !== undefined || top.heldArt !== undefined) return undefined;
   // A card that took the place of a copy in a deck has the id of that.
   return top.fills || top.id === nextScanId - 1 ? top : undefined;
 }

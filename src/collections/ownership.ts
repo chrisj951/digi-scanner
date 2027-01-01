@@ -4,9 +4,10 @@ import type { Card } from '../cards/types.ts';
 import {
   changeCollection,
   createCollection,
+  ownedCardOf,
+  withArt,
   withoutCard,
   type Collection,
-  type CollectionChange,
   type Scan,
 } from './collection.ts';
 import { sortResults, type Place, type SearchResult } from './searchCollections.ts';
@@ -65,7 +66,7 @@ function handOut(copies: Copy[]) {
   const inDecks = copies.filter(({ collection }) => collection.isDeck);
   const held: HeldCopy[] = inDecks
     .filter(({ scan }) => scan.plannedAt === undefined)
-    .map((copy) => ({ ...copy, isOtherArt: false }));
+    .map((copy) => ({ ...copy, isOtherArt: copy.scan.heldArt !== undefined }));
   const planned = inDecks
     .filter(({ scan }) => scan.plannedAt !== undefined)
     .sort((a, b) => a.scan.plannedAt! - b.scan.plannedAt!);
@@ -246,7 +247,7 @@ export function arrangeCards(collections: Collection[]): Arrangement {
       const copy = heldByScan.get(scan);
       if (!copy) continue;
       // The owned card, which may have another art than the deck asks for.
-      cards.push((copy.takenFrom ?? copy).scan.card);
+      cards.push(ownedCardOf((copy.takenFrom ?? copy).scan));
       deckNames.set(cards.length, name);
     }
   }
@@ -308,42 +309,7 @@ export function findOwnedIn(
     const copy = held.find((other) => other.scan === scan);
     if (!copy) return [];
     const { takenFrom } = copy;
-    const { card } = (takenFrom ?? copy).scan;
-    return [{ scanId: scan.id, card, takenFrom }];
-  });
-}
-
-/**
- * Picks another art for cards in a collection or deck. A copy in a deck gets that art if the
- * collection that its card is from has one left, and otherwise keeps the card that lies there.
- */
-export function swapArt(
-  collections: Collection[],
-  id: string,
-  change: Extract<CollectionChange, { type: 'artSwapped' }>,
-): Collection[] {
-  const { scanIds, art } = change;
-  const heldArts = new Map<number, number>();
-  /** Spare cards that an earlier one of these copies gets already. */
-  const used = new Set<Scan>();
-  for (const { scanId, card, takenFrom } of findOwnedIn(collections, id, scanIds)) {
-    if (!takenFrom || artOf(card) === art) continue;
-    const spare = findSpares(collections, card.number)
-      .find(({ collection }) => collection.id === takenFrom.collection.id)
-      ?.scans.find((scan) => artOf(scan.card) === art && !used.has(scan));
-    if (spare) used.add(spare);
-    else heldArts.set(scanId, artOf(card));
-  }
-  return collections.map((collection) => {
-    if (collection.id !== id) return collection;
-    const swapped = changeCollection(collection, change);
-    return {
-      ...swapped,
-      scans: swapped.scans.map((scan) => {
-        const heldArt = heldArts.get(scan.id);
-        return heldArt === undefined ? scan : { ...scan, heldArt };
-      }),
-    };
+    return [{ scanId: scan.id, card: ownedCardOf((takenFrom ?? copy).scan), takenFrom }];
   });
 }
 
@@ -366,22 +332,17 @@ export type Destination =
   /** They are not owned anymore, for example because they were given away. */
   | { type: 'nowhere' };
 
-/** Removes cards from a deck. Cards that are not owned are only removed there. */
-export function takeOutOfDeck(
+/** Puts cards of a deck somewhere else, where `changeScans` changes the deck itself. */
+function moveOwned(
   collections: Collection[],
   deckId: string,
-  scanIds: number[],
+  owned: OwnedCard[],
   destination: Destination,
+  changeScans: (scans: Scan[]) => Scan[],
 ): Collection[] {
-  const owned = findOwnedIn(collections, deckId, scanIds);
   const moved = new Set(owned.map(({ takenFrom }) => takenFrom?.scan));
   return collections.map((collection) => {
-    if (collection.id === deckId) {
-      return {
-        ...collection,
-        scans: collection.scans.filter(({ id }) => !scanIds.includes(id)),
-      };
-    }
+    if (collection.id === deckId) return { ...collection, scans: changeScans(collection.scans) };
     const kept = collection.scans.some((scan) => moved.has(scan))
       ? { ...collection, scans: collection.scans.filter((scan) => !moved.has(scan)) }
       : collection;
@@ -391,6 +352,19 @@ export function takeOutOfDeck(
       kept,
     );
   });
+}
+
+/** Removes cards from a deck. Cards that are not owned are only removed there. */
+export function takeOutOfDeck(
+  collections: Collection[],
+  deckId: string,
+  scanIds: number[],
+  destination: Destination,
+): Collection[] {
+  const owned = findOwnedIn(collections, deckId, scanIds);
+  return moveOwned(collections, deckId, owned, destination, (scans) =>
+    scans.filter(({ id }) => !scanIds.includes(id)),
+  );
 }
 
 /** How a card is added to a deck. */
@@ -595,4 +569,87 @@ export function searchOwned(collections: Collection[], query: string): SearchRes
     return { card: copies[0].scan.card, places: toPlaces([...spare, ...held]) };
   });
   return sortResults(results.filter(({ places }) => places.length > 0));
+}
+
+/** What happened to the cards in a deck for which another art is picked. */
+export type OriginalCards =
+  /** They are still there, as the ones in the new art are not. */
+  | { type: 'kept' }
+  /** They always had the new art, but the app did not know. */
+  | { type: 'corrected' }
+  | Destination;
+
+/** Another art that is picked for copies in a deck. */
+export type ArtExchange = {
+  scanIds: number[];
+  art: number;
+  original: OriginalCards;
+  /** Where the new cards are from, if the original ones left. The deck misses any others. */
+  sources: FillSource[];
+};
+
+/** Finds the owned cards for these copies in a deck that don't have this art. */
+export const findInOtherArt = (
+  collections: Collection[],
+  deckId: string,
+  scanIds: number[],
+  art: number,
+): OwnedCard[] =>
+  findOwnedIn(collections, deckId, scanIds).filter(({ card }) => artOf(card) !== art);
+
+/** Picks another art for copies in a deck, and moves the cards as the user says. */
+export function exchangeArt(
+  collections: Collection[],
+  deckId: string,
+  { scanIds, art, original, sources }: ArtExchange,
+  now: number,
+): Collection[] {
+  const originals = findInOtherArt(collections, deckId, scanIds, art);
+  const originalArts = new Map(originals.map(({ scanId, card }) => [scanId, artOf(card)]));
+  const swapIn = (all: Collection[]) =>
+    all.map((collection) =>
+      collection.id === deckId
+        ? changeCollection(collection, { type: 'artSwapped', scanIds, art })
+        : collection,
+    );
+
+  if (original.type === 'kept') {
+    return swapIn(collections).map((collection) =>
+      collection.id === deckId
+        ? {
+            ...collection,
+            scans: collection.scans.map((scan) => {
+              const heldArt = originalArts.get(scan.id);
+              return heldArt === undefined ? scan : { ...scan, heldArt };
+            }),
+          }
+        : collection,
+    );
+  }
+
+  if (original.type === 'corrected') {
+    const corrected = new Set(originals.map(({ takenFrom }) => takenFrom?.scan));
+    return swapIn(collections).map((collection) =>
+      collection.scans.some((scan) => corrected.has(scan))
+        ? {
+            ...collection,
+            scans: collection.scans.map((scan) =>
+              corrected.has(scan) ? { ...scan, card: withArt(scan.card, art) } : scan,
+            ),
+          }
+        : collection,
+    );
+  }
+
+  const emptied = moveOwned(collections, deckId, originals, original, (scans) =>
+    scans.map((scan) => {
+      if (!originalArts.has(scan.id)) return scan;
+      const { number, name } = scan.card; // The stars were seen on the original card.
+      return withoutCard({ ...scan, card: { number, name } }, now);
+    }),
+  );
+  return sources.reduce(
+    (filled, source, index) => fillCopy(filled, deckId, originals[index].scanId, source, now),
+    swapIn(emptied),
+  );
 }

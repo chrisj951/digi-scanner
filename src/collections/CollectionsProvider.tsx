@@ -25,13 +25,14 @@ import {
   arrangeCards,
   IN_DECKS_ID,
   deleteCollection,
+  exchangeArt,
   fillAll,
   fillCopy,
   isTopInDeck,
   recordHeld,
-  swapArt,
   takeOutOfDeck,
   type Arrangement,
+  type ArtExchange,
   type Destination,
   type FillSource,
 } from './ownership.ts';
@@ -52,6 +53,7 @@ type Action =
   | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
   | { type: 'allFilled'; id: string; from: Collection; now: number }
   | { type: 'filled'; id: string; scanId: number; source: FillSource; now: number }
+  | { type: 'artExchanged'; id: string; exchange: ArtExchange; now: number }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
@@ -75,6 +77,8 @@ type Collections = {
   fillAllFrom: (deckId: string, from: Collection) => void;
   /** Puts a card in a deck for a copy without one. */
   fill: (deckId: string, scanId: number, source: FillSource) => void;
+  /** Picks another art for copies in a deck that have a card. */
+  exchange: (deckId: string, exchange: ArtExchange) => void;
   change: (id: string, change: CollectionChange) => void;
 };
 
@@ -108,11 +112,12 @@ function reducer(saved: Collection[], action: Action): Collection[] {
     }
     case 'filled':
       return fillCopy(collections, action.id, action.scanId, action.source, action.now);
+    case 'artExchanged':
+      return exchangeArt(collections, action.id, action.exchange, action.now);
     case 'deleted':
       return deleteCollection(collections, action.id);
     case 'changed': {
       const { id, change } = action;
-      if (change.type === 'artSwapped') return swapArt(collections, id, change);
       const isReading =
         change.type === 'corrected' ||
         change.type === 'starsCounted' ||
@@ -181,6 +186,7 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
     fillAllFrom: (id, from) => dispatch({ type: 'allFilled', id, from, now: Date.now() }),
     fill: (id, scanId, source) => dispatch({ type: 'filled', id, scanId, source, now: Date.now() }),
+    exchange: (id, exchange) => dispatch({ type: 'artExchanged', id, exchange, now: Date.now() }),
     change: (id, change) => dispatch({ type: 'changed', id, change }),
   };
   return <CollectionsContext value={value}>{children}</CollectionsContext>;

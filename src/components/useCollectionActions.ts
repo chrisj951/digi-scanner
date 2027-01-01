@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 
-import type { Collection } from '../collections/collection.ts';
+import { ownedCardOf, type Collection } from '../collections/collection.ts';
 import { IN_DECKS_ID, type Destination } from '../collections/ownership.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { useDrive } from '../drive/DriveProvider';
@@ -70,7 +70,7 @@ export function useCollectionActions() {
   /** All cards of a collection are owned, so the deck must not count as having them too. */
   function copyToCollection({ id, name, scans }: Collection) {
     const copy = () => {
-      const cards = scans.map(({ card }) => card);
+      const cards = scans.map(ownedCardOf);
       const toId = create(`${name} cards`, { cards });
       change(id, { type: 'cardsMovedOut', toId });
       router.push(`/collection/${toId}`);

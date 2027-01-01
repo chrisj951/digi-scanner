@@ -14,7 +14,6 @@ import {
   isTopInDeck,
   recordHeld,
   searchOwned,
-  swapArt,
   takeOutOfDeck,
 } from './ownership';
 
@@ -416,15 +415,6 @@ test('counts the owned copies, and those in other decks', () => {
     deckNames: ['Blue'],
   });
   expect(countOwned(all, 'BT1-048')).toEqual({ count: 0, inOtherDecks: 0, deckNames: [] });
-});
-
-test('swaps only as many copies for cards in the collection as it has in that art', () => {
-  const deck = createCollection('Red', 'Red', [agumon, agumon], true, 1, 'box');
-  const all = recordHeld([box(agumon, agumon, otherArt), deck]);
-  const swapped = swapArt(all, 'Red', { type: 'artSwapped', scanIds: [1, 2], art: 1 });
-  expect(sourcesIn(swapped[1], swapped[0])).toEqual(['owned', 'otherArt']);
-  expect(arrangeCards(swapped).stacks[0].scans.map(({ card }) => card)).toEqual([agumon]);
-  expect(recordHeld(swapped)).toBe(swapped);
 });
 
 test('knows when the saved card on top is in a deck, so that the camera sees another one', () => {

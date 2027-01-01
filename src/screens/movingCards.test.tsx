@@ -682,34 +682,132 @@ describe('a bought card that a deck misses', () => {
 });
 
 describe('picking another art for a card in a deck', () => {
-  async function pickOtherArt(name: string) {
+  async function pickOtherArt(name: string, copies = /^Use this art for all/) {
     await look(name);
     await press(/^Show \d+ of Agumon/);
     const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
     await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
     await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: 300, y: 0 } } });
-    await press(/^Use this art for all/);
+    await press(copies);
   }
 
-  test('P1: takes that one out of the box it is from, if it is there', async () => {
-    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon));
+  test('P1: exchanges it for the one in a box', async () => {
+    await start(box('Box 1', agumon, otherArt), box('Box 2', gabumon), deck('Red', 1, agumon));
     await pickOtherArt('Red');
+    await press(/^Box 2.*On top/);
+    await press(/^Take from Box 1/);
     expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Box 1')).toEqual([]);
+    expect(await look('Box 2')).toEqual(['1, Gabumon', '2, Agumon']);
+    expect(await countAgumon()).toBe('You have 2');
+  });
+
+  test('P2: moves the one from another deck, if you say so', async () => {
+    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon), deck('Blue', 2, otherArt));
+    await pickOtherArt('Red');
+    await press(/^Box 1.*On top/);
+    await press(/^Move from Blue/);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Blue')).toEqual(['1 of Agumon, alternate art 1, 1 to take from Box 1']);
     expect(await look('Box 1')).toEqual(['1, Agumon']);
   });
 
-  test('P2: does not take the card of another deck', async () => {
-    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon), deck('Blue', 2, otherArt));
+  test.each([
+    [
+      'from a box',
+      () => [box('Box 1', agumon, otherArt), deck('Red', 1, agumon, patamon)],
+      ['1, Agumon, alternate art 1'],
+    ],
+    [
+      'that was scanned',
+      () => [box('Box 1', otherArt), scannedDeck('Red', agumon, patamon)],
+      ['1, Agumon, alternate art 1'],
+    ],
+  ])('P3: keeps a card %s in the deck for now', async (_, collections, left) => {
+    await start(...collections());
     await pickOtherArt('Red');
-    expect(await look('Blue')).toEqual(['1 of Agumon, alternate art 1']);
-    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 owned in another art']);
+    await press(/^Still in the deck/);
+    expect((await look('Red'))[0]).toBe('1 of Agumon, alternate art 1, 1 owned in another art');
+    expect(await look('Box 1')).toEqual(left);
+    // It is still the original card that leaves the deck.
+    await look('Red');
+    await press(/^Remove one Agumon/);
+    await press(/^Box 1.*On top/);
+    expect(await look('Box 1')).toEqual([...left, '2, Agumon']);
   });
 
-  test('P3: keeps the card in the deck if the box does not have that art', async () => {
-    await start(box('Box 1', { ...agumon, art: 2 }, agumon), deck('Red', 1, agumon));
+  test.each([
+    ['from a box', () => [box('Box 1', gabumon, agumon), deck('Red', 1, agumon)]],
+    ['that was scanned', () => [box('Box 1', gabumon), scannedDeck('Red', agumon)]],
+  ])('P4: corrects the art of a card %s', async (_, collections) => {
+    await start(...collections());
     await pickOtherArt('Red');
-    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 owned in another art']);
-    expect(await look('Box 1')).toEqual(['1, Agumon, alternate art 2']);
+    await press(/^It was this art all along/);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Box 1')).toEqual(['1, Gabumon']);
+    expect(await countAgumon()).toBe('You have 1');
+    await look('Red');
+    await press(/^Remove one Agumon/);
+    await press(/^Box 1.*On top/);
+    expect(await look('Box 1')).toEqual(['1, Gabumon', '2, Agumon, alternate art 1']);
+  });
+
+  test('P5: counts a bought one, and the original on top of its box', async () => {
+    await start(box('Box 1', gabumon), scannedDeck('Red', agumon, patamon));
+    await pickOtherArt('Red');
+    await press(/^Box 1.*On top/);
+    await press(/^Add a card I bought/);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1', '1 of Patamon']);
+    expect(await look('Box 1')).toEqual(['1, Gabumon', '2, Agumon']);
+    expect(await countAgumon()).toBe('You have 2');
+  });
+
+  test('P6: misses one that you do not have, and the original if you gave it away', async () => {
+    await start(box('Box 1', agumon, gabumon), deck('Red', 1, agumon));
+    await pickOtherArt('Red');
+    await press(/^None/);
+    await press(/^I don’t have it yet/);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 unowned']);
+    expect(await look('Box 1')).toEqual(['1, Gabumon']);
+    expect(await countAgumon()).toBe('You have none');
+  });
+
+  test('P7: asks again until all copies have one', async () => {
+    await start(
+      box('Box 1', agumon, agumon, agumon, otherArt),
+      scannedDeck('Blue', otherArt),
+      deck('Red', 1, agumon, agumon, agumon),
+    );
+    await pickOtherArt('Red');
+    expect(screen.getByText(/BT1-010, 3 cards$/)).toBeOnTheScreen();
+    await press(/^Box 1.*On top/);
+    await press(/^Take from Box 1/);
+    expect(has(/^Take from Box 1/)).toBe(false);
+    expect(screen.getByText(/alternate art 1, 2 cards$/)).toBeOnTheScreen();
+    await press(/^Move from Blue/);
+    await press(/^Add a card I bought/);
+    expect(await look('Red')).toEqual(['3 of Agumon, alternate art 1']);
+    expect(await look('Blue')).toEqual(['1 of Agumon, alternate art 1, 1 to take from Box 1']);
+    expect(await look('Box 1')).toEqual(['1, Agumon', '2, Agumon', '3, Agumon']);
+    expect(await countAgumon()).toBe('You have 6');
+  });
+
+  test('P8: changes nothing if either question is canceled', async () => {
+    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon));
+    await pickOtherArt('Red');
+    await press('Cancel');
+    await pickOtherArt('Red');
+    await press(/^Box 1.*On top/);
+    await press('Cancel');
+    expect(await look('Red')).toEqual(['1 of Agumon']);
+    expect(await look('Box 1')).toEqual(['1, Agumon, alternate art 1']);
+  });
+
+  test('P9: does not ask about a copy without a card', async () => {
+    await start(box('Box 1', gabumon), deck('Red', 1, agumon));
+    await pickOtherArt('Red', /^Use this art for 1 copy/);
+    expect(screen.queryByText(/^What happened/)).toBeNull();
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 unowned']);
   });
 });
 

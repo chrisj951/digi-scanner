@@ -21,6 +21,7 @@ import { formatPrice } from '../components/formatPrice.ts';
 import { listFills } from '../components/listFills.ts';
 import { Notice } from '../components/Notice';
 import { PlaceRow } from '../components/PlaceRow';
+import { useArtExchange } from '../components/useArtExchange';
 import { showAlert } from '../platform/showAlert.ts';
 import { listArtPrices } from '../prices/listArtPrices.ts';
 import { usePrices } from '../prices/usePrices.ts';
@@ -45,13 +46,14 @@ type Params = {
 
 /**
  * Shows an image of one card and everything the card list knows about it. If it was opened from a
- * collection or deck, it can be swapped to another art there. In a deck that misses it, a card can
+ * collection or deck, it can be swapped to another art there. A deck asks where the cards go. In a deck that misses it, a card can
  * be put there from a collection or another deck, or as a new one.
  */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { number, collectionId, scanIds = '' } = useLocalSearchParams<Params>();
-  const { collections, change, fill } = useCollections();
+  const { collections, fill } = useCollections();
+  const { pickArt, picker } = useArtExchange();
   const collection = collections.find(({ id }) => id === collectionId);
   const openedIds = scanIds.split(',').map(Number);
   const opened = (collection?.scans ?? []).filter(({ id }) => openedIds.includes(id));
@@ -64,7 +66,11 @@ export function CardDetailsScreen() {
   const swapTo = (label: string, swapped: Scan[]) => ({
     label,
     onSwap: (art: number) =>
-      change(collectionId!, { type: 'artSwapped', scanIds: swapped.map(({ id }) => id), art }),
+      pickArt(
+        collection!,
+        swapped.map(({ id }) => id),
+        art,
+      ),
   });
   let swaps: ReturnType<typeof swapTo>[] = [];
   if (collection?.isDeck && scans.length > 0) {
@@ -152,6 +158,7 @@ export function CardDetailsScreen() {
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingBottom: insets.bottom + 20 }]}>
       {renderContent()}
+      {picker}
     </ScrollView>
   );
 }

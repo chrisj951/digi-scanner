@@ -64,11 +64,19 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 
 ## Picking another art for a card in a deck
 
-|     | In real life                            | In the app                    | Afterwards                                               |
-| --- | --------------------------------------- | ----------------------------- | -------------------------------------------------------- |
-| P1  | Exchange it for the one in the same box | Open it, **Use this art for** | The deck has that one, and the other is back in the box  |
-| P2  | Want an art that another deck has       | The same                      | That deck keeps its card. This one has it in another art |
-| P3  | Want an art that the box does not have  | The same                      | The card stays in the deck, as one in another art        |
+If a card lies in the deck for the copy, the app asks what happened to it. If it left the deck, the app also asks where the new one is from.
+
+|     | In real life                            | In the app                                                          | Afterwards                                                           |
+| --- | --------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| P1  | Exchange it for one in a box            | **Use this art**, pick the box for the original, then **Take from** | The original is on top of the picked box, and the deck has the other |
+| P2  | Exchange it for one in another deck     | The same, then **Move from** that deck                              | The other deck misses it                                             |
+| P3  | Want another art, but don't have it yet | **Still in the deck**                                               | No card moves. The deck has it in another art                        |
+| P4  | The app had the wrong art               | **It was this art all along**                                       | No card moves, and the card has the right art everywhere             |
+| P5  | Exchange it for one you bought          | Pick the box for the original, **Add a card I bought**              | You have one card more                                               |
+| P6  | Give it away before you have the other  | **None**, then **I don't have it yet**                              | The deck misses a card, and you have one less                        |
+| P7  | Exchange several copies                 | The same. It asks again for those without a source                  | Each box or deck gives as many as it has                             |
+| P8  | Change your mind                        | Cancel either question                                              | Nothing changed                                                      |
+| P9  | Pick an art for a copy without a card   | **Use this art**                                                    | Nothing is asked, and only the list of the deck changes              |
 
 ## On the camera screen
 
