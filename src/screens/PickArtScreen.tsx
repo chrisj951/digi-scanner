@@ -9,7 +9,7 @@ import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { findRefusal, readDeck } from '../collections/deck.ts';
-import { countOwned } from '../collections/ownership.ts';
+import { countOwned, type PlannedCard } from '../collections/ownership.ts';
 import { useDeckRules } from '../collections/useDeckRules.ts';
 import { ActionBar } from '../components/ActionBar';
 import { ArtPicker } from '../components/ArtPicker';
@@ -59,8 +59,8 @@ function CardAdder({ collection, catalog, card }: Props) {
   const [art, setArt] = useState(0);
   const picked: Card = art === 0 ? card : { ...card, art };
 
-  function addFrom(takenFromId?: string) {
-    const isAdded = change({ type: 'scanned', card: picked, plannedAt: Date.now(), takenFromId });
+  function addPlanned(planned: PlannedCard) {
+    const isAdded = change({ type: 'scanned', ...planned });
     // Past the search, which is done.
     if (isAdded) router.dismissTo(`/collection/${id}`);
   }
@@ -69,8 +69,8 @@ function CardAdder({ collection, catalog, card }: Props) {
     const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
     // Cards that the deck refuses are not taken from anywhere.
     if (isDeck && !findRefusal(readDeck(collection, findDetails), picked, findDetails)) {
-      pickSource(picked, addFrom);
-    } else addFrom();
+      pickSource(id, picked, addPlanned);
+    } else addPlanned({ card: picked });
   }
 
   return (

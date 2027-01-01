@@ -1450,12 +1450,43 @@ describe('a deck', () => {
       await press('Choose Agumon, BT1-010');
       expect(screen.getByText('4 owned, 4 in another deck (Red deck)')).toBeOnTheScreen();
       await press('Add to deck');
+      expect(screen.getByRole('header', { name: 'Agumon is in another deck' })).toBeOnTheScreen();
+      await press('Cancel');
+      expect(mockSave).not.toHaveBeenCalled();
+      await press('Add to deck');
+      await press(/^Add without moving/);
       expect(rows()).toEqual(['Show 1 of Agumon, BT1-010, 1 in another deck (Red deck)']);
       await screen.unmount();
 
       mockLoad.mockReturnValue(mockSave.mock.lastCall![0]);
       await open('/collection/Red');
       expect(rows()).toEqual(['Show 4 of Agumon, BT1-010']);
+    });
+
+    test('after moving a card from another deck', async () => {
+      mockShowDeckImages = false;
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', agumon, { ...agumon, art: 1 }),
+        planned('Red', 1, { ...agumon, art: 1 }, agumon),
+        planned('Blue', 2, gabumon),
+      ]);
+      await open('/collection/Blue/add/BT1-010');
+      await press('Add to deck');
+      await press(/^Move from Red deck.*2×/);
+      expect(rows()).toEqual([
+        'Show 1 of Agumon, BT1-010',
+        'Show 1 of Gabumon, BT1-029, 1 unowned',
+      ]);
+      const red = () =>
+        (mockSave.mock.lastCall![0] as Collection[])
+          .find(({ id }) => id === 'Red')!
+          .scans.map(({ card }) => card.art);
+      expect(red()).toEqual([1]);
+
+      await press('Add one Agumon, BT1-010');
+      await press(/^Move from Red deck.*1×/);
+      expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010, 1 owned in another art');
+      expect(red()).toEqual([]);
     });
 
     test('when adding a card that is free', async () => {

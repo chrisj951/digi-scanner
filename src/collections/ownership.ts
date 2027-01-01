@@ -210,6 +210,8 @@ export type OwnedCard = {
   scanId: number;
   /** With the art that is owned. */
   card: Card;
+  /** When it was added to the deck, unless it was scanned. */
+  plannedAt?: number;
   /** Where it is from, unless it was scanned into the deck. */
   takenFrom?: { collection: Collection; scan: Scan };
 };
@@ -231,7 +233,8 @@ export function findOwnedIn(
     const copy = held.find((other) => other.scan === scan);
     if (!copy) return [];
     const { takenFrom } = copy;
-    return [{ scanId: scan.id, card: (takenFrom ?? copy).scan.card, takenFrom }];
+    const { card } = (takenFrom ?? copy).scan;
+    return [{ scanId: scan.id, card, plannedAt: scan.plannedAt, takenFrom }];
   });
 }
 
@@ -267,6 +270,41 @@ export function takeOutOfDeck(
       kept,
     );
   });
+}
+
+/** How a card is added to a deck. */
+export type PlannedCard = { card: Card; plannedAt?: number; takenFromId?: string };
+
+/** Finds the other decks that have owned copies of a card. */
+export function findInOtherDecks(
+  collections: Collection[],
+  deckId: string,
+  cardNumber: string,
+): { deck: Collection; cards: OwnedCard[] }[] {
+  return collections
+    .filter(({ id, isDeck }) => isDeck && id !== deckId)
+    .map((deck) => ({
+      deck,
+      cards: findOwnedIn(
+        collections,
+        deck.id,
+        deck.scans.filter(({ card }) => card.number === cardNumber).map(({ id }) => id),
+      ),
+    }))
+    .filter(({ cards }) => cards.length > 0);
+}
+
+/**
+ * How to add an owned card to a deck that is moved there from another one, where it has to be
+ * removed. It must not go to another copy that waits for one, so it is added before those.
+ */
+export function planMove(
+  card: Card,
+  { card: ownedCard, plannedAt, takenFrom }: OwnedCard,
+): PlannedCard {
+  // It was scanned, so it is the card itself that lies in the deck.
+  if (!takenFrom) return { card: ownedCard };
+  return { card, plannedAt: plannedAt! - 1, takenFromId: takenFrom.collection.id };
 }
 
 /** Finds the collections that a card can be taken from, with the copies that are left there. */

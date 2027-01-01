@@ -126,8 +126,8 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               onOpen={() => onOpen(card, scanIds)}
               onLongPress={openMenu}
               onAdd={() =>
-                pickSource(card, (takenFromId) =>
-                  onChange({ type: 'scanned', card, plannedAt: Date.now(), takenFromId }),
+                pickSource(collection.id, card, (planned) =>
+                  onChange({ type: 'scanned', ...planned }),
                 )
               }
               onRemove={() => removeOne(entry)}

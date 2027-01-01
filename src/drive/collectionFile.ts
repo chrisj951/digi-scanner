@@ -76,7 +76,7 @@ export function readCollectionFile(content: string): Collection {
           ...((isCount(stars) || stars === 'SP') && { stars }),
           ...((isCount(art) || art === 0) && { art }),
         },
-        ...((isCount(plannedAt) || plannedAt === 0) && { plannedAt }),
+        ...(Number.isInteger(plannedAt) && { plannedAt }),
         ...(isText(takenFromId) && { takenFromId }),
       }),
     isDeckColor(file.deckColor) ? { ...empty, deckColor: file.deckColor } : empty,

@@ -32,7 +32,7 @@ test('keeps decks apart, without changing the files of other collections', () =>
 });
 
 test('keeps which cards of a deck were added by name, when, and where they are from', () => {
-  const plans = [{ plannedAt: 5, takenFromId: 'box' }, { plannedAt: 0 }, {}];
+  const plans = [{ plannedAt: 5, takenFromId: 'box' }, { plannedAt: 0 }, { plannedAt: -1 }, {}];
   const deck = plans.reduce(
     (deck, plan) => changeCollection(deck, { type: 'scanned', card: agumon, ...plan }),
     createCollection('deck', 'Deck', [], true),

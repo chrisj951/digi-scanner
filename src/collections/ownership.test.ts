@@ -4,8 +4,10 @@ import {
   arrangeCards,
   countOwned,
   findCopySources,
+  findInOtherDecks,
   findPlaces,
   findSpares,
+  planMove,
   searchOwned,
   takeOutOfDeck,
 } from './ownership';
@@ -183,6 +185,43 @@ describe('a card that is used in a deck', () => {
     expect(show(findPlaces(all, agumon.number))).toEqual(['Red: 1', 'Blue: 3']);
     expect(show(findPlaces(all, gabumon.number))).toEqual(['Box: 1']);
     expect(findPlaces(all, 'BT1-048')).toEqual([]);
+  });
+});
+
+describe('moving a card from another deck', () => {
+  const move = (collections: Collection[], card: Card) => {
+    const [{ deck, cards }] = findInOtherDecks(collections, 'Blue', card.number);
+    const planned = planMove(card, cards[0]);
+    return collections.map((collection) => {
+      if (collection.id === deck.id) {
+        return changeCollection(collection, { type: 'removed', scanId: cards[0].scanId });
+      }
+      return collection.id === 'Blue'
+        ? changeCollection(collection, { type: 'scanned', ...planned })
+        : collection;
+    });
+  };
+
+  test('gives it to that deck, and not to other copies that wait for one', () => {
+    const all = [box(agumon), planned('Red', 1, agumon, agumon), planned('Blue', 2)];
+    const [stack, red, blue] = move(all, otherArt);
+    expect(sourcesIn(blue, stack, red)).toEqual(['otherArt']);
+    expect(blue.scans[0]).toEqual({ id: 1, card: otherArt, plannedAt: 0, takenFromId: 'box' });
+    expect(sourcesIn(red, stack, blue)).toEqual(['Blue']);
+  });
+
+  test('moves a card that was scanned into a deck as it is', () => {
+    const [red, blue] = move([scanned('Red', otherArt), planned('Blue', 2)], agumon);
+    expect(red.scans).toEqual([]);
+    expect(blue.scans).toEqual([{ id: 1, card: otherArt }]);
+  });
+
+  test('is only possible from other decks that have an owned one', () => {
+    const all = [box(agumon), planned('Red', 1, agumon), planned('Green', 2, agumon)];
+    const names = (deckId: string) =>
+      findInOtherDecks(all, deckId, agumon.number).map(({ deck }) => deck.name);
+    expect(names('Green')).toEqual(['Red']);
+    expect(names('Red')).toEqual([]);
   });
 });
 
