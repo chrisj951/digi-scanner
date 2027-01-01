@@ -69,7 +69,7 @@ export type CollectionChange =
    */
   | { type: 'artRecognized'; card: Card; arts: number[] }
   /** Adds another copy of the last scanned card. */
-  | { type: 'copyAdded'; plannedAt?: number; takenFromId?: string }
+  | { type: 'copyAdded' }
   | { type: 'removed'; scanId: number }
   /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
   | { type: 'artSwapped'; scanIds: number[]; art: number }
@@ -185,7 +185,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
     }
     case 'copyAdded':
       return lastScanned
-        ? changeCollection(collection, { ...change, type: 'scanned', card: lastScanned })
+        ? changeCollection(collection, { type: 'scanned', card: lastScanned })
         : collection;
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };

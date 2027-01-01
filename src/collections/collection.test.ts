@@ -44,7 +44,7 @@ test('remembers when cards were added by name, but only in a deck', () => {
       [
         { type: 'scanned', card: agumon },
         { type: 'scanned', card: gabumon, plannedAt: 5 },
-        { type: 'copyAdded', plannedAt: 6 },
+        { type: 'scanned', card: gabumon, plannedAt: 6 },
         { type: 'copyAdded' },
       ] as const
     )

@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { artOf, artPhotoId, CARD_PHOTO_ASPECT_RATIO } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
@@ -8,25 +8,14 @@ import { TilePhoto } from './TilePhoto';
 
 type Props = {
   card: Card;
-  /** Left out if there is no card to pick an art for. */
-  onPick?: (art: number) => void;
+  onPick: (art: number) => void;
 };
 
-/**
- * Small images of all arts of a card, to pick one with a tap. The card's own art is always there,
- * so that finding the others doesn't move what is below them.
- */
+/** Images of all arts of a card, to pick one with a tap. */
 export function ArtPicker({ card, onPick }: Props) {
   const { arts, isLoading } = useCardArts(card);
   return (
-    <ScrollView
-      key={card.number} // Starts at the first art of each card.
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      style={[styles.picker, !onPick && styles.disabled]}
-      contentContainerStyle={styles.arts}
-    >
+    <View style={styles.arts}>
       {arts.map((art) => {
         const photoId = artPhotoId(card.number, art);
         const isSelected = art === artOf(card);
@@ -36,8 +25,7 @@ export function ArtPicker({ card, onPick }: Props) {
             accessibilityRole="button"
             accessibilityLabel={nameOfArt(art)}
             accessibilityState={{ selected: isSelected }}
-            disabled={!onPick}
-            onPress={onPick && (() => onPick(art))}
+            onPress={() => onPick(art)}
             style={[styles.art, isSelected && styles.selected]}
           >
             <View style={styles.photo}>
@@ -49,18 +37,16 @@ export function ArtPicker({ card, onPick }: Props) {
         );
       })}
       {isLoading && <Text style={styles.loading}>Loading other arts…</Text>}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  picker: { flexGrow: 0, flexShrink: 0 },
-  disabled: { opacity: 0.35 },
-  arts: { alignItems: 'center', gap: 4 },
+  arts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   art: { padding: 2, borderWidth: 2, borderColor: 'transparent', borderRadius: 8 },
   selected: { borderColor: '#ffb545' },
   photo: {
-    height: 92,
+    height: 200,
     aspectRatio: CARD_PHOTO_ASPECT_RATIO,
     justifyContent: 'center',
     borderRadius: 4,
