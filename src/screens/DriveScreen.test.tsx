@@ -190,6 +190,19 @@ describe('the differences of a collection', () => {
     expect(screen.getByText(message)).toBeOnTheScreen();
   });
 
+  test.each([
+    ['added in another way', {}],
+    ['from another collection', { plannedAt: 0, takenFromId: 'box2' }],
+  ])('says when cards of a deck were %s', async (_, plan) => {
+    const deck = { ...box1, isDeck: true };
+    mockLoad.mockReturnValue([changeCollection(deck, { type: 'cardsMovedOut', toId: 'box3' })]);
+    const scans = deck.scans.map((scan) => ({ ...scan, ...plan }));
+    jest.mocked(loadFromDrive).mockResolvedValue({ ...deck, scans });
+    await show();
+    expect(screen.getByText(/the cards of the deck are from other collections/)).toBeOnTheScreen();
+    expect(screen.getByText('The cards are the same, in the same order.')).toBeOnTheScreen();
+  });
+
   test('says what is happening, and when it fails', async () => {
     let fail!: (error: Error) => void;
     jest.mocked(loadFromDrive).mockReturnValue(new Promise((_, reject) => (fail = reject)));

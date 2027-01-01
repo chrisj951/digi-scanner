@@ -7,6 +7,7 @@ import type { Collection, CollectionChange } from '../collections/collection.ts'
 import { CardTile, useTileColumns } from './CardTile';
 import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
+import { describeDeck } from './formatOwnership.ts';
 import { ScanRow } from './ScanRow';
 
 type Props = {
@@ -17,6 +18,8 @@ type Props = {
   /** Shows the top of the stack first. */
   isInverted: boolean;
   onOpen: (card: Card, scanIds: number[]) => void;
+  /** The name of the deck each card is in, by its scan. Such cards can't be changed here. */
+  deckNames?: Map<number, string>;
   onChange: (change: CollectionChange) => void;
 };
 
@@ -30,6 +33,7 @@ export function StackList({
   showImages,
   isInverted,
   onOpen,
+  deckNames,
   onChange,
 }: Props) {
   const columns = useTileColumns();
@@ -50,29 +54,37 @@ export function StackList({
           <View style={styles.header}>
             {header}
             <Text style={styles.headerText}>
-              {isInverted ? 'Top of the stack first' : 'Bottom of the stack first'}
+              {deckNames
+                ? 'Your cards that are in decks. Remove one from its deck to put it in a collection.'
+                : isInverted
+                  ? 'Top of the stack first'
+                  : 'Bottom of the stack first'}
             </Text>
           </View>
         }
         renderItem={({ item: { id, card }, index }) => {
           const position = isInverted ? scans.length - index : index + 1;
+          const deckName = deckNames?.get(id);
+          const note = deckName && describeDeck(deckName);
           const openMenu = (anchor: Point) => setMenu({ scanId: id, position, anchor });
           return showImages ? (
             <CardTile
               card={card}
               caption={String(position)}
-              accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}`}
+              note={note}
+              accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}${note ? `, ${note}` : ''}`}
               columns={columns}
               onOpen={() => onOpen(card, [id])}
-              onLongPress={openMenu}
+              onLongPress={deckNames ? undefined : openMenu}
             />
           ) : (
             <ScanRow
               position={position}
               card={card}
+              note={note}
               onOpen={() => onOpen(card, [id])}
-              onLongPress={openMenu}
-              onRemove={() => remove(id)}
+              onLongPress={deckNames ? undefined : openMenu}
+              onRemove={deckNames ? undefined : () => remove(id)}
             />
           );
         }}

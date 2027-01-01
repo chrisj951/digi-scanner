@@ -63,7 +63,6 @@ test.each([false, true])('is the picked card until that is removed (deck: %s)', 
     scanId: 2,
   });
   expect(find(picked)).toBe('rookie');
-  expect(find(changeCollection(picked, { type: 'converted', isDeck: !isDeck }))).toBe('rookie');
   expect(find(changeCollection(picked, { type: 'removed', scanId: 2 }))).toBe('mega');
 });
 

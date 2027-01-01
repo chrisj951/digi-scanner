@@ -12,6 +12,8 @@ type Props = {
   count: number;
   /** Why the card is not allowed like this, or null if it is. */
   problem: string | null;
+  /** Which copies are not simply owned, one line for each reason. */
+  notes: string[];
   canAdd: boolean;
   onOpen: () => void;
   /** Receives where the row was pressed, to open a menu there. */
@@ -25,6 +27,7 @@ export function DeckRow({
   card,
   count,
   problem,
+  notes,
   canAdd,
   onOpen,
   onLongPress,
@@ -38,14 +41,20 @@ export function DeckRow({
       <Text style={[styles.count, problem && styles.wrongText]}>{count}×</Text>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Show ${count} of ${name}, ${number}${problem ? `, ${problem}` : ''}`}
+        accessibilityLabel={`Show ${count} of ${name}, ${[number, problem, ...notes].filter(Boolean).join(', ')}`}
         onPress={onOpen}
         onLongPress={({ nativeEvent }) =>
           onLongPress({ x: nativeEvent.pageX, y: nativeEvent.pageY })
         }
         style={styles.details}
       >
-        <CardSummary card={card} number={number} problem={problem} isNarrow />
+        <CardSummary
+          card={card}
+          number={number}
+          problem={problem}
+          note={notes.join('\n')}
+          isNarrow
+        />
       </TouchableOpacity>
       <StepButton symbol="−" label={`Remove one ${name}, ${number}`} onPress={onRemove} />
       <StepButton

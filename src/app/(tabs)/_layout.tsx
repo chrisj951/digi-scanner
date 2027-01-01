@@ -3,9 +3,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabIcon } from '../../components/TabIcon';
 import { useLastTab } from '../../components/useLastTab.ts';
+import type { Tab } from '../../collections/viewSettings.ts';
 import { isWindowsApp } from '../../platform/isWindowsApp.ts';
 
-/** Collections are the default, although their tab is the second one. `useLastTab` can open Cards. */
+/** Collections are the default, although their tab is the second one. `useLastTab` can open others. */
 export const unstable_settings = { anchor: 'index' };
 
 export default function TabsLayout() {
@@ -15,7 +16,7 @@ export default function TabsLayout() {
     <Tabs
       backBehavior="initialRoute"
       screenListeners={({ route }) => ({
-        focus: () => handleTabShown(route.name === 'cards' ? 'cards' : 'index'),
+        focus: () => handleTabShown(route.name as Tab),
       })}
       screenOptions={{
         headerStyle: { backgroundColor: '#10141c' },
@@ -49,6 +50,13 @@ export default function TabsLayout() {
           title: 'Collections',
           tabBarLabel: 'Collection',
           tabBarIcon: ({ color }) => <TabIcon shape="stack" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="decks"
+        options={{
+          title: 'Decks',
+          tabBarIcon: ({ color }) => <TabIcon shape="deck" color={color} />,
         }}
       />
     </Tabs>

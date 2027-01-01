@@ -47,6 +47,12 @@ export function DiffScreen() {
   const isRenamed = local.name !== onDrive.name;
   const isConverted = Boolean(local.isDeck) !== Boolean(onDrive.isDeck);
   const isRecolored = local.isDeck && onDrive.isDeck && local.deckColor !== onDrive.deckColor;
+  const isPlannedOtherwise =
+    differences.length === 0 &&
+    local.scans.some(({ plannedAt, takenFromId }, index) => {
+      const other = onDrive.scans[index];
+      return plannedAt !== other.plannedAt || takenFromId !== other.takenFromId;
+    });
   return (
     <FlatList
       data={differences}
@@ -67,6 +73,12 @@ export function DiffScreen() {
               {onDrive.deckColor ? nameDeckColor(onDrive.deckColor) : 'automatic'}
             </Text>
           )}
+          {isPlannedOtherwise && (
+            <Text style={styles.text}>
+              On Drive, the cards of the deck are from other collections, or were added in another
+              way.
+            </Text>
+          )}
           {differences.length > 0 && (
             <>
               <Text style={styles.phone}>+ Only on this phone: {formatCards(onPhoneOnly)}</Text>
@@ -82,7 +94,7 @@ export function DiffScreen() {
       }
       ListEmptyComponent={
         <Text style={styles.text}>
-          {isRenamed || isConverted || isRecolored
+          {isRenamed || isConverted || isRecolored || isPlannedOtherwise
             ? 'The cards are the same, in the same order.'
             : 'There are no differences.'}
         </Text>

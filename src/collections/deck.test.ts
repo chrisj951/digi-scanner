@@ -175,7 +175,7 @@ describe('changing a deck', () => {
 
   test('allows other changes to a deck that already breaks the rules', () => {
     const five = copies(agumon, 5);
-    expect(apply(five, { type: 'copyRemoved' }).numbers).toHaveLength(4);
+    expect(apply(five, { type: 'removed', scanId: 5 }).numbers).toHaveLength(4);
     expect(apply(five, scanned(gabumon)).numbers).toHaveLength(6);
   });
 

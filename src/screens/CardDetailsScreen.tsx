@@ -11,7 +11,7 @@ import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { findPlaces } from '../collections/searchCollections.ts';
+import { countOwned, findPlaces } from '../collections/ownership.ts';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber, fullNameOfArt } from '../components/formatCardNumber.ts';
@@ -160,11 +160,11 @@ function MarketPrices({ cardNumber }: { cardNumber: string }) {
   );
 }
 
-/** How many copies are owned, where they are, and which arts they have. */
+/** How many copies are owned, and which collections and decks have the card in which arts. */
 function OwnedCopies({ cardNumber }: { cardNumber: string }) {
   const { collections } = useCollections();
   const places = findPlaces(collections, cardNumber);
-  const total = places.reduce((sum, { count }) => sum + count, 0);
+  const total = countOwned(collections, cardNumber).count;
   return (
     <View style={styles.owned}>
       <Text accessibilityRole="header" style={styles.title}>

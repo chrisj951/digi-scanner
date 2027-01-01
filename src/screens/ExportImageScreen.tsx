@@ -19,9 +19,9 @@ import { isWindowsApp } from '../platform/isWindowsApp.ts';
 /** Makes an image of a collection or deck, which looks like the images of a deck. */
 export function ExportImageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections } = useCollections();
+  const { findShown } = useCollections();
   const catalogState = useCardCatalog();
-  const collection = collections.find((other) => other.id === id);
+  const collection = findShown(id);
   if (!collection) return <MissingCollection />;
   if (catalogState.status === 'ready') {
     return <ImagePreview collection={collection} catalog={catalogState.catalog} />;

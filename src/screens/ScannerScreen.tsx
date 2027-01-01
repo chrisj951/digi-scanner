@@ -7,10 +7,12 @@ import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import {
   countLastScanned,
+  findLastCopy,
   type Collection,
   type CollectionChange,
 } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import { useStackInHand } from '../collections/useStackInHand.ts';
 import { useDeckRules } from '../collections/useDeckRules.ts';
 import { useRecordScans } from '../collections/useRecordScans.ts';
 import { BottomBar } from '../components/BottomBar';
@@ -38,7 +40,8 @@ export function ScannerScreen() {
 type Props = { collection: Collection; onChange: (change: CollectionChange) => void };
 
 /** Adds the cards that the camera sees to a deck or to the top of a stack. */
-function CollectionScanner({ collection, onChange }: Props) {
+function CollectionScanner({ collection: saved, onChange }: Props) {
+  const collection = useStackInHand(saved);
   // Nobody touches the phone while placing cards, so it would lock itself.
   useKeepAwake('scanning');
 
@@ -50,7 +53,8 @@ function CollectionScanner({ collection, onChange }: Props) {
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
   const feedback = useScanFeedback(scanCount);
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
-  useRecordScans({ card, scanCount }, collection.scans.at(-1)?.card ?? null, change);
+  const topCard = collection.scans.at(-1)?.card ?? null;
+  useRecordScans({ card, scanCount }, topCard, change);
 
   const starReader = useAreaReader(starMark, catalog, { card, scanCount }, (scanned, stars) =>
     change({ type: 'starsCounted', card: scanned, stars }),
@@ -59,7 +63,7 @@ function CollectionScanner({ collection, onChange }: Props) {
     change({ type: 'artRecognized', card: scanned, arts }),
   );
 
-  const start = useRef(() => change({ type: 'scanningStarted' }));
+  const start = useRef(() => change({ type: 'scanningStarted', topCard }));
   useEffect(() => void start.current(), []);
 
   useEffect(() => {
@@ -73,7 +77,7 @@ function CollectionScanner({ collection, onChange }: Props) {
         card={collection.lastScanned}
         count={countLastScanned(collection)}
         onAdd={() => change({ type: 'copyAdded' })}
-        onRemove={() => change({ type: 'copyRemoved' })}
+        onRemove={() => change({ type: 'removed', scanId: findLastCopy(collection)!.id })}
       />
     );
   }

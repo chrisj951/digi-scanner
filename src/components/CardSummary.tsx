@@ -14,10 +14,12 @@ type Props = {
   isNarrow?: boolean;
   /** Why the card is not allowed like this, or null if it is. */
   problem?: string | null;
+  /** More about the card, such as whether it is owned. */
+  note?: string;
 };
 
 /** What every list shows of a card: a small image, its name and its number. */
-export function CardSummary({ card, number, nameLines, isNarrow, problem = null }: Props) {
+export function CardSummary({ card, number, nameLines, isNarrow, problem = null, note }: Props) {
   return (
     <View style={styles.summary}>
       <CardThumbnail card={card} />
@@ -30,6 +32,7 @@ export function CardSummary({ card, number, nameLines, isNarrow, problem = null 
         </Text>
         <Text style={[styles.number, problem && styles.wrongText]}>{number}</Text>
         {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}
+        {!!note && <Text style={styles.note}>{note}</Text>}
       </View>
     </View>
   );
@@ -42,5 +45,6 @@ const styles = StyleSheet.create({
   narrowName: { fontSize: 16 },
   number: { color: '#ffb545', fontSize: 15, marginTop: 2 },
   problem: { fontSize: 15, marginTop: 2 },
+  note: { color: '#8ec5ff', fontSize: 15, marginTop: 2 },
   wrongText: { color: '#ff9a8a' },
 });

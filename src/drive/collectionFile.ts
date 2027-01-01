@@ -2,12 +2,15 @@ import type { Card } from '../cards/types.ts';
 import { changeCollection, createCollection, type Collection } from '../collections/collection.ts';
 import { isDeckColor, type DeckColor } from '../collections/deckColors.ts';
 
+/** Cards that were added to a deck by name have the time of that, and where they were taken from. Left out for others. */
+type FileCard = Card & { plannedAt?: number; takenFromId?: string };
+
 /** What a collection looks like as a file, with its cards from the bottom of the stack up. */
 type CollectionFile = {
   version: 1;
   id: string;
   name: string;
-  cards: Card[];
+  cards: FileCard[];
   /** Left out unless it is a deck, so that files from before there were decks stay the same. */
   isDeck?: true;
   /** Left out unless one was picked. */
@@ -28,12 +31,14 @@ export function writeCollectionFile({
   primaryScanId,
 }: Collection): string {
   // Always written the same way, so that equal collections have equal files.
-  const cards = scans.map(({ card: { number, name, stars, art } }) => ({
+  const cards = scans.map(({ card: { number, name, stars, art }, plannedAt, takenFromId }) => ({
     number,
     name,
     // Left out without any, so that files from before stars were read stay the same.
     ...(stars && { stars }),
     ...(art !== undefined && { art }),
+    ...(plannedAt !== undefined && { plannedAt }),
+    ...(takenFromId && { takenFromId }),
   }));
   const primaryPosition = scans.findIndex((scan) => scan.id === primaryScanId) + 1;
   const file: CollectionFile = {
@@ -62,7 +67,7 @@ export function readCollectionFile(content: string): Collection {
   }
   const empty = createCollection(file.id!, file.name!, [], file.isDeck);
   const collection = file.cards.reduce(
-    (collection, { number, name, stars, art }) =>
+    (collection, { number, name, stars, art, plannedAt, takenFromId }) =>
       changeCollection(collection, {
         type: 'scanned',
         card: {
@@ -71,6 +76,8 @@ export function readCollectionFile(content: string): Collection {
           ...((isCount(stars) || stars === 'SP') && { stars }),
           ...((isCount(art) || art === 0) && { art }),
         },
+        ...((isCount(plannedAt) || plannedAt === 0) && { plannedAt }),
+        ...(isText(takenFromId) && { takenFromId }),
       }),
     isDeckColor(file.deckColor) ? { ...empty, deckColor: file.deckColor } : empty,
   );

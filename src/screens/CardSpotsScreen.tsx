@@ -10,8 +10,8 @@ import { MissingCollection } from '../components/MissingCollection';
 /** Lists where one card lies in a collection. */
 export function CardSpotsScreen() {
   const { id, number } = useLocalSearchParams<{ id: string; number: string }>();
-  const { collections } = useCollections();
-  const collection = collections.find((other) => other.id === id);
+  const { findShown } = useCollections();
+  const collection = findShown(id);
   if (!collection) return <MissingCollection />;
 
   const { name, scans } = collection;

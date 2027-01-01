@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -32,9 +32,10 @@ export function ImportScreen() {
   );
 }
 
-/** Creates a collection from a list that was copied elsewhere. */
+/** Creates a collection, or a deck with `?kind=deck`, from a list that was copied elsewhere. */
 function CardImporter({ catalog }: { catalog: CardCatalog }) {
   const router = useRouter();
+  const isDeck = useLocalSearchParams<{ kind?: string }>().kind === 'deck';
   const { collections, create } = useCollections();
   const [pasted, setPasted] = useState<CardImport | null>(null);
   const [failed, setFailed] = useState(false);
@@ -52,10 +53,13 @@ function CardImporter({ catalog }: { catalog: CardCatalog }) {
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: isDeck ? 'Import deck' : 'Import collection' }} />
       <View style={styles.screen}>
         <Text style={styles.text}>
-          Copy a card list from TCGplayer or digimoncard.io, then paste it here. It becomes a new
-          collection in the order of the list, with the first card at the bottom of the stack.
+          Copy a card list from TCGplayer or digimoncard.io, then paste it here.{' '}
+          {isDeck
+            ? 'It becomes a new deck, which uses the cards in your collections. Those you don’t have are marked as unowned.'
+            : 'It becomes a new collection in the order of the list, with the first card at the bottom of the stack.'}
         </Text>
         <Button label="Paste card list" onPress={() => void paste()} />
         {failed && <Text style={styles.error}>Could not read what you copied.</Text>}
@@ -64,9 +68,10 @@ function CardImporter({ catalog }: { catalog: CardCatalog }) {
       {pasted && pasted.cards.length > 0 && (
         <CollectionNameForm
           takenNames={collections.map(({ name }) => name)}
+          isDeck={isDeck}
           submitLabel={`Import ${formatCards(pasted.cards.length)}`}
           onSubmit={(name) =>
-            router.replace(`/collection/${create(name, { cards: pasted.cards })}`)
+            router.replace(`/collection/${create(name, { cards: pasted.cards, isDeck })}`)
           }
         />
       )}

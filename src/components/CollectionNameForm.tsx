@@ -9,15 +9,17 @@ type Props = {
   initialName?: string;
   /** Names of the other collections, which can't be used again. */
   takenNames: string[];
+  isDeck?: boolean;
   submitLabel: string;
   onSubmit: (name: string) => void;
-  /** More settings, between the name and the button. */
+  /** More about it, between the name and the button. */
   children?: ReactNode;
 };
 
 export function CollectionNameForm({
   initialName = '',
   takenNames,
+  isDeck = false,
   submitLabel,
   onSubmit,
   children,
@@ -36,8 +38,8 @@ export function CollectionNameForm({
   return (
     <View style={styles.form}>
       <TextField
-        accessibilityLabel="Collection name"
-        placeholder="Name, for example Box 1"
+        accessibilityLabel={isDeck ? 'Deck name' : 'Collection name'}
+        placeholder={`Name, for example ${isDeck ? 'Red Hybrid' : 'Box 1'}`}
         value={text}
         onChangeText={setText}
         onClear={() => setText('')}
@@ -45,7 +47,9 @@ export function CollectionNameForm({
         autoFocus
         maxLength={60}
       />
-      {isTaken && <Text style={styles.error}>You already have a collection with this name.</Text>}
+      {isTaken && (
+        <Text style={styles.error}>You already have a collection or deck with this name.</Text>
+      )}
       {isCardList && (
         <Text style={styles.error}>This is a card list. Please enter a name instead.</Text>
       )}

@@ -25,11 +25,23 @@ test('writes equal collections the same way', () => {
 });
 
 test('keeps decks apart, without changing the files of other collections', () => {
-  const deck = changeCollection(box, { type: 'converted', isDeck: true });
+  const deck = { ...box, isDeck: true };
   expect(readCollectionFile(writeCollectionFile(deck))).toEqual(deck);
-  const restored = changeCollection(deck, { type: 'converted', isDeck: false });
-  expect(writeCollectionFile(restored)).toBe(writeCollectionFile(box));
+  expect(writeCollectionFile({ ...box, isDeck: false })).toBe(writeCollectionFile(box));
   expect(file).not.toHaveProperty('isDeck');
+});
+
+test('keeps which cards of a deck were added by name, when, and where they are from', () => {
+  const plans = [{ plannedAt: 5, takenFromId: 'box' }, { plannedAt: 0 }, {}];
+  const deck = plans.reduce(
+    (deck, plan) => changeCollection(deck, { type: 'scanned', card: agumon, ...plan }),
+    createCollection('deck', 'Deck', [], true),
+  );
+  const written = JSON.parse(writeCollectionFile(deck));
+  expect(written.cards).toEqual(plans.map((plan) => ({ ...agumon, ...plan })));
+  expect(readCollectionFile(JSON.stringify(written))).toEqual(deck);
+  const edited = { ...written, cards: [{ ...agumon, plannedAt: 'now', takenFromId: 5 }] };
+  expect(readCollectionFile(JSON.stringify(edited)).scans).toEqual([{ id: 1, card: agumon }]);
 });
 
 test('keeps the color of a deck box, without changing the files of other collections', () => {

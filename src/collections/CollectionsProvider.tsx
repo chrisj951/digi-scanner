@@ -21,24 +21,47 @@ import {
   type CollectionChange,
 } from './collection.ts';
 import { loadCollections, saveCollections } from './collectionStore.ts';
+import {
+  arrangeCards,
+  IN_DECKS_ID,
+  takeOutOfDeck,
+  type Arrangement,
+  type Destination,
+} from './ownership.ts';
 import { sortCollections } from './sortCollections.ts';
 
-type NewCollection = { cards?: Card[]; isDeck?: boolean };
+/** The cards of a new deck were not scanned into it, so they are not more owned cards. */
+type NewCollection = {
+  cards?: Card[];
+  isDeck?: boolean;
+  /** The collection that the cards of a new deck are taken from. */
+  takenFromId?: string;
+};
 
 type Action =
-  | { type: 'created'; id: string; name: string; options: NewCollection }
+  | { type: 'created'; id: string; name: string; options: NewCollection; now: number }
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
+  | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
-  /** Sorted by name. */
+  /** As they are saved, sorted by name. Collections also have their cards that are in decks. */
   collections: Collection[];
-  /** Creates a collection, empty unless cards are given, and returns its id. */
+  /** Where the cards are now, which is what to show. */
+  arrangement: Arrangement;
+  /** Finds a collection or deck to show by its id, including the one of cards in decks. */
+  findShown: (id: string) => Collection | undefined;
+  /**
+   * Creates a collection, empty unless cards are given, and returns its id. Gets a number behind
+   * its name if that is taken.
+   */
   create: (name: string, options: NewCollection) => string;
   /** Adds a collection from elsewhere, or replaces the one with the same id. */
   load: (collection: Collection) => void;
   remove: (id: string) => void;
+  /** Removes cards from a deck and puts the owned ones somewhere else. */
+  takeOut: (deckId: string, scanIds: number[], destination: Destination) => void;
   change: (id: string, change: CollectionChange) => void;
 };
 
@@ -47,11 +70,21 @@ const CollectionsContext = createContext<Collections | null>(null);
 function reducer(collections: Collection[], action: Action): Collection[] {
   switch (action.type) {
     case 'created': {
-      const { cards, isDeck } = action.options;
-      return [...collections, createCollection(action.id, action.name, cards, isDeck)];
+      const { cards, isDeck, takenFromId } = action.options;
+      const created = createCollection(
+        action.id,
+        action.name,
+        cards,
+        isDeck,
+        action.now,
+        takenFromId,
+      );
+      return putCollection(collections, created);
     }
     case 'loaded':
       return putCollection(collections, action.collection);
+    case 'takenOut':
+      return takeOutOfDeck(collections, action.id, action.scanIds, action.destination);
     case 'deleted':
       return collections.filter(({ id }) => id !== action.id);
     case 'changed':
@@ -98,15 +131,23 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
   }, [collections]);
 
   const sorted = useMemo(() => sortCollections(collections), [collections]);
+  const arrangement = useMemo(() => arrangeCards(sorted), [sorted]);
   const value: Collections = {
     collections: sorted,
+    arrangement,
+    findShown: (id) =>
+      id === IN_DECKS_ID
+        ? (arrangement.inDecks ?? undefined)
+        : arrangement.stacks.find((stack) => stack.id === id),
     create: (name, options) => {
-      const id = Date.now().toString(36);
-      dispatch({ type: 'created', id, name, options });
+      const now = Date.now();
+      const id = now.toString(36);
+      dispatch({ type: 'created', id, name, options, now });
       return id;
     },
     load: (collection) => dispatch({ type: 'loaded', collection }),
     remove: (id) => dispatch({ type: 'deleted', id }),
+    takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
     change: (id, change) => dispatch({ type: 'changed', id, change }),
   };
   return <CollectionsContext value={value}>{children}</CollectionsContext>;

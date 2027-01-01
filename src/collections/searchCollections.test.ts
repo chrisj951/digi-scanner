@@ -1,6 +1,6 @@
 import type { Card } from '../cards/types';
 import { changeCollection, createCollection } from './collection';
-import { countArts, findPlaces, searchCollections } from './searchCollections';
+import { countArts, searchCollections } from './searchCollections';
 
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const otherAgumon = { number: 'ST1-03', name: 'Agumon' };
@@ -19,7 +19,7 @@ const collections = [
 const search = (query: string) =>
   searchCollections(collections, query).map(({ card, places }) => [
     card.number,
-    places.map(({ collection, count }) => `${collection.name}: ${count}`),
+    places.map(({ collection, scans }) => `${collection.name}: ${scans.length}`),
   ]);
 
 test('finds cards by name, with a count for each collection', () => {
@@ -53,20 +53,9 @@ test.each(['', '  ', '-', 'patamon'])('finds nothing for "%s"', (query) => {
 });
 
 test('counts the copies of each art of a card', () => {
-  const box = collectionOf('Box', { ...agumon, stars: 1 }, agumon, gabumon, { ...agumon, art: 1 });
-  expect(countArts(box, agumon.number)).toEqual([
+  const box = collectionOf('Box', { ...agumon, stars: 1 }, agumon, { ...agumon, art: 1 });
+  expect(countArts(box.scans)).toEqual([
     { art: 0, count: 1 },
     { art: 1, count: 2 },
   ]);
-});
-
-test('finds the places of one card in any art', () => {
-  const box3 = collectionOf('Box 3', { ...agumon, art: 1 }, gabumon, agumon);
-  const places = findPlaces([...collections, box3], agumon.number);
-  expect(places.map(({ collection, count }) => [collection.name, count])).toEqual([
-    ['Box 1', 2],
-    ['Box 2', 1],
-    ['Box 3', 2],
-  ]);
-  expect(findPlaces(collections, 'BT1-048')).toEqual([]);
 });

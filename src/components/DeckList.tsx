@@ -6,6 +6,7 @@ import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
+import { useCollections } from '../collections/CollectionsProvider';
 import { RESTRICTIONS_DATE } from '../collections/copyLimits.ts';
 import {
   DECK_SIZE,
@@ -16,12 +17,16 @@ import {
   type Deck,
   type DeckEntry,
 } from '../collections/deck.ts';
+import { findCopySources, type CopySource } from '../collections/ownership.ts';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
 import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { formatCards } from './formatCount.ts';
+import { describeSources } from './formatOwnership.ts';
 import { Notice } from './Notice';
+import { useDestinationPicker } from './useDestinationPicker';
+import { useSourcePicker } from './useSourcePicker';
 
 type Props = {
   collection: Collection;
@@ -51,10 +56,29 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
     };
   }, [scans, catalog]);
 
+  const { collections, takeOut } = useCollections();
+  const { askDestination, picker: destinationPicker } = useDestinationPicker();
+  const { pickSource, picker } = useSourcePicker();
+  const sources = useMemo(
+    () => findCopySources(collections, collection),
+    [collections, collection],
+  );
+
+  function removeOne({ scanIds }: DeckEntry) {
+    const isMissing = (scanId: number) =>
+      ['unowned', 'otherDeck'].includes(sources.get(scanId)!.from);
+    // Copies without a card go first, as there is nothing to put away.
+    const scanId = scanIds.findLast(isMissing) ?? scanIds.at(-1)!;
+    const isAsked = askDestination({
+      deckId: collection.id,
+      scanIds: [scanId],
+      onPick: (destination) => takeOut(collection.id, [scanId], destination),
+    });
+    if (!isAsked) onChange({ type: 'removed', scanId });
+  }
+
   /** The card that was long pressed. */
   const [menu, setMenu] = useState<{ entry: DeckEntry; anchor: Point } | null>(null);
-  const removeOne = ({ scanIds }: DeckEntry) =>
-    onChange({ type: 'removed', scanId: scanIds.at(-1)! });
 
   return (
     <>
@@ -67,7 +91,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         ListHeaderComponent={
           <View style={styles.header}>
             {header}
-            {deck && <DeckSummary deck={deck} />}
+            {deck && <DeckSummary deck={deck} sources={[...sources.values()]} />}
             {catalogState.status === 'loading' && <Notice message="Loading card list…" />}
             {catalogState.status === 'error' && (
               <Notice
@@ -79,14 +103,16 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         }
         renderItem={({ item: entry }) => {
           const { card, count, scanIds, problem } = entry;
+          const notes = describeSources(scanIds.map((scanId) => sources.get(scanId)!));
           const openMenu = (anchor: Point) => setMenu({ entry, anchor });
           return showImages ? (
             <CardTile
               card={card}
               caption={`${count}×`}
-              accessibilityLabel={`Show ${count} of ${toTcgplayerName(card)}, ${formatCardNumber(card)}${problem ? `, ${problem}` : ''}`}
+              accessibilityLabel={`Show ${count} of ${toTcgplayerName(card)}, ${[formatCardNumber(card), problem, ...notes].filter(Boolean).join(', ')}`}
               columns={columns}
               problem={problem}
+              note={notes.join('\n')}
               onOpen={() => onOpen(card, scanIds)}
               onLongPress={openMenu}
             />
@@ -95,15 +121,22 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               card={card}
               count={count}
               problem={problem}
+              notes={notes}
               canAdd={!refusals!.get(card.number)}
               onOpen={() => onOpen(card, scanIds)}
               onLongPress={openMenu}
-              onAdd={() => onChange({ type: 'scanned', card })}
+              onAdd={() =>
+                pickSource(card, (takenFromId) =>
+                  onChange({ type: 'scanned', card, plannedAt: Date.now(), takenFromId }),
+                )
+              }
               onRemove={() => removeOne(entry)}
             />
           );
         }}
       />
+      {picker}
+      {destinationPicker}
       {menu && (
         <FlyoutMenu
           isOpen
@@ -123,7 +156,9 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
   );
 }
 
-function DeckSummary({ deck }: { deck: Deck }) {
+function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
+  const inOtherDecks = sources.filter(({ from }) => from === 'otherDeck').length;
+  const unowned = sources.filter(({ from }) => from === 'unowned').length;
   const { entries, mainCount, digiEggCount, unknownCount } = deck;
   return (
     <View style={styles.summary}>
@@ -133,6 +168,13 @@ function DeckSummary({ deck }: { deck: Deck }) {
       <Text style={[styles.text, digiEggCount > MAX_DIGI_EGGS && styles.wrong]}>
         Digi-Eggs: {digiEggCount} of at most {MAX_DIGI_EGGS}
       </Text>
+      <Text style={styles.text}>
+        Owned: {sources.length - inOtherDecks - unowned} of {formatCards(sources.length)}
+      </Text>
+      {inOtherDecks > 0 && (
+        <Text style={styles.text}>In other decks: {formatCards(inOtherDecks)}</Text>
+      )}
+      {unowned > 0 && <Text style={styles.text}>Unowned: {formatCards(unowned)}</Text>}
       {entries.some(({ problem }) => problem) && (
         <Text style={[styles.text, styles.wrong]}>The cards in red are not allowed like this.</Text>
       )}

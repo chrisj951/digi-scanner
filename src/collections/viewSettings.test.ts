@@ -63,6 +63,8 @@ test('remembers the last tab, separately from the other choice', () => {
   expect(loadLastTab()).toBe('cards');
   saveShowCollectionImages(false);
   expect(loadLastTab()).toBe('cards');
+  saveLastTab('decks');
+  expect(loadLastTab()).toBe('decks');
   saveLastTab('index');
   expect(loadLastTab()).toBe('index');
 });

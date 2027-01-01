@@ -1,7 +1,7 @@
 import { documentFile } from '../platform/documentFile.ts';
 
 /** The routes of the tabs. */
-export type Tab = 'index' | 'cards';
+export type Tab = 'index' | 'decks' | 'cards';
 
 type ViewSettings = {
   showCollectionImages: boolean;
@@ -22,7 +22,7 @@ function loadSettings(): ViewSettings {
         showCollectionImages: saved.showCollectionImages === true,
         showDeckImages: saved.showDeckImages !== false,
         showPictures: saved.showPictures !== false,
-        tab: saved.tab === 'cards' ? 'cards' : 'index',
+        tab: saved.tab === 'cards' || saved.tab === 'decks' ? saved.tab : 'index',
       };
     }
   } catch (error) {

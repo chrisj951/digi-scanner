@@ -8,6 +8,7 @@ import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Collection } from '../collections/collection.ts';
 import { findPrimaryCard } from '../collections/primaryCard.ts';
+import { IN_DECKS_ID, searchOwned } from '../collections/ownership.ts';
 import { searchCollections } from '../collections/searchCollections.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { loadShowPictures } from '../collections/viewSettings.ts';
@@ -42,10 +43,32 @@ function usePreparedCardsTab() {
   }, [catalog]);
 }
 
-/** Lists all collections, or while searching, which of them contain a card. */
+/** Lists all collections, whose cards are the owned ones. */
 export function CollectionsScreen() {
-  const router = useRouter();
   usePreparedCardsTab();
+  return <CollectionBrowser isDecks={false} />;
+}
+
+/** Lists all decks, which may have cards that are not owned. */
+export function DecksScreen() {
+  return <CollectionBrowser isDecks />;
+}
+
+type Props = { isDecks: boolean };
+
+/** The decks, or the collections, where the first one has the cards that are in decks. */
+function useShownCollections(isDecks: boolean): Collection[] {
+  const { stacks, inDecks } = useCollections().arrangement;
+  const shown = stacks.filter(({ isDeck = false }) => isDeck === isDecks);
+  return inDecks && !isDecks ? [inDecks, ...shown] : shown;
+}
+
+/**
+ * Lists collections or decks. Searching collections finds all owned cards, also those in decks, and
+ * searching decks finds all cards in them.
+ */
+function CollectionBrowser({ isDecks }: Props) {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const isSearching = query.trim() !== '';
   const clearSearch = useCallback(() => setQuery(''), []);
@@ -62,24 +85,29 @@ export function CollectionsScreen() {
       />
       <View style={styles.search}>
         <TextField
-          accessibilityLabel="Search cards"
+          accessibilityLabel={isDecks ? 'Search cards in decks' : 'Search cards'}
           placeholder="Search by card name or number"
           value={query}
           onChangeText={setQuery}
           returnKeyType="search"
         />
       </View>
-      {isSearching ? <SearchResults query={query} /> : <CollectionList />}
+      {isSearching ? (
+        <SearchResults query={query} isDecks={isDecks} />
+      ) : (
+        <CollectionList isDecks={isDecks} />
+      )}
     </View>
   );
 }
 
-function CollectionList() {
+function CollectionList({ isDecks }: Props) {
   const router = useRouter();
-  const { collections } = useCollections();
+  const collections = useShownCollections(isDecks);
+  const kind = isDecks ? 'deck' : 'collection';
   const { problem } = useDrive();
   const catalogState = useCardCatalog();
-  const { menuItemsFor, confirmDelete } = useCollectionActions();
+  const { menuItemsFor, confirmDelete, dialog } = useCollectionActions();
   const [menu, setMenu] = useState<{ collection: Collection; anchor: Point } | null>(null);
   const [showPictures, setShowPictures] = useState(loadShowPictures);
   // This screen stays open below the settings, where it can change.
@@ -110,14 +138,12 @@ function CollectionList() {
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            No collections yet. Create one to start {isWindowsApp ? 'adding cards' : 'scanning'}.
+            No {kind}s yet. Create one to start{' '}
+            {isDecks || isWindowsApp ? 'adding cards' : 'scanning'}.
           </Text>
         }
-        renderItem={({ item: collection }) => (
-          <SwipeToDelete
-            testID={`swipe-${collection.id}`}
-            onSwipe={() => confirmDelete(collection)}
-          >
+        renderItem={({ item: collection }) => {
+          const row = (
             <ListRow
               title={collection.name}
               detail={formatCards(collection.scans.length)}
@@ -126,9 +152,19 @@ function CollectionList() {
               onPress={() => router.push(`/collection/${collection.id}`)}
               onLongPress={(anchor) => setMenu({ collection, anchor })}
             />
-          </SwipeToDelete>
-        )}
+          );
+          if (collection.id === IN_DECKS_ID) return row;
+          return (
+            <SwipeToDelete
+              testID={`swipe-${collection.id}`}
+              onSwipe={() => confirmDelete(collection)}
+            >
+              {row}
+            </SwipeToDelete>
+          );
+        }}
       />
+      {dialog}
       {menu && (
         <FlyoutMenu
           isOpen
@@ -138,17 +174,26 @@ function CollectionList() {
         />
       )}
       <ActionBar isAboveTabs>
-        <Button label="Import" variant="secondary" onPress={() => router.push('/import')} />
-        <Button label="New collection" onPress={() => router.push('/new')} />
+        <Button
+          label="Import"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/import', params: { kind } })}
+        />
+        <Button
+          label={`New ${kind}`}
+          onPress={() => router.push({ pathname: '/new', params: { kind } })}
+        />
       </ActionBar>
     </>
   );
 }
 
-function SearchResults({ query }: { query: string }) {
+function SearchResults({ query, isDecks }: Props & { query: string }) {
   const router = useRouter();
   const { collections } = useCollections();
-  const sections = searchCollections(collections, query).map(({ card, places }) => ({
+  const decks = useShownCollections(true);
+  const results = isDecks ? searchCollections(decks, query) : searchOwned(collections, query);
+  const sections = results.map(({ card, places }) => ({
     card,
     data: places,
   }));
@@ -160,7 +205,9 @@ function SearchResults({ query }: { query: string }) {
       keyboardShouldPersistTaps="handled"
       stickySectionHeadersEnabled={false}
       ListEmptyComponent={
-        <Text style={styles.empty}>No matching card in any of your collections.</Text>
+        <Text style={styles.empty}>
+          {isDecks ? 'No matching card in any of your decks.' : 'You have no matching card.'}
+        </Text>
       }
       renderSectionHeader={({ section: { card } }) => (
         <TouchableOpacity

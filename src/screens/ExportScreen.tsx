@@ -36,9 +36,9 @@ type Result = { format: ExportFormat; message: string; isProblem: boolean };
 export function ExportScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections } = useCollections();
+  const { findShown } = useCollections();
   const [result, setResult] = useState<Result | null>(null);
-  const collection = collections.find((other) => other.id === id);
+  const collection = findShown(id);
   if (!collection) return <MissingCollection />;
   const cards = collection.scans.map(({ card }) => card);
 

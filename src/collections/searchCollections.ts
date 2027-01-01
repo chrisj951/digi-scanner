@@ -2,10 +2,10 @@ import { artOf } from '../cards/cardPhoto.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
-import { findPositions, type Collection } from './collection.ts';
+import type { Collection, Scan } from './collection.ts';
 
-/** A collection that contains a card, and how many copies. */
-export type Place = { collection: Collection; count: number };
+/** A collection that contains a card, and its copies there. */
+export type Place = { collection: Collection; scans: Scan[] };
 
 export type SearchResult = {
   card: Card;
@@ -13,18 +13,10 @@ export type SearchResult = {
   places: Place[];
 };
 
-/** Finds the collections and decks that contain a card in any art. */
-export function findPlaces(collections: Collection[], cardNumber: string): Place[] {
-  return collections
-    .map((collection) => ({ collection, count: findPositions(collection, cardNumber).length }))
-    .filter(({ count }) => count > 0);
-}
-
-/** How many copies of a card a collection has of each art, in order, where 0 is the normal one. */
-export function countArts({ scans }: Collection, cardNumber: string) {
+/** How many of these copies of a card have each art, in order, where 0 is the normal one. */
+export function countArts(scans: Scan[]) {
   const counts = new Map<number, number>();
   for (const { card } of scans) {
-    if (card.number !== cardNumber) continue;
     const art = artOf(card);
     counts.set(art, (counts.get(art) ?? 0) + 1);
   }
@@ -36,16 +28,21 @@ export function searchCollections(collections: Collection[], query: string): Sea
   const matches = createCardMatcher(query);
   const results = new Map<string, SearchResult>();
   for (const collection of collections) {
-    for (const { card } of collection.scans) {
+    for (const scan of collection.scans) {
+      const { card } = scan;
       if (!matches(card)) continue;
       const result = results.get(card.number) ?? { card, places: [] };
       results.set(card.number, result);
       const place = result.places.find((other) => other.collection === collection);
-      if (place) place.count += 1;
-      else result.places.push({ collection, count: 1 });
+      if (place) place.scans.push(scan);
+      else result.places.push({ collection, scans: [scan] });
     }
   }
-  return [...results.values()].sort(
+  return sortResults([...results.values()]);
+}
+
+export function sortResults(results: SearchResult[]): SearchResult[] {
+  return [...results].sort(
     (a, b) =>
       toTcgplayerName(a.card).localeCompare(toTcgplayerName(b.card)) ||
       a.card.number.localeCompare(b.card.number),

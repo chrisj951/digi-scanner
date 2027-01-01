@@ -16,6 +16,8 @@ type Props = {
   columns: number;
   /** Why the card is not allowed like this, or null if it is. */
   problem?: string | null;
+  /** More about the card, such as whether it is owned. */
+  note?: string;
   onOpen: () => void;
   /** Receives where the tile was pressed, to open a menu there. */
   onLongPress?: (point: Point) => void;
@@ -34,6 +36,7 @@ export function CardTile({
   accessibilityLabel,
   columns,
   problem = null,
+  note,
   onOpen,
   onLongPress,
 }: Props) {
@@ -58,6 +61,7 @@ export function CardTile({
       </View>
       <Text style={[styles.caption, problem && styles.wrongText]}>{caption}</Text>
       {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}
+      {!!note && <Text style={styles.note}>{note}</Text>}
     </TouchableOpacity>
   );
 }
@@ -85,4 +89,5 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   problem: { fontSize: 13, textAlign: 'center' },
+  note: { color: '#8ec5ff', fontSize: 13, textAlign: 'center' },
 });

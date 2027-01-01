@@ -180,6 +180,7 @@ test.each([
   ['a collection', '/collection/box2', 'Show card 1, Gabumon, BT1-029'],
   ['a deck', '/collection/deck', 'Show 1 of Gabumon, BT1-029'],
   ['the search in collections', '/', 'Show Gabumon, BT1-029'],
+  ['the search in decks', '/decks', 'Show Gabumon, BT1-029'],
   ['adding by name', '/collection/box2/add', 'Add Gabumon, BT1-029'],
 ])('%s has an image in each row', async (_, url, row) => {
   mockShowDeckImages = false;
@@ -283,7 +284,7 @@ describe('the list of collections', () => {
       await hold(/Box 1/);
       expect(screen).toHavePathname('/');
       expect(button('Export')).toBeOnTheScreen();
-      expect(button('Convert to deck')).toBeOnTheScreen();
+      expect(button('Make a deck from this')).toBeOnTheScreen();
       await press('Close menu');
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
       expect(mockSave).not.toHaveBeenCalled();
@@ -323,12 +324,12 @@ describe('the list of collections', () => {
   });
 
   test.each([
-    ['collection', box1],
-    ['deck', createCollection('deck', 'Deck', [gabumon], true)],
-  ])('deletes a %s that is swiped, but only after confirmation', async (kind, swiped) => {
+    ['collection', '/', box1],
+    ['deck', '/decks', createCollection('deck', 'Deck', [], true)],
+  ])('deletes a %s that is swiped, but only after confirmation', async (kind, url, swiped) => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockLoad.mockReturnValue([swiped, box2]);
-    await open();
+    await open(url);
     await act(async () => {
       fireGestureHandler(getByGestureTestId(`swipe-${swiped.id}`), [
         { state: State.BEGAN },
@@ -343,7 +344,7 @@ describe('the list of collections', () => {
     expect(mockSave).not.toHaveBeenCalled();
     const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!;
     await act(async () => confirm.onPress!());
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname(url);
     expect(mockSave).toHaveBeenLastCalledWith([box2]);
   });
 
@@ -369,7 +370,9 @@ describe('the list of collections', () => {
     const field = screen.getByLabelText('Collection name');
     expect(button('Start scanning')).toBeDisabled();
     await fireEvent.changeText(field, 'box 1');
-    expect(screen.getByText('You already have a collection with this name.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('You already have a collection or deck with this name.'),
+    ).toBeOnTheScreen();
     await fireEvent(field, 'submitEditing');
     expect(screen).toHavePathname('/new');
     expect(mockSave).not.toHaveBeenCalled();
@@ -433,18 +436,18 @@ describe('the primary picture', () => {
   test('is the highest Digimon of a deck, once the card list is there', async () => {
     mockLoad.mockReturnValue([deck]);
     mockCatalogState = { status: 'loading' };
-    await open();
-    expect(pictureOf(/Deck/)).toBeUndefined();
+    await open('/decks');
+    expect(pictureOf(/Deck, .* box/)).toBeUndefined();
     await screen.unmount();
 
     mockCatalogState = { status: 'ready', catalog: levels };
-    await open();
-    expect(pictureOf(/Deck/)).toBe(urlOf(gabumon));
+    await open('/decks');
+    expect(pictureOf(/Deck, .* box/)).toBe(urlOf(gabumon));
     await screen.unmount();
 
     mockCatalogState = { status: 'error', retry: jest.fn() };
-    await open();
-    expect(pictureOf(/Deck/)).toBe(urlOf(agumon));
+    await open('/decks');
+    expect(pictureOf(/Deck, .* box/)).toBe(urlOf(agumon));
   });
 
   test.each([
@@ -452,21 +455,22 @@ describe('the primary picture', () => {
     ['a deck', deck, 'Show 2 of Agumon, BT1-010', 1, agumon],
   ])(
     'can be picked with a long press in %s, as a list or images',
-    async (_, collection, row, primaryScanId, card) => {
+    async (_, collection, listed, primaryScanId, card) => {
       mockCatalogState = { status: 'ready', catalog: levels };
       for (const showImages of [false, true]) {
         mockShowCollectionImages = showImages;
         mockShowDeckImages = showImages;
         mockSave.mockReset();
         mockLoad.mockReturnValue([collection]);
-        await open();
-        expect(pictureOf(new RegExp(collection.name))).not.toBe(urlOf(card));
-        await press(new RegExp(collection.name));
-        await hold(row);
+        const row = new RegExp(`${collection.name}.*3 cards`);
+        await open(collection.isDeck ? '/decks' : '/');
+        expect(pictureOf(row)).not.toBe(urlOf(card));
+        await press(row);
+        await hold(listed);
         await press('Set as primary picture');
         expect(mockSave).toHaveBeenLastCalledWith([{ ...collection, primaryScanId }]);
         await testRouter.back();
-        expect(pictureOf(new RegExp(collection.name))).toBe(urlOf(card));
+        expect(pictureOf(row)).toBe(urlOf(card));
         await screen.unmount();
       }
     },
@@ -514,14 +518,261 @@ describe('searching', () => {
     });
   });
 
+  test('finds owned cards in decks, and not in the collection they are from', async () => {
+    mockLoad.mockReturnValue([
+      box1,
+      box2,
+      createCollection('red', 'Red', [agumon, gabumon, patamon], true, 1),
+      createCollection('blue', 'Blue', [agumon, agumon], true, 2),
+    ]);
+    await search('gabumon');
+    expect(button(/Red.*1×/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Blue/ })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'patamon');
+    expect(screen.getByText('You have no matching card.')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+    expect(screen.queryByRole('button', { name: /Box/ })).toBeNull();
+    await press(/Blue.*1×/);
+    expect(screen).toHavePathname('/collection/blue');
+  });
+
   test('says when no collection has the card', async () => {
     await search('patamon');
-    expect(screen.getByText('No matching card in any of your collections.')).toBeOnTheScreen();
+    expect(screen.getByText('You have no matching card.')).toBeOnTheScreen();
   });
 
   test('says when the card has left the collection', async () => {
     await open('/collection/box2/card/BT1-010');
     expect(screen.getByText('This card is not in Box 2.')).toBeOnTheScreen();
+  });
+});
+
+describe('the cards that are in decks', () => {
+  const red = createCollection('red', 'Red', [agumon], true, 1);
+  const openDecks = () => press(/^Decks.*1 card/);
+
+  test.each([false, true])(
+    'have left their collection for another (images: %s)',
+    async (images) => {
+      mockShowCollectionImages = images;
+      mockLoad.mockReturnValue([box1, red]);
+      await open();
+      expect(button(/Box 1.*2 cards/)).toBeOnTheScreen();
+      await openDecks();
+      const inDeck = 'Show card 1, Agumon, BT1-010, In deck: Red';
+      expect(screen.getByText('In deck: Red')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add by name' })).toBeNull();
+      await fireEvent(button(inDeck), 'longPress', { nativeEvent: { pageX: 1, pageY: 1 } });
+      expect(screen.queryByRole('button', { name: 'Close menu' })).toBeNull();
+      await press('Menu');
+      expect(button('Export')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /Delete|Rename|Invert/ })).toBeNull();
+      await press('Close menu');
+      await press(inDeck);
+      expect(screen).toHavePathname('/card/BT1-010');
+      await testRouter.back();
+      await testRouter.back();
+
+      await press(/Box 1.*2 cards/);
+      expect(button('Show card 1, Gabumon, BT1-029')).toBeOnTheScreen();
+      expect(button('Show card 2, Agumon, BT1-010')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /^Show card 3/ })).toBeNull();
+      expect(mockSave).not.toHaveBeenCalled();
+    },
+  );
+
+  test('are not there without a deck', async () => {
+    await open('/collection/in-decks');
+    expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
+  });
+
+  test.each([
+    [[agumon], 'removes 1 card from it that is in decks, where you no longer own it.'],
+    [[agumon, gabumon], 'removes 2 cards from it that are in decks, where you no longer own them.'],
+  ])('are mentioned before their collection is deleted: %#', async (cards, message) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockLoad.mockReturnValue([box1, createCollection('red', 'Red', cards, true, 1)]);
+    await open('/collection/box1');
+    await choose('Delete');
+    expect(alert.mock.lastCall![1]).toContain(message);
+  });
+
+  test('do not count while scanning, but new cards do, even if a deck waits for them', async () => {
+    const deck = createCollection('red', 'Red', [gabumon, agumon, agumon, patamon], true, 1);
+    mockLoad.mockReturnValue([box1, box2, deck]);
+    await open('/collection/box1/scan');
+    expect(screen.getByText('Place a card in view of the camera')).toBeOnTheScreen();
+    await scan(agumon);
+    expect(screen.getByText('Box 1: 1 card')).toBeOnTheScreen();
+    await scan(patamon);
+    expect(screen.getByText('Box 1: 2 cards')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 of Patamon')).toBeOnTheScreen();
+    await press('Remove one Patamon');
+    expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon', 'Agumon', 'Agumon']);
+  });
+});
+
+describe('a card for a deck that several collections have', () => {
+  const both = [box1, collectionOf('box2', 'Box 2', gabumon, { ...agumon, art: 1 })];
+  const deck = (...cards: Card[]) => createCollection('red', 'Red', cards, true, 1, 'box1');
+  const question = 'Take Agumon from which collection?';
+  const addAgumon = async () => {
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'agumon');
+    await press('Add Agumon, BT1-010');
+  };
+  const sources = () =>
+    (mockSave.mock.lastCall![0] as Collection[])
+      .find(({ id }) => id === 'red')!
+      .scans.map(({ takenFromId }) => takenFromId);
+
+  test('is taken from the one that is picked, when adding by name', async () => {
+    mockLoad.mockReturnValue([...both, deck()]);
+    await open('/collection/red/add');
+    await addAgumon();
+    expect(screen.getByRole('header', { name: question })).toBeOnTheScreen();
+    expect(screen.getByText('2× Normal art\nTakes card 1 of 3')).toBeOnTheScreen();
+    expect(screen.getByText('1× Alternate art 1\nTakes card 2 of 2')).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
+    await press(/^Box 2/);
+    expect(screen.queryByText(question)).toBeNull();
+    expect(sources()).toEqual(['box2']);
+
+    // Only one collection has it now.
+    await press('Add one Agumon');
+    expect(screen.queryByText(question)).toBeNull();
+    expect(sources()).toEqual(['box2', 'box1']);
+  });
+
+  test('is not added if that is canceled, in the list of a deck', async () => {
+    mockShowDeckImages = false;
+    mockLoad.mockReturnValue([...both, deck(agumon)]);
+    await open('/collection/red');
+    await press('Add one Agumon, BT1-010');
+    expect(screen.getByText('1× Normal art\nTakes card 2 of 2')).toBeOnTheScreen();
+    await press('Cancel');
+    expect(screen.queryByText(question)).toBeNull();
+    expect(mockSave).not.toHaveBeenCalled();
+    await press('Add one Agumon, BT1-010');
+    await press(/^Box 1/);
+    expect(sources()).toEqual(['box1', 'box1']);
+  });
+
+  test('is not asked about if the deck refuses it', async () => {
+    mockLoad.mockReturnValue([
+      ...both,
+      collectionOf('box3', 'Box 3', agumon, agumon, agumon),
+      deck(agumon, agumon, agumon, agumon),
+    ]);
+    await open('/collection/red/add');
+    await addAgumon();
+    expect(screen.getByText(/was not added/)).toBeOnTheScreen();
+    expect(screen.queryByText(question)).toBeNull();
+  });
+});
+
+describe('cards that leave a deck', () => {
+  const both = [box1, box2];
+  const planned = (...cards: Card[]) => createCollection('red', 'Red', cards, true, 1, 'box1');
+  const saved = () =>
+    (mockSave.mock.lastCall![0] as Collection[]).map(({ name, scans }) => [
+      name,
+      ...scans.map(({ card }) => card.name),
+    ]);
+  const question = 'Put Agumon in which collection?';
+  const remove = () => press('Remove one Agumon, BT1-010');
+
+  beforeEach(() => {
+    mockShowDeckImages = false;
+  });
+
+  test('are put on top of the collection that is picked', async () => {
+    mockLoad.mockReturnValue([...both, planned(agumon)]);
+    await open('/collection/red');
+    await remove();
+    expect(screen.getByRole('header', { name: question })).toBeOnTheScreen();
+    await press('Cancel');
+    expect(mockSave).not.toHaveBeenCalled();
+    await remove();
+    await press(/^Box 2/);
+    expect(screen.queryByText(question)).toBeNull();
+    expect(saved()).toEqual([
+      ['Box 1', 'Gabumon', 'Agumon'],
+      ['Box 2', 'Gabumon', 'Agumon'],
+      ['Red'],
+    ]);
+  });
+
+  test('are gone from everywhere with none', async () => {
+    mockLoad.mockReturnValue([...both, planned(agumon)]);
+    await open('/collection/red');
+    await remove();
+    await press(/^None/);
+    expect(saved()).toEqual([['Box 1', 'Gabumon', 'Agumon'], ['Box 2', 'Gabumon'], ['Red']]);
+  });
+
+  test('are also asked about if they were scanned into the deck', async () => {
+    mockLoad.mockReturnValue([...both, createCollection('red', 'Red', [agumon], true)]);
+    await open('/collection/red');
+    await remove();
+    await press(/^Box 1/);
+    expect(saved()[0]).toEqual(['Box 1', 'Agumon', 'Gabumon', 'Agumon', 'Agumon']);
+  });
+
+  test('are not asked about while there are unowned copies, which go first', async () => {
+    mockLoad.mockReturnValue([...both, planned(agumon, agumon, agumon)]);
+    await open('/collection/red');
+    await remove();
+    expect(screen.queryByText(question)).toBeNull();
+    expect(saved().at(-1)).toEqual(['Red', 'Agumon', 'Agumon']);
+    await remove();
+    expect(screen.getByText(question)).toBeOnTheScreen();
+  });
+
+  test('are asked about on the screen to add cards, if they are owned', async () => {
+    mockLoad.mockReturnValue([...both, planned()]);
+    await open('/collection/red/add');
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'agumon');
+    await press('Add Agumon, BT1-010');
+    await press('Remove one Agumon');
+    await press(/^Box 2/);
+    expect(saved().at(-1)).toEqual(['Red']);
+    expect(saved()[1]).toEqual(['Box 2', 'Gabumon', 'Agumon']);
+  });
+
+  describe('when it is deleted', () => {
+    const openDelete = async (...cards: Card[]) => {
+      mockLoad.mockReturnValue([...both, planned(...cards)]);
+      await open('/decks');
+      await fireEvent(button(/^Red/), 'longPress', { nativeEvent: { pageX: 1, pageY: 1 } });
+      await press('Delete');
+      expect(screen.getByRole('header', { name: 'Delete Red?' })).toBeOnTheScreen();
+    };
+
+    test('all go to the collection that is picked', async () => {
+      await openDelete(gabumon, agumon, patamon);
+      expect(screen.getByText('Choose where to put the 2 cards that you own.')).toBeOnTheScreen();
+      await press(/^Box 2/);
+      expect(saved()).toEqual([
+        ['Box 1', 'Agumon'],
+        ['Box 2', 'Gabumon', 'Gabumon', 'Agumon'],
+      ]);
+    });
+
+    test('can be gone, but only after confirmation', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      await openDelete(agumon);
+      expect(screen.getByText('Choose where to put Agumon, BT1-010.')).toBeOnTheScreen();
+      await press(/^None/);
+      expect(alert.mock.lastCall![1]).toMatch(/^Its owned cards are deleted/);
+      expect(mockSave).not.toHaveBeenCalled();
+      const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!;
+      await act(async () => confirm.onPress!());
+      expect(saved()).toEqual([
+        ['Box 1', 'Gabumon', 'Agumon'],
+        ['Box 2', 'Gabumon'],
+      ]);
+    });
   });
 });
 
@@ -1126,10 +1377,11 @@ describe('a deck', () => {
     mockCatalogState = { status: 'ready', catalog: known };
   });
 
-  test('is made by converting a collection, and converted back in the same order', async () => {
-    mockLoad.mockReturnValue([collectionOf('box1', 'Box 1', gabumon, agumon, egg, gabumon)]);
+  test('is made from a collection, which stays as it is', async () => {
+    const box = collectionOf('box1', 'Box 1', gabumon, agumon, egg, gabumon);
+    mockLoad.mockReturnValue([box, createCollection('taken', 'box 1 Deck')]);
     await open('/collection/box1');
-    await choose('Convert to deck');
+    await choose('Make a deck from this');
     expect(screen.getByLabelText('Deck, red box')).toBeOnTheScreen();
     expect(screen.getByText('4 cards')).toBeOnTheScreen();
     expect(rows()).toEqual([
@@ -1140,12 +1392,164 @@ describe('a deck', () => {
     expect(screen.getByText('Main deck: 3 of 50 cards')).toBeOnTheScreen();
     expect(screen.getByText('Digi-Eggs: 1 of at most 5')).toBeOnTheScreen();
     expect(screen.getByText('This deck is not valid yet.')).toBeOnTheScreen();
-    expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
+    expect(screen.getByText('Owned: 4 of 4 cards')).toBeOnTheScreen();
+    expect(savedCards('Box 1 deck (2)')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
+    expect(mockSave.mock.lastCall![0][0]).toEqual(box);
+  });
 
-    await choose('Convert to collection');
+  describe('is copied to a collection', () => {
+    test('without owning its scanned cards twice', async () => {
+      await openDeck([gabumon, agumon]);
+      await choose('Copy to a new collection');
+      expect(screen.getByText('0 cards')).toBeOnTheScreen();
+      expect(savedCards('Deck cards')).toEqual(['Gabumon', 'Agumon']);
+      expect(savedCards('Deck')).toEqual(['Gabumon', 'Agumon']);
+      await screen.unmount();
+      mockLoad.mockReturnValue(mockSave.mock.lastCall![0]);
+      await open('/card/BT1-029');
+      expect(screen.getByRole('header', { name: 'You have 1' })).toBeOnTheScreen();
+    });
+
+    test.each([
+      [[gabumon], '1 card in this deck was not scanned'],
+      [[gabumon, agumon], '2 cards in this deck were not scanned'],
+    ])('only after confirmation if some were not scanned: %#', async (cards, message) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      mockLoad.mockReturnValue([createCollection('deck', 'Deck', cards, true, 1)]);
+      await open('/collection/deck');
+      await choose('Copy to a new collection');
+      expect(alert.mock.lastCall![1]).toContain(message);
+      expect(mockSave).not.toHaveBeenCalled();
+      const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Copy')!;
+      await act(async () => confirm.onPress!());
+      expect(savedCards('Deck cards')).toEqual(cards.map(({ name }) => name));
+    });
+  });
+
+  describe('says which cards are owned', () => {
+    const planned = (id: string, at: number, ...cards: Card[]) =>
+      createCollection(id, `${id} deck`, cards, true, at);
+    const four = Array<Card>(4).fill(agumon);
+
+    test.each([false, true])('in the deck (images: %s)', async (showImages) => {
+      mockShowDeckImages = showImages;
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', agumon, agumon, { ...gabumon, art: 1 }),
+        planned('Red', 1, agumon),
+        planned('Blue', 2, agumon, agumon, agumon, gabumon),
+      ]);
+      await open('/collection/Blue');
+      expect(rows()).toEqual([
+        'Show 3 of Agumon, BT1-010, 1 in another deck (Red deck), 1 unowned',
+        'Show 1 of Gabumon, BT1-029, 1 owned in another art',
+      ]);
+      expect(screen.getByText('1 in another deck (Red deck)\n1 unowned')).toBeOnTheScreen();
+      expect(screen.getByText('Owned: 2 of 4 cards')).toBeOnTheScreen();
+      expect(screen.getByText('In other decks: 1 card')).toBeOnTheScreen();
+      expect(screen.getByText('Unowned: 1 card')).toBeOnTheScreen();
+    });
+
+    test('when adding a card that is in another deck', async () => {
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', ...four),
+        planned('Red', 1, ...four),
+        planned('Blue', 2),
+      ]);
+      await open('/collection/Blue/add');
+      const search = (query: string) =>
+        fireEvent.changeText(screen.getByLabelText('Search all cards'), query);
+      await search('gabumon');
+      expect(screen.getByText('Unowned')).toBeOnTheScreen();
+      await search('agumon');
+      expect(screen.getByText('4 owned, 4 in another deck (Red deck)')).toBeOnTheScreen();
+      await press('Add Agumon, BT1-010');
+      expect(screen.getByText('1 in another deck (Red deck)')).toBeOnTheScreen();
+      await press('Add one Agumon');
+      expect(screen.getByText('2 in another deck (Red deck)')).toBeOnTheScreen();
+      await screen.unmount();
+
+      mockLoad.mockReturnValue(mockSave.mock.lastCall![0]);
+      await open('/collection/Red');
+      expect(rows()).toEqual(['Show 4 of Agumon, BT1-010']);
+    });
+
+    test('when adding a card that is free', async () => {
+      mockLoad.mockReturnValue([box2, planned('Blue', 2)]);
+      await open('/collection/Blue/add');
+      await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabumon');
+      expect(screen.getByText('1 owned')).toBeOnTheScreen();
+      await press('Add Gabumon, BT1-029');
+      expect(screen.queryByText(/owned|another deck/)).toBeNull();
+      await press('Add one Gabumon');
+      expect(screen.getByText('1 unowned')).toBeOnTheScreen();
+    });
+
+    test('when copies are added in its list', async () => {
+      mockShowDeckImages = false;
+      mockLoad.mockReturnValue([box2, planned('Blue', 2, gabumon)]);
+      await open('/collection/Blue');
+      await press('Add one Gabumon, BT1-029');
+      expect(rows()).toEqual(['Show 2 of Gabumon, BT1-029, 1 unowned']);
+    });
+
+    test('but not for collections, as all of their cards are', async () => {
+      await open('/collection/box2/add');
+      await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabumon');
+      expect(screen.queryByText(/owned/i)).toBeNull();
+    });
+
+    test('in the details of a card, which only count those', async () => {
+      mockLoad.mockReturnValue([
+        box2,
+        planned('Red', 1, gabumon),
+        planned('Blue', 2, gabumon),
+        planned('Green', 3, gabumon),
+      ]);
+      await open('/card/BT1-029');
+      expect(screen.getByRole('header', { name: 'You have 1' })).toBeOnTheScreen();
+      expect(screen.getAllByText('1× Normal art\n1 in another deck (Red deck)')).toHaveLength(2);
+    });
+
+    test('in several other decks', async () => {
+      mockLoad.mockReturnValue([
+        box2,
+        deckOf(gabumon),
+        planned('Red', 1, gabumon),
+        planned('Blue', 2, gabumon, gabumon),
+      ]);
+      await open('/collection/Blue');
+      expect(rows()).toEqual(['Show 2 of Gabumon, BT1-029, 2 in other decks (Deck, Red deck)']);
+    });
+  });
+
+  test('has a tab of its own, apart from collections', async () => {
+    mockLoad.mockReturnValue([box1, deckOf(agumon)]);
+    const { unmount } = await open();
     expect(screen.queryByLabelText(/^Deck, /)).toBeNull();
-    expect(button('Show card 1, Gabumon, BT1-029')).toBeOnTheScreen();
-    expect(savedCards('Box 1')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
+    await press(/^Decks, tab/);
+    expect(screen).toHavePathname('/decks');
+    expect(button(/Deck, red box.*1 card/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Box 1/ })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search cards in decks'), 'gabumon');
+    expect(screen.getByText('No matching card in any of your decks.')).toBeOnTheScreen();
+    await unmount();
+
+    mockLoad.mockReturnValue([]);
+    await open();
+    expect(screen).toHavePathname('/decks');
+    expect(screen.getByText('No decks yet. Create one to start adding cards.')).toBeOnTheScreen();
+  });
+
+  test('is imported from a copied list, where missing cards are unowned', async () => {
+    jest.mocked(readCopiedText).mockResolvedValue('2 Agumon BT1-010\n1 Gabumon BT1-029');
+    mockLoad.mockReturnValue([box2]);
+    await open('/decks');
+    await press('Import');
+    expect(screen.getByText(/It becomes a new deck/)).toBeOnTheScreen();
+    await press('Paste card list');
+    await fireEvent.changeText(screen.getByLabelText('Deck name'), 'Red');
+    await press('Import 3 cards');
+    expect(rows()).toEqual(['Show 2 of Agumon, BT1-010, 2 unowned', 'Show 1 of Gabumon, BT1-029']);
   });
 
   test('shows in red what breaks the rules', async () => {
@@ -1197,7 +1601,9 @@ describe('a deck', () => {
 
     await open('/collection/deck');
     expect(button('Remove one Agumon, BT1-010')).toBeOnTheScreen();
-    await choose('Convert to collection');
+    await screen.unmount();
+
+    await open('/collection/box1');
     expect(button('Show card 1, Agumon, BT1-010')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Remove card/ })).toBeNull();
   });
@@ -1229,12 +1635,13 @@ describe('a deck', () => {
   });
 
   test('is made from a new name', async () => {
-    await open('/new');
-    await fireEvent.changeText(screen.getByLabelText('Collection name'), 'Red');
-    await fireEvent(screen.getByRole('switch', { name: 'Make it a deck' }), 'valueChange', true);
-    await press('Start scanning');
-    await scan(agumon);
-    await press('Done');
+    await open('/decks');
+    await press('New deck');
+    await fireEvent.changeText(screen.getByLabelText('Deck name'), 'Red');
+    await press('Add cards');
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'agumon');
+    await press('Add Agumon, BT1-010');
+    await testRouter.back();
     expect(screen.getByLabelText('Deck, red box')).toBeOnTheScreen();
     expect(screen.getByText('1 card')).toBeOnTheScreen();
   });
@@ -1301,7 +1708,7 @@ describe('a deck', () => {
     ['Red and black', 'red-black'],
   ])('can be marked with another box: %s', async (name, deckColor) => {
     mockLoad.mockReturnValue([deckOf(agumon)]);
-    await open();
+    await open('/decks');
     const marked = (color: string, detail: string) =>
       button(new RegExp(`Deck, ${color} box.*${detail}`));
     await fireEvent(marked('red', '1 card'), 'longPress', {
@@ -1310,10 +1717,10 @@ describe('a deck', () => {
     await press('Deck box color');
     expect(button(/^Automatic/)).toBeSelected();
     await press(name);
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/decks');
     expect(mockSave).toHaveBeenLastCalledWith([{ ...deckOf(agumon), deckColor }]);
     expect(marked(name.toLowerCase(), '1 card')).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+    await fireEvent.changeText(screen.getByLabelText('Search cards in decks'), 'agumon');
     expect(marked(name.toLowerCase(), '1×')).toBeOnTheScreen();
   });
 
@@ -1330,9 +1737,9 @@ describe('a deck', () => {
 
   test('opens from the search results', async () => {
     mockLoad.mockReturnValue([deckOf(agumon)]);
-    await open();
+    await open('/decks');
     expect(button(/Deck.*Deck.*1 card/)).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText('Search cards'), 'agumon');
+    await fireEvent.changeText(screen.getByLabelText('Search cards in decks'), 'agumon');
     await press(/Deck.*1×/);
     expect(screen).toHavePathname('/collection/deck');
   });
@@ -1422,7 +1829,7 @@ describe('a deck', () => {
     await openDeck([agumon]);
     expect(screen.getByText('Loading card list…')).toBeOnTheScreen();
     await press('Menu');
-    expect(button('Convert to collection')).toBeOnTheScreen();
+    expect(button('Copy to a new collection')).toBeOnTheScreen();
   });
 
   test('offers a retry when the card list fails to download', async () => {

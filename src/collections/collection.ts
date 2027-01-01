@@ -3,7 +3,17 @@ import type { Card, Stars } from '../cards/types.ts';
 import type { DeckColor } from './deckColors.ts';
 
 /** One physical card in a stack. */
-export type Scan = { id: number; card: Card };
+export type Scan = {
+  id: number;
+  card: Card;
+  /**
+   * When the card was added to a deck without scanning it. It is then not an owned card itself, but
+   * needs one from a collection (`ownership.ts`). Missing for cards that lie in the stack.
+   */
+  plannedAt?: number;
+  /** The collection that the card for it was taken from, if there was one. */
+  takenFromId?: string;
+};
 
 /** A labeled physical stack of cards, which may be used as a deck. */
 export type Collection = {
@@ -14,10 +24,13 @@ export type Collection = {
   /** The card scanned last. It stays selected even if its scans are removed. */
   lastScanned: Card | null;
   nextScanId: number;
-  /** Decks have rules and are listed without their order, but keep it. Missing in older data. */
+  /**
+   * Decks have rules and are listed without their order, but keep it. All cards of other
+   * collections are owned. Missing in older data.
+   */
   isDeck?: boolean;
   /**
-   * The color of the box the deck is in, if one was picked. Kept while it is not a deck.
+   * The color of the box the deck is in, if one was picked.
    * `findDeckColor` has the color that is shown.
    */
   deckColor?: DeckColor;
@@ -38,13 +51,14 @@ const isCopyOf = (card: Card | null) => (scan: Scan) =>
  */
 export type CollectionChange =
   | { type: 'renamed'; name: string }
-  /** Keeps the cards and their order, so that it can be undone. */
-  | { type: 'converted'; isDeck: boolean }
+  /** The cards of the deck were put in a collection, which has them from now on. */
+  | { type: 'cardsMovedOut'; toId: string }
   /** Without a color, it depends on the cards again. */
   | { type: 'deckColorPicked'; color?: DeckColor }
-  /** Continues from the card that is on top now. */
-  | { type: 'scanningStarted' }
-  | { type: 'scanned'; card: Card }
+  /** Continues from the card that is on top now, if any. */
+  | { type: 'scanningStarted'; topCard: Card | null }
+  /** With a time, it was added by name instead. That only matters in a deck. */
+  | { type: 'scanned'; card: Card; plannedAt?: number; takenFromId?: string }
   /** The last scan turned out to be a different card. */
   | { type: 'corrected'; from: Card; to: Card }
   /** The stars on the last scan were counted, which takes longer than reading its number. */
@@ -55,9 +69,7 @@ export type CollectionChange =
    */
   | { type: 'artRecognized'; card: Card; arts: number[] }
   /** Adds another copy of the last scanned card. */
-  | { type: 'copyAdded' }
-  /** Removes a copy of the last scanned card. Unless it is a deck, only from the top. */
-  | { type: 'copyRemoved' }
+  | { type: 'copyAdded'; plannedAt?: number; takenFromId?: string }
   | { type: 'removed'; scanId: number }
   /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
   | { type: 'artSwapped'; scanIds: number[]; art: number }
@@ -70,11 +82,19 @@ export function createCollection(
   name: string,
   cards: Card[] = [],
   isDeck = false,
+  /** When the cards were added to a deck, unless they lie in it. */
+  plannedAt?: number,
+  /** The collection that they are taken from. */
+  takenFromId?: string,
 ): Collection {
   return {
     id,
     name,
-    scans: cards.map((card, index) => ({ id: index + 1, card })),
+    scans: cards.map((card, index) => ({
+      id: index + 1,
+      card,
+      ...(isDeck && plannedAt !== undefined && { plannedAt, ...(takenFromId && { takenFromId }) }),
+    })),
     lastScanned: cards.at(-1) ?? null,
     nextScanId: cards.length + 1,
     ...(isDeck && { isDeck }),
@@ -118,19 +138,33 @@ export function changeCollection(collection: Collection, change: CollectionChang
   switch (change.type) {
     case 'renamed':
       return { ...collection, name: change.name };
-    case 'converted':
-      return { ...collection, isDeck: change.isDeck };
+    case 'cardsMovedOut':
+      // They were here before any card that waits for one, so this deck still comes first.
+      return {
+        ...collection,
+        scans: scans.map((scan) => ({ plannedAt: 0, takenFromId: change.toId, ...scan })),
+      };
     case 'deckColorPicked':
       return { ...collection, deckColor: change.color };
     case 'scanningStarted':
-      return { ...collection, lastScanned: top?.card ?? null };
-    case 'scanned':
+      return { ...collection, lastScanned: change.topCard };
+    case 'scanned': {
+      const { card, plannedAt, takenFromId } = change;
+      const isPlanned = collection.isDeck && plannedAt !== undefined;
       return {
         ...collection,
-        scans: [...scans, { id: nextScanId, card: change.card }],
-        lastScanned: change.card,
+        scans: [
+          ...scans,
+          {
+            id: nextScanId,
+            card,
+            ...(isPlanned && { plannedAt, ...(takenFromId && { takenFromId }) }),
+          },
+        ],
+        lastScanned: card,
         nextScanId: nextScanId + 1,
       };
+    }
     case 'corrected':
       // The wrong card may have been removed by hand already.
       if (top?.card.number !== change.from.number) return collection;
@@ -151,13 +185,8 @@ export function changeCollection(collection: Collection, change: CollectionChang
     }
     case 'copyAdded':
       return lastScanned
-        ? changeCollection(collection, { type: 'scanned', card: lastScanned })
+        ? changeCollection(collection, { ...change, type: 'scanned', card: lastScanned })
         : collection;
-    case 'copyRemoved': {
-      const lastCopy = findLastCopy(collection);
-      if (!lastCopy) return collection;
-      return { ...collection, scans: scans.filter((scan) => scan !== lastCopy) };
-    }
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
     case 'primaryPicked':

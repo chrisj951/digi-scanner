@@ -15,6 +15,7 @@ export function RenameCollectionScreen() {
     <CollectionNameForm
       initialName={collection.name}
       takenNames={collections.filter((other) => other !== collection).map(({ name }) => name)}
+      isDeck={collection.isDeck}
       submitLabel="Save"
       onSubmit={(name) => {
         change(id, { type: 'renamed', name });

@@ -17,9 +17,9 @@ export function UnpricedCardsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections } = useCollections();
+  const { findShown } = useCollections();
   const prices = usePrices();
-  const collection = collections.find((other) => other.id === id);
+  const collection = findShown(id);
   if (!collection) return <MissingCollection />;
   if (!prices) return null;
 

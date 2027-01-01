@@ -8,9 +8,9 @@ export function useLastTab(): (tab: Tab) => void {
   const router = useRouter();
   const pathname = usePathname();
   // Read before the first tab is shown, as that replaces what was saved.
-  const [opensCards] = useState(() => pathname === '/' && loadLastTab() === 'cards');
+  const [lastTab] = useState(() => (pathname === '/' ? loadLastTab() : 'index'));
   useLayoutEffect(() => {
-    if (opensCards) router.navigate('/cards');
-  }, [opensCards, router]);
+    if (lastTab !== 'index') router.navigate(`/${lastTab}`);
+  }, [lastTab, router]);
   return saveLastTab;
 }
