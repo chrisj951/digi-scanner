@@ -110,11 +110,12 @@ async function countAgumon(): Promise<string> {
   return screen.getByRole('header', { name: /^You have/ }).props.children.join('');
 }
 
-async function addByName(name: string, query: string) {
+async function addByName(name: string, query: string, count = 1) {
   await look(name);
   await press('Add by name');
   await fireEvent.changeText(screen.getByLabelText('Search all cards'), query);
   await press(/^Choose /);
+  for (let copies = 1; copies < count; copies++) await press('One copy more');
   await press(/^Add to /);
 }
 
@@ -229,6 +230,42 @@ describe('from boxes to a new deck', () => {
     expect(await look('Box 2')).toEqual(['1, Agumon']);
   });
 
+  test('A10: several copies at once come from the boxes that are picked', async () => {
+    await start(
+      box('Box 1', agumon, gabumon),
+      box('Box 2', otherArt, patamon, agumon, agumon),
+      box('Box 3', agumon, gabumon),
+      deck('Blue', 1),
+    );
+    await addByName('Blue', 'agumon', 4);
+    expect(screen.getByText('BT1-010, 4 copies to add')).toBeOnTheScreen();
+    expect(screen.getByText(/Takes cards 1, 3, 4 of 4$/)).toBeOnTheScreen();
+    await press(/^Box 2/);
+    expect(has(/^Box 2/)).toBe(false);
+    expect(screen.queryByText(/copies to add/)).toBeNull();
+    await press(/^Box 3/);
+    expect(await look('Blue')).toEqual(['4 of Agumon, 1 owned in another art']);
+    expect(await look('Box 1')).toEqual(['1, Agumon', '2, Gabumon']);
+    expect(await look('Box 2')).toEqual(['1, Patamon']);
+    expect(await look('Box 3')).toEqual(['1, Gabumon']);
+    expect(await countAgumon()).toBe('You have 5');
+  });
+
+  test('A11: nothing moves if several copies are canceled halfway', async () => {
+    await start(
+      box('Box 1', agumon),
+      deck('Red', 1, agumon),
+      scannedDeck('Green', agumon),
+      deck('Blue', 2),
+    );
+    await addByName('Blue', 'agumon', 3);
+    await press(/^Move from Green/);
+    await press('Cancel');
+    expect(await look('Blue')).toEqual([]);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
+    expect(await look('Green')).toEqual(['1 of Agumon']);
+  });
+
   test('A8: a card that is put back stays in that box, also if another deck misses it', async () => {
     await start(
       box('Box 1', agumon),
@@ -298,6 +335,32 @@ describe('from one deck to another', () => {
     await press(/^Move from Red/);
     expect(await look('Blue')).toEqual(['2 of Agumon']);
     expect(await look('Red')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
+  });
+
+  test('D18: several at once, from a box and two decks', async () => {
+    await start(
+      box('Box 1', agumon, agumon, agumon),
+      deck('Red', 1, agumon, agumon),
+      scannedDeck('Green', otherArt),
+      deck('Blue', 2),
+    );
+    await addByName('Blue', 'agumon', 4);
+    expect(screen.getByText('BT1-010, 3 copies to add')).toBeOnTheScreen();
+    await press(/^Move from Red/);
+    await press(/^Move from Green/);
+    expect(await look('Blue')).toEqual(['3 of Agumon', '1 of Agumon, alternate art 1']);
+    expect(await look('Red')).toEqual(['2 of Agumon, 2 in another deck (Blue)']);
+    expect(await look('Green')).toEqual(['1 of Agumon, alternate art 1, 1 in another deck (Blue)']);
+    expect(await look('Box 1')).toEqual([]);
+    expect(await countAgumon()).toBe('You have 4');
+  });
+
+  test('D19: several at once, leaving those in the other deck', async () => {
+    await start(box('Box 1', agumon, agumon), deck('Red', 1, agumon), deck('Blue', 2));
+    await addByName('Blue', 'agumon', 3);
+    await press(/^Add without moving/);
+    expect(await look('Blue')).toEqual(['3 of Agumon, 1 in another deck (Red), 1 unowned']);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
   });
 
   test('D5: from two decks', async () => {

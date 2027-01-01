@@ -20,9 +20,10 @@ import { describeOwned } from '../components/formatOwnership.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
 import { RefusalMessage } from '../components/RefusalMessage';
+import { StepButton } from '../components/StepButton';
 import { useSourcePicker } from '../components/useSourcePicker';
 
-/** Adds a card that was found by name, in the art that is picked here. */
+/** Adds copies of a card that was found by name, in the art that is picked here. */
 export function PickArtScreen() {
   const { id, number } = useLocalSearchParams<{ id: string; number: string }>();
   const { collections } = useCollections();
@@ -57,20 +58,24 @@ function CardAdder({ collection, catalog, card }: Props) {
   const { change, refusal } = useDeckRules(collection, catalog, (c) => changeSaved(id, c));
   const { pickSource, picker } = useSourcePicker();
   const [art, setArt] = useState(0);
+  const [count, setCount] = useState(1);
   const picked: Card = art === 0 ? card : { ...card, art };
+  const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
+  /** Whether the deck refuses this many copies. Other collections take any number. */
+  const isRefused = (copies: number) =>
+    Boolean(isDeck && findRefusal(readDeck(collection, findDetails), picked, findDetails, copies));
 
-  function addPlanned(planned: PlannedCard) {
-    const isAdded = change({ type: 'scanned', ...planned });
+  function addPlanned(planned: PlannedCard[]) {
+    const isAdded = planned.every((copy) => change({ type: 'scanned', ...copy }));
     // Past the search, which is done.
     if (isAdded) router.dismissTo(`/collection/${id}`);
   }
 
   function add() {
-    const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
-    // Cards that the deck refuses are not taken from anywhere.
-    if (isDeck && !findRefusal(readDeck(collection, findDetails), picked, findDetails)) {
-      pickSource(id, picked, addPlanned);
-    } else addPlanned({ card: picked });
+    if (!isDeck) addPlanned(Array.from({ length: count }, () => ({ card: picked })));
+    // Cards that the deck refuses are not taken from anywhere. Only says why.
+    else if (isRefused(count)) addPlanned([{ card: picked, plannedAt: Date.now() }]);
+    else pickSource(id, picked, count, addPlanned);
   }
 
   return (
@@ -92,7 +97,30 @@ function CardAdder({ collection, catalog, card }: Props) {
       <ActionBar>
         <View style={styles.action}>
           <RefusalMessage refusal={refusal} />
-          <Button label={isDeck ? 'Add to deck' : 'Add to collection'} onPress={add} />
+          <View style={styles.row}>
+            <StepButton
+              symbol="−"
+              label="One copy less"
+              onPress={() => setCount(count - 1)}
+              disabled={count === 1}
+            />
+            <Text
+              style={styles.count}
+              accessibilityLabel={count === 1 ? '1 copy' : `${count} copies`}
+              accessibilityLiveRegion="polite"
+            >
+              {count}
+            </Text>
+            <StepButton
+              symbol="+"
+              label="One copy more"
+              onPress={() => setCount(count + 1)}
+              disabled={isRefused(count + 1)}
+            />
+            <View style={styles.button}>
+              <Button label={isDeck ? 'Add to deck' : 'Add to collection'} onPress={add} />
+            </View>
+          </View>
         </View>
       </ActionBar>
       {picker}
@@ -107,4 +135,14 @@ const styles = StyleSheet.create({
   number: { color: '#ffb545', fontSize: 16, marginTop: 4 },
   owned: { color: '#8ec5ff', fontSize: 16, marginTop: 4 },
   action: { flex: 1, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  count: {
+    minWidth: 32,
+    textAlign: 'center',
+    color: '#ffffff',
+    fontSize: 22,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  button: { flex: 1, marginLeft: 8 },
 });

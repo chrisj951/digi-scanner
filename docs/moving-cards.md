@@ -33,6 +33,8 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 | A7  | Look for a card, but leave it in the box          | Cancel when asked for the box                         | Nothing changed                                                  |
 | A8  | Change your mind, and put the card in another box | Remove it from the deck, pick the box                 | It is on top of that box, also if another deck misses it         |
 | A9  | Take the other art for a second deck              | Add it to that deck                                   | The first deck still has its own art                             |
+| A10 | Take several copies at once                       | Set how many, pick a box, then another for the rest   | Each picked box gives as many as it has                          |
+| A11 | Look for several copies, but leave them           | Cancel when asked again                               | Nothing changed                                                  |
 
 ## From one deck to another
 
@@ -55,6 +57,8 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 | D15 | Build a deck from all the cards of another that it needs | **Get missing cards**, pick that deck                    | It has all of them at once, in the same art where possible. Other decks keep theirs |
 | D16 | Take all cards that a deck needs out of a box            | **Get missing cards**, pick the box                      | They are in the deck, and the others stay in the box                                |
 | D17 | Look where the missing cards are, but leave them         | **Get missing cards**, then cancel                       | Nothing changed                                                                     |
+| D18 | Take several copies from a box and decks                 | Set how many, **Move from** each deck                    | The box goes first. Each deck gives as many as it has                               |
+| D19 | The same, but leave the cards in the deck                | **Add without moving**                                   | They stay there, and the new deck lists the copies                                  |
 
 ## Buying a card that a deck misses
 

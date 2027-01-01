@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
+import type { CollectionChange, Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import {
   findInOtherDecks,
   findSpares,
   pickCopyToMove,
   planMove,
+  type OwnedCard,
   type PlannedCard,
 } from '../collections/ownership.ts';
 import { countArts, type Place } from '../collections/searchCollections.ts';
@@ -17,11 +19,17 @@ import { formatCardNumber, fullNameOfArt } from './formatCardNumber.ts';
 
 type Question = {
   card: Card;
+  /** How many copies still need a source. */
+  count: number;
   /** The collections to take it from. Without any, it can be moved from one of the other decks. */
   places: Place[];
   otherDecks: ReturnType<typeof findInOtherDecks>;
-  /** Receives how to add the card. */
-  onPick: (planned: PlannedCard) => void;
+  /** The copies that have a source already. */
+  planned: PlannedCard[];
+  /** Which of those leave another deck, once all copies have a source. */
+  moves: { deckId: string; scanId: number }[];
+  /** Receives how to add each copy. */
+  onPick: (planned: PlannedCard[]) => void;
 };
 
 const planNow = (card: Card, takenFromId?: string): PlannedCard => ({
@@ -30,55 +38,111 @@ const planNow = (card: Card, takenFromId?: string): PlannedCard => ({
   takenFromId,
 });
 
+const planMoveNow = (card: Card, owned: OwnedCard) => planMove(card, owned, Date.now());
+const moveOutNow = (scanId: number): CollectionChange => ({
+  type: 'movedOut',
+  scanId,
+  now: Date.now(),
+});
+
+/** The cards that leave a collection for this one: the lowest ones, those in the same art first. */
+function findTaken({ card, count }: Question, { scans }: Place): Scan[] {
+  const isSameArt = (scan: Scan) => photoIdOf(scan.card) === photoIdOf(card);
+  const sameArt = scans.filter(isSameArt);
+  return [...sameArt, ...scans.filter((scan) => !isSameArt(scan))].slice(0, count);
+}
+
 /**
  * Asks which collection to take a card from that is added to a deck, if several have it, or whether
- * to move it if only other decks do. Render `picker` for the question.
+ * to move it if only other decks do. Each gives as many copies as it has, and the question is asked
+ * again for the rest. Nothing changes before all copies have a source. Render `picker` for it.
  */
 export function useSourcePicker() {
   const { collections, findShown, change } = useCollections();
   const [question, setQuestion] = useState<Question | null>(null);
 
-  /** Canceling gives nothing. */
-  function pickSource(deckId: string, card: Card, onPick: Question['onPick']) {
-    const places = findSpares(collections, card.number);
-    const otherDecks =
-      places.length === 0 ? findInOtherDecks(collections, deckId, card.number) : [];
-    if (places.length > 1 || otherDecks.length > 0) {
-      setQuestion({ card, places, otherDecks, onPick });
-    } else onPick(planNow(card, places[0]?.collection.id));
+  /** Canceling gives nothing, also if some copies had a source already. */
+  function pickSource(deckId: string, card: Card, count: number, onPick: Question['onPick']) {
+    proceed({
+      card,
+      count,
+      places: findSpares(collections, card.number),
+      otherDecks: findInOtherDecks(collections, deckId, card.number),
+      planned: [],
+      moves: [],
+      onPick,
+    });
   }
 
-  function listMoves({ card, otherDecks, onPick }: Question): Choice[] {
-    const moves = otherDecks.map(({ deck, cards }) => ({
-      key: deck.id,
-      title: `Move from ${deck.name}`,
-      detail: `${cards.length}×`,
+  /** Asks for the next copies if there is a choice, and finishes once all have a source. */
+  function proceed(next: Question) {
+    const { count, places, otherDecks } = next;
+    if (count > 0 && places.length === 1) takeFrom(next, places[0]);
+    else if (count > 0 && places.length + otherDecks.length > 0) setQuestion(next);
+    else finish(next);
+  }
+
+  function takeFrom(asked: Question, place: Place) {
+    const taken = findTaken(asked, place);
+    proceed({
+      ...asked,
+      count: asked.count - taken.length,
+      places: asked.places.filter((other) => other !== place),
+      planned: [...asked.planned, ...taken.map(() => planNow(asked.card, place.collection.id))],
+    });
+  }
+
+  function moveFrom(asked: Question, source: Question['otherDecks'][number]) {
+    const { card, count } = asked;
+    const moved: OwnedCard[] = [];
+    let left = source.cards;
+    while (moved.length < count && left.length > 0) {
+      const next = pickCopyToMove(left, card);
+      moved.push(next);
+      left = left.filter((other) => other !== next);
+    }
+    proceed({
+      ...asked,
+      count: count - moved.length,
+      otherDecks: asked.otherDecks.filter((other) => other !== source),
+      planned: [...asked.planned, ...moved.map((owned) => planMoveNow(card, owned))],
+      moves: [...asked.moves, ...moved.map(({ scanId }) => ({ deckId: source.deck.id, scanId }))],
+    });
+  }
+
+  /** Adds the copies that are left without a card for them. */
+  function finish({ card, count, planned, moves, onPick }: Question) {
+    for (const { deckId, scanId } of moves) change(deckId, moveOutNow(scanId));
+    onPick([...planned, ...Array.from({ length: count }, () => planNow(card))]);
+  }
+
+  function listMoves(asked: Question): Choice[] {
+    const moves = asked.otherDecks.map((source) => ({
+      key: source.deck.id,
+      title: `Move from ${source.deck.name}`,
+      detail: `${source.cards.length}×`,
       note: 'That deck still lists it, as being in another deck',
-      onPress: () => {
-        const now = Date.now();
-        const moved = pickCopyToMove(cards, card);
-        change(deck.id, { type: 'movedOut', scanId: moved.scanId, now });
-        onPick(planMove(card, moved, now));
-      },
+      onPress: () => moveFrom(asked, source),
     }));
     const keep = {
       key: 'keep',
       title: 'Add without moving',
       note: 'Marks it as being in another deck',
-      onPress: () => onPick(planNow(card)),
+      onPress: () => finish(asked),
     };
     return [...moves, keep];
   }
 
-  function describe({ card }: Question, { collection, scans }: Place): string {
-    const arts = countArts(scans).map(
-      ({ art, count }) => `${count}× ${fullNameOfArt(card.number, art)}`,
+  function describe(asked: Question, place: Place): string {
+    const arts = countArts(place.scans).map(
+      ({ art, count }) => `${count}× ${fullNameOfArt(asked.card.number, art)}`,
     );
-    // The same one that leaves the collection.
-    const taken = scans.find((scan) => photoIdOf(scan.card) === photoIdOf(card)) ?? scans[0];
-    const shown = findShown(collection.id)!.scans;
-    const position = shown.findIndex(({ id }) => id === taken.id) + 1;
-    return [...arts, `Takes card ${position} of ${shown.length}`].join('\n');
+    // The same ones that leave the collection.
+    const taken = new Set(findTaken(asked, place).map(({ id }) => id));
+    const shown = findShown(place.collection.id)!.scans;
+    const positions = shown.flatMap(({ id }, index) => (taken.has(id) ? [index + 1] : []));
+    const cards = positions.length === 1 ? 'card' : 'cards';
+    return [...arts, `Takes ${cards} ${positions.join(', ')} of ${shown.length}`].join('\n');
   }
 
   const picker = question && (
@@ -88,7 +152,11 @@ export function useSourcePicker() {
           ? `Take ${toTcgplayerName(question.card)} from which collection?`
           : `${toTcgplayerName(question.card)} is in another deck`
       }
-      message={formatCardNumber(question.card)}
+      message={
+        question.count > 1
+          ? `${formatCardNumber(question.card)}, ${question.count} copies to add`
+          : formatCardNumber(question.card)
+      }
       choices={
         question.places.length === 0
           ? listMoves(question)
@@ -97,7 +165,7 @@ export function useSourcePicker() {
               title: place.collection.name,
               detail: `${place.scans.length}×`,
               note: describe(question, place),
-              onPress: () => question.onPick(planNow(question.card, place.collection.id)),
+              onPress: () => takeFrom(question, place),
             }))
       }
       onClose={() => setQuestion(null)}

@@ -144,6 +144,16 @@ test('says why a card can not be added', () => {
   expect(findRefusal(read(...copies(egg, 4), egg2), egg2, findDetails)).toMatch('5 Digi-Eggs');
 });
 
+test('says why several copies can not be added at once', () => {
+  expect(findRefusal(read(agumon), agumon, findDetails, 3)).toBeNull();
+  expect(findRefusal(read(agumon), agumon, findDetails, 4)).toMatch('4 copies');
+  expect(findRefusal(read(...filler(48)), agumon, findDetails, 2)).toBeNull();
+  expect(findRefusal(read(...filler(48)), agumon, findDetails, 3)).toMatch('48 cards');
+  const egg2 = cardOf('BT1-002');
+  expect(findRefusal(read(...copies(egg, 3)), egg2, findDetails, 2)).toBeNull();
+  expect(findRefusal(read(...copies(egg, 3)), egg2, findDetails, 3)).toMatch('3 Digi-Eggs');
+});
+
 describe('changing a deck', () => {
   /** Applies changes the way screens do, and returns the cards and the last refusal. */
   function apply(cards: Card[], ...changes: CollectionChange[]) {

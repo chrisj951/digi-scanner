@@ -124,19 +124,24 @@ export function isValidDeck({ entries, mainCount, digiEggCount }: Deck): boolean
   );
 }
 
-/** Why another copy of a card can't be added, or null if it can. */
-export function findRefusal(deck: Deck, card: Card, findDetails: FindDetails): string | null {
+/** Why more copies of a card can't be added, or null if they can. */
+export function findRefusal(
+  deck: Deck,
+  card: Card,
+  findDetails: FindDetails,
+  added = 1,
+): string | null {
   const others = deck.copies.filter((other) => other.card.number !== card.number);
   const count = deck.copies.find((other) => other.card.number === card.number)?.count ?? 0;
-  const copies = toCopies(card, count + 1, findDetails(card.number));
+  const copies = toCopies(card, count + added, findDetails(card.number));
   const problem = findProblem(copies, [...others, copies]);
   if (problem) return problem;
   if (copies.isDigiEgg) {
-    return deck.digiEggCount >= MAX_DIGI_EGGS
+    return deck.digiEggCount + added > MAX_DIGI_EGGS
       ? `The deck already has ${deck.digiEggCount} Digi-Eggs`
       : null;
   }
-  return deck.mainCount >= DECK_SIZE ? `The deck already has ${deck.mainCount} cards` : null;
+  return deck.mainCount + added > DECK_SIZE ? `The deck already has ${deck.mainCount} cards` : null;
 }
 
 /** A card that was not added to a deck. */

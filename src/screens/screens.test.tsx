@@ -1303,6 +1303,23 @@ describe('adding by name', () => {
     expect(box.scans.map(({ card }) => card)).toEqual([agumon, { ...agumon, art: 2 }]);
   });
 
+  test('adds as many copies as chosen, in the same art', async () => {
+    mockArts = [0, 1];
+    await open('/collection/box2/add/BT1-010');
+    expect(button('One copy less')).toBeDisabled();
+    await press('One copy more');
+    await press('One copy more');
+    await press('One copy more');
+    await press('One copy less');
+    expect(screen.getByLabelText('3 copies')).toBeOnTheScreen();
+    await press('Alternate art 1');
+    await press('Add to collection');
+    expect(screen).toHavePathname('/collection/box2');
+    const box = (mockSave.mock.lastCall![0] as Collection[]).find(({ id }) => id === 'box2')!;
+    const copy = { ...agumon, art: 1 };
+    expect(box.scans.map(({ card }) => card)).toEqual([gabumon, copy, copy, copy]);
+  });
+
   test('works on an empty collection, and says when no card matches', async () => {
     mockLoad.mockReturnValue([createCollection('box', 'Box')]);
     await open('/collection/box/add');
@@ -1765,6 +1782,28 @@ describe('a deck', () => {
     await press('Add to deck');
     expect(screen).toHavePathname('/collection/deck');
     expect(savedCards('Deck')).toHaveLength(6);
+  });
+
+  test('takes no more copies at once than the rules allow', async () => {
+    await openDeck([gabumon, agumon], '/add/BT1-010');
+    await press('One copy more');
+    expect(button('One copy more')).toBeEnabled();
+    await press('One copy more');
+    expect(button('One copy more')).toBeDisabled();
+    await press('Add to deck');
+    expect(screen).toHavePathname('/collection/deck');
+    expect(savedCards('Deck')).toEqual(['Gabumon', 'Agumon', 'Agumon', 'Agumon', 'Agumon']);
+  });
+
+  test('refuses a card added by name while it waits for a copy of it', async () => {
+    const deck = createCollection('deck', 'Deck', [agumon, agumon, agumon, agumon], true, 1);
+    const scans = deck.scans.map((scan) => ({ ...scan, isMissing: true as const }));
+    mockLoad.mockReturnValue([{ ...deck, scans }]);
+    mockCatalogState = { status: 'ready', catalog: known };
+    await open('/collection/deck/add/BT1-010');
+    await press('Add to deck');
+    expect(screen.getByText(/^Agumon .* was not added/)).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
   });
 
   test.each([
