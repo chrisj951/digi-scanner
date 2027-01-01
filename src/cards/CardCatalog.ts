@@ -1,5 +1,5 @@
 import { extractLookupKeys, setOf, toLookupKey } from './cardNumber.ts';
-import { createCardMatcher } from './cardSearch.ts';
+import { createCardMatcher, createCardRanker } from './cardSearch.ts';
 import { compareNewestFirst, compareSetNames } from './setOrder.ts';
 import type { Card, CardDetails, ListedCard } from './types.ts';
 
@@ -72,6 +72,22 @@ export class CardCatalog {
   /** Finds cards by anything known about them, newest set and highest number first. */
   findAll(matches: (card: Card, details?: CardDetails) => boolean): Card[] {
     return this.newestFirst.filter((card) => matches(card, this.findDetails(card.number)));
+  }
+
+  /**
+   * Finds cards by their name, number or text, best match first. Equally good ones are in the
+   * order of `findAll`, which an empty query leaves as it is.
+   */
+  searchAll(query: string, matches: (card: Card, details?: CardDetails) => boolean): Card[] {
+    if (query.trim() === '') return this.findAll(matches);
+    const rank = createCardRanker(query);
+    const ranks = new Map<Card, number>();
+    return this.findAll((card, details) => {
+      const cardRank = matches(card, details) ? rank(card, details) : undefined;
+      if (cardRank === undefined) return false;
+      ranks.set(card, cardRank);
+      return true;
+    }).sort((a, b) => ranks.get(a)! - ranks.get(b)!);
   }
 
   /** Returns every known card whose number appears in the text, in reading order. */

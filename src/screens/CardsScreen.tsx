@@ -4,7 +4,6 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import { matchesFilter, type CardFilter } from '../cards/cardFilter.ts';
-import { createCardMatcher } from '../cards/cardSearch.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import { useCollections } from '../collections/CollectionsProvider';
@@ -48,19 +47,17 @@ function CardBrowser({ catalog }: { catalog: CardCatalog }) {
   useBackAction(query.trim() !== '' || filter.length > 0, clearAll);
   // Typing stays smooth while thousands of cards are searched.
   const searched = useDeferredValue(query);
-  const cards = useMemo(() => {
-    const matchesQuery = searched.trim() === '' ? () => true : createCardMatcher(searched);
-    return catalog.findAll(
-      (card, details) => matchesQuery(card) && matchesFilter(filter, card, details),
-    );
-  }, [catalog, searched, filter]);
+  const cards = useMemo(
+    () => catalog.searchAll(searched, (card, details) => matchesFilter(filter, card, details)),
+    [catalog, searched, filter],
+  );
 
   return (
     <View style={styles.screen}>
       <View style={styles.search}>
         <TextField
           accessibilityLabel="Search all cards"
-          placeholder="Search by card name or number"
+          placeholder="Search by name, number or text"
           value={query}
           onChangeText={setQuery}
           onClear={() => setQuery('')}

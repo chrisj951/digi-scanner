@@ -2120,6 +2120,8 @@ describe('the cards tab', () => {
     expect(screen.getByText('3 cards')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gabu');
     expect(shown()).toEqual(['Gabumon']);
+    await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'gain 1 MEMORY');
+    expect(shown()).toEqual(['Patamon']);
     await fireEvent.changeText(screen.getByLabelText('Search all cards'), 'nothing');
     expect(screen.getByText(/^No matching card/)).toBeOnTheScreen();
     await press('Clear search all cards');

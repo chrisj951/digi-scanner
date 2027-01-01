@@ -105,10 +105,7 @@ function meetsCriterion(
     case 'keyword':
       return details.keywords.includes(condition.value);
     case 'text':
-      return [
-        ...Object.values(details.effects),
-        ...(details.alternateDigivolutions ?? []).map(({ text }) => text),
-      ].some((text) => contains(text, condition.value));
+      return createTextMatcher(condition.value)(details);
     case 'cost':
       return compare(details.playCost, condition);
     case 'dp':
@@ -125,6 +122,27 @@ function compare(
   if (comparison === 'at least') return actual >= value;
   if (comparison === 'at most') return actual <= value;
   return actual === value;
+}
+
+/** Tells whether any effect on a card, or a special way to digivolve into it, contains the text. */
+export function createTextMatcher(text: string): (details: CardDetails) => boolean {
+  const part = simplify(text);
+  return (details) => simplifiedTexts(details).some((text) => text.includes(part));
+}
+
+/** Kept, as simplifying the texts of thousands of cards on each key press would be slow. */
+const textsByDetails = new WeakMap<CardDetails, string[]>();
+
+function simplifiedTexts(details: CardDetails): string[] {
+  let texts = textsByDetails.get(details);
+  if (!texts) {
+    texts = [
+      ...Object.values(details.effects),
+      ...(details.alternateDigivolutions ?? []).map(({ text }) => text),
+    ].map(simplify);
+    textsByDetails.set(details, texts);
+  }
+  return texts;
 }
 
 function contains(text: string, part: string): boolean {

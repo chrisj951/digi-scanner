@@ -1,5 +1,5 @@
 import { CardCatalog } from './CardCatalog';
-import type { CardDetails } from './types';
+import type { Card, CardDetails, ListedCard } from './types';
 
 const catalog = new CardCatalog([
   { number: 'BT1-010', name: 'Agumon' },
@@ -46,6 +46,39 @@ test('searches by part of a name or number, sorted by name and number', () => {
 test('finds cards by anything, newest set and highest number first', () => {
   const found = catalog.findAll((card) => card.number !== 'ST1-03');
   expect(found.map((card) => card.number)).toEqual(['BT10-040', 'BT1-010', 'P-021']);
+});
+
+test('finds the closest names first, then numbers, and then text', () => {
+  const card = (number: string, name: string, main?: string): ListedCard => ({
+    number,
+    name,
+    details: main
+      ? { type: 'Digimon', colors: [], traits: [], keywords: [], effects: { main } }
+      : undefined,
+  });
+  const ranked = new CardCatalog([
+    card('BT9-001', 'Patamon', 'Delete 1 [Greymon].'),
+    card('BT8-001', 'MetalGreymon', 'Digivolve from [Greymon].'),
+    card('BT7-001', 'Ancient Greymon'),
+    card('BT6-001', 'Copy (Greymon)'),
+    card('BT5-001', 'Greymon (X Antibody)'),
+    card('BT4-001', 'Greymon'),
+    card('BT3-001', 'Greymon'),
+    card('BT2-001', 'Gabumon', 'Gain 1 memory.'),
+    card('BT1-001', 'Biyomon', 'You may treat this as BT4-001.'),
+  ]);
+  const search = (query: string, matches: (card: Card) => boolean = () => true) =>
+    ranked.searchAll(query, matches).map(({ number }) => number.split('-')[0]);
+  expect(search(' greymon ')).toEqual(['BT4', 'BT3', 'BT5', 'BT7', 'BT6', 'BT8', 'BT9']);
+  expect(search('greymon', ({ name }) => name !== 'Greymon')).toEqual([
+    'BT5',
+    'BT7',
+    'BT6',
+    'BT8',
+    'BT9',
+  ]);
+  expect(search('bt4-001')).toEqual(['BT4', 'BT1']);
+  expect(search(' ')).toHaveLength(9);
 });
 
 test('lists the sets of all cards in the order of their numbers', () => {
