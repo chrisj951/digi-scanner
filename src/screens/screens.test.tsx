@@ -975,6 +975,7 @@ describe('card details', () => {
       'Alternate digivolve cost: 2, 0',
       'DP: none',
       'Rarity: none',
+      'Native effects: Blocker',
       'Keywords: Blocker',
     ]) {
       expect(screen.getByLabelText(fact)).toBeOnTheScreen();

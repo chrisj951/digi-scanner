@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loadCardPages } from '../cards/cardPagesStore.ts';
 import { artOf, photoIdOf } from '../cards/cardPhoto.ts';
+import { findNativeKeywords } from '../cards/keywords.ts';
 import { findTcgplayerArtName, tcgplayerUrl, toTcgplayerName } from '../cards/tcgplayer.ts';
 import { metaDecksUrl, tournamentDecksUrl } from '../cards/tournamentDecks.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
@@ -218,6 +219,7 @@ function Details({ details }: { details: CardDetails }) {
     ['Attribute', details.attribute],
     ['Traits', details.traits.join(', ')],
     ['Rarity', details.rarity],
+    ['Native effects', findNativeKeywords(details).join(', ')],
     ['Keywords', details.keywords.join(', ')],
   ];
   return (
