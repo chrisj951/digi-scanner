@@ -17,6 +17,7 @@ type Criterion =
   | { field: 'native'; value: string }
   | { field: 'color'; value: CardColor }
   | { field: 'type'; value: CardType }
+  | { field: 'level'; value: number }
   /** The cost is the one to play the card, or to use it for options and dual cards. */
   | { field: 'cost' | 'dp'; value: number; comparison: Comparison }
   /** A whole set, such as "BT1". */
@@ -37,6 +38,7 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
   name: 'Name',
   color: 'Color',
   type: 'Card type',
+  level: 'Level',
   trait: 'Trait',
   native: 'Native effect',
   keyword: 'Keyword',
@@ -112,6 +114,8 @@ function meetsCriterion(
       return findNativeKeywords(details).includes(condition.value);
     case 'text':
       return createTextMatcher(condition.value)(details);
+    case 'level':
+      return details.level === condition.value;
     case 'cost':
       return compare(details.playCost, condition);
     case 'dp':

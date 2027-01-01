@@ -2324,6 +2324,22 @@ describe('the cards tab', () => {
     expect(shown()).toEqual([]);
   });
 
+  test('filters by level', async () => {
+    const catalog = new CardCatalog([
+      { ...agumon, details: detailsOf({ level: 3 }) },
+      { ...gabumon, details: detailsOf({ level: 6 }) },
+    ]);
+    mockCatalogState = { status: 'ready', catalog };
+    await open('/cards');
+    await press('Add filter');
+    await press('Level');
+    expect(button('0')).toBeOnTheScreen();
+    expect(button('7')).toBeOnTheScreen();
+    await press('6');
+    expect(button('Remove filter Level: 6')).toBeOnTheScreen();
+    expect(shown()).toEqual(['Gabumon']);
+  });
+
   test('filters by cost, without keeping what was typed for DP', async () => {
     await open('/cards');
     await press('Add filter');

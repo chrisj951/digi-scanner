@@ -37,6 +37,8 @@ const FIELDS = Object.entries(FIELD_LABELS).map(([value, label]) => ({
   label,
 }));
 
+const LEVELS = ['0', '1', '2', '3', '4', '5', '6', '7'];
+
 const toOptions = <T extends string>(values: readonly T[]) =>
   values.map((value) => ({ value, label: value }));
 
@@ -90,6 +92,13 @@ export function ConditionPicker({ catalog, onPick, onClose }: Props) {
             label="Find a keyword"
             names={catalog.keywords}
             onPick={(value) => pick({ field, value })}
+          />
+        );
+      case 'level':
+        return (
+          <ChoiceChips
+            options={toOptions(LEVELS)}
+            onSelect={(value) => pick({ field, value: Number(value) })}
           />
         );
       case 'dp':

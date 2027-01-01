@@ -114,6 +114,11 @@ test('compares DP, which not every card has', () => {
   expect(matches({ field: 'dp', comparison: 'at most', value: 0 }, { dp: undefined })).toBe(false);
 });
 
+test('compares the level, which not every card has', () => {
+  const find = (level?: number) => matches({ field: 'level', value: 6 }, { level });
+  expect([5, 6, 7, undefined].map(find)).toEqual([false, true, false, false]);
+});
+
 test('compares the cost, which can be 0 or missing', () => {
   const find = (comparison: Comparison, value: number, playCost?: number) =>
     matches({ field: 'cost', comparison, value }, { playCost });
