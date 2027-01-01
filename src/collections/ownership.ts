@@ -1,10 +1,10 @@
-import { photoIdOf } from '../cards/cardPhoto.ts';
+import { artOf, artPhotoId, photoIdOf } from '../cards/cardPhoto.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import type { Card } from '../cards/types.ts';
 import {
   changeCollection,
   createCollection,
-  findFirstPlanned,
+  withoutCard,
   type Collection,
   type Scan,
 } from './collection.ts';
@@ -15,9 +15,14 @@ export type CopySource =
   | { from: 'owned' }
   /** Only a copy with another art is left for it. */
   | { from: 'otherArt' }
+  /** The deck has no card for it, but these collections do. */
+  | { from: 'collection'; collectionNames: string[] }
   /** All owned copies that could be used are in these decks. */
   | { from: 'otherDeck'; deckNames: string[] }
   | { from: 'unowned' };
+
+/** Whether a card lies in the deck for a copy with this source. */
+export const isOwned = ({ from }: CopySource) => from === 'owned' || from === 'otherArt';
 
 type Copy = { collection: Collection; scan: Scan };
 
@@ -36,20 +41,24 @@ const copiesOf = (collections: Collection[], cardNumber: string): Copy[] =>
   );
 
 const hasSameArt = (a: Copy, b: Copy) => photoIdOf(a.scan.card) === photoIdOf(b.scan.card);
+/** Whether an owned copy looks like the one that lies in a deck for a copy there. */
+const isLikeHeld = ({ scan: { card, heldArt } }: Copy, owned: Copy) =>
+  photoIdOf(owned.scan.card) === artPhotoId(card.number, heldArt ?? artOf(card));
 const isTakenFrom = ({ scan }: Copy, { collection }: Copy) => scan.takenFromId === collection.id;
 
 /** Which owned copy to use for one in a deck, from the best to any. */
 const PREFERENCES: ((copy: Copy, owned: Copy) => boolean)[] = [
-  (copy, owned) => isTakenFrom(copy, owned) && hasSameArt(copy, owned),
+  (copy, owned) => isTakenFrom(copy, owned) && isLikeHeld(copy, owned),
   isTakenFrom,
-  hasSameArt,
+  isLikeHeld,
   () => true,
 ];
 
 /**
  * Hands out the owned copies of a card to the decks that use it. Cards that were scanned into a
  * deck lie in it, so they stay there. Those in collections go to the copies that were added to a
- * deck by name, where the first one added comes first, whichever deck that is in.
+ * deck by name, where the first one added comes first, whichever deck that is in. Copies that are
+ * known to miss their card stay without one, as somebody has to put it in the deck first.
  */
 function handOut(copies: Copy[]) {
   const inDecks = copies.filter(({ collection }) => collection.isDeck);
@@ -63,12 +72,13 @@ function handOut(copies: Copy[]) {
 
   // First how many each deck gets, so that a later deck can't take a card because of its art.
   const shares = new Map<string, number>();
-  for (const { collection } of planned.slice(0, spare.length)) {
+  const candidates = planned.filter(({ scan }) => !scan.isMissing);
+  for (const { collection } of candidates.slice(0, spare.length)) {
     shares.set(collection.id, (shares.get(collection.id) ?? 0) + 1);
   }
-  let missing: Copy[] = planned;
+  let waiting = candidates;
   for (const fits of PREFERENCES) {
-    missing = missing.filter((copy) => {
+    waiting = waiting.filter((copy) => {
       const share = shares.get(copy.collection.id);
       const index = share ? spare.findIndex((other) => fits(copy, other)) : -1;
       if (index < 0) return true;
@@ -78,7 +88,58 @@ function handOut(copies: Copy[]) {
       return false;
     });
   }
+  const missing = planned.filter((copy) => copy.scan.isMissing || waiting.includes(copy));
   return { spare, held, missing };
+}
+
+/**
+ * Writes down which copies in decks have a card, and which one. Do this before every change, so that
+ * the change moves no other cards: one that is put in a collection stays there, even if a deck
+ * misses it, and a deck keeps the card that lies in it.
+ */
+export function recordHeld(collections: Collection[]): Collection[] {
+  const recorded = new Map<Scan, Scan>();
+  const numbers = new Set(
+    collections.flatMap(({ isDeck, scans }) =>
+      isDeck ? scans.map(({ card }) => card.number) : [],
+    ),
+  );
+  for (const copies of groupByNumber(collections, ({ number }) => numbers.has(number))) {
+    const { held, missing } = handOut(copies);
+    for (const { scan } of missing) {
+      if (!scan.isMissing) recorded.set(scan, withoutCard(scan, scan.plannedAt!));
+    }
+    for (const { scan, isOtherArt, takenFrom } of held) {
+      if (!takenFrom) continue;
+      const takenFromId = takenFrom.collection.id;
+      const art = isOtherArt ? artOf(takenFrom.scan.card) : undefined;
+      if (scan.takenFromId === takenFromId && scan.heldArt === art) continue;
+      const { heldArt, ...rest } = scan;
+      recorded.set(scan, { ...rest, takenFromId, ...(art !== undefined && { heldArt: art }) });
+    }
+  }
+  if (recorded.size === 0) return collections;
+  return collections.map((collection) =>
+    collection.scans.some((scan) => recorded.has(scan))
+      ? { ...collection, scans: collection.scans.map((scan) => recorded.get(scan) ?? scan) }
+      : collection,
+  );
+}
+
+/** Deletes a collection or deck. Cards from it that are in decks are not owned anymore either. */
+export function deleteCollection(collections: Collection[], deletedId: string): Collection[] {
+  return collections
+    .filter(({ id }) => id !== deletedId)
+    .map((collection) =>
+      collection.scans.some(({ takenFromId }) => takenFromId === deletedId)
+        ? {
+            ...collection,
+            scans: collection.scans.map((scan) =>
+              scan.takenFromId === deletedId ? withoutCard(scan, scan.plannedAt!) : scan,
+            ),
+          }
+        : collection,
+    );
 }
 
 const namesOf = (copies: Copy[]) => [...new Set(copies.map(({ collection }) => collection.name))];
@@ -90,7 +151,7 @@ export function findCopySources(
 ): Map<number, CopySource> {
   const sources = new Map<number, CopySource>();
   for (const cardNumber of new Set(deck.scans.map(({ card }) => card.number))) {
-    const { held, missing } = handOut(copiesOf(collections, cardNumber));
+    const { spare, held, missing } = handOut(copiesOf(collections, cardNumber));
     for (const { collection, scan, isOtherArt } of held) {
       if (collection.id === deck.id)
         sources.set(scan.id, { from: isOtherArt ? 'otherArt' : 'owned' });
@@ -98,14 +159,13 @@ export function findCopySources(
     const elsewhere = held.filter(({ collection }) => collection.id !== deck.id);
     missing
       .filter(({ collection }) => collection.id === deck.id)
-      .forEach(({ scan }, index) =>
-        sources.set(
-          scan.id,
-          index < elsewhere.length
-            ? { from: 'otherDeck', deckNames: namesOf(elsewhere) }
-            : { from: 'unowned' },
-        ),
-      );
+      .forEach(({ scan }, index) => {
+        if (index < spare.length) {
+          sources.set(scan.id, { from: 'collection', collectionNames: namesOf(spare) });
+        } else if (index < spare.length + elsewhere.length) {
+          sources.set(scan.id, { from: 'otherDeck', deckNames: namesOf(elsewhere) });
+        } else sources.set(scan.id, { from: 'unowned' });
+      });
   }
   return sources;
 }
@@ -300,35 +360,16 @@ export function findInOtherDecks(
 
 /**
  * How to add an owned card to a deck that is moved there from another one, which has to change by
- * `movedOut`. It must not go to another copy that waits for one, so it is added before those.
+ * `movedOut` first.
  */
 export function planMove(
   card: Card,
-  fromDeck: Collection,
   { card: ownedCard, takenFrom }: OwnedCard,
+  now: number,
 ): PlannedCard {
   // It was scanned, so it is the card itself that lies in the deck.
   if (!takenFrom) return { card: ownedCard };
-  const { plannedAt } = findFirstPlanned(fromDeck, card.number)!;
-  return { card, plannedAt: plannedAt! - 1, takenFromId: takenFrom.collection.id };
-}
-
-/**
- * Finds the copy among these of one card in a deck that waits for a card in another deck, and the
- * decks that it can be moved from. Null if none does.
- */
-export function findMoves(
-  collections: Collection[],
-  deck: Collection,
-  scanIds: number[],
-): { scanId: number; decks: Collection[] } | null {
-  const sources = findCopySources(collections, deck);
-  const scan = deck.scans.findLast(
-    ({ id }) => scanIds.includes(id) && sources.get(id)!.from === 'otherDeck',
-  );
-  if (!scan) return null;
-  const others = findInOtherDecks(collections, deck.id, scan.card.number);
-  return { scanId: scan.id, decks: others.map((other) => other.deck) };
+  return { card, plannedAt: now, takenFromId: takenFrom.collection.id };
 }
 
 /** Which of the owned copies to move for a card: one with the same art if there is one. */
@@ -336,38 +377,141 @@ export function pickCopyToMove(cards: OwnedCard[], card: Card): OwnedCard {
   return cards.find((owned) => photoIdOf(owned.card) === photoIdOf(card)) ?? cards[0];
 }
 
+/** Where a card comes from that is put in a deck for a copy without one. */
+export type FillSource =
+  | { type: 'collection' | 'deck'; id: string }
+  /** It was not owned before, for example because it was bought. */
+  | { type: 'new' };
+
 /**
- * Moves an owned card from another deck to a copy in this one that waits for it. Both copies
- * keep their places, and the one in the other deck waits for a card from then on.
+ * Finds a copy without a card among these of one card in a deck, and the collections and decks that
+ * have a card for it. Null if all have one.
  */
-export function moveToDeck(
+export function findFills(
+  collections: Collection[],
+  deck: Collection,
+  scanIds: number[],
+): { scanId: number; places: Collection[]; decks: Collection[] } | null {
+  const sources = findCopySources(collections, deck);
+  const scan = deck.scans.findLast(({ id }) => scanIds.includes(id) && !isOwned(sources.get(id)!));
+  if (!scan) return null;
+  const { number } = scan.card;
+  return {
+    scanId: scan.id,
+    places: findSpares(collections, number).map(({ collection }) => collection),
+    decks: findInOtherDecks(collections, deck.id, number).map((other) => other.deck),
+  };
+}
+
+/** Puts a card in a deck for a copy without one. A deck that it is from misses it from then on. */
+export function fillCopy(
   collections: Collection[],
   deckId: string,
   scanId: number,
-  fromDeckId: string,
+  source: FillSource,
   now: number,
 ): Collection[] {
-  const { card } = collections
-    .find(({ id }) => id === deckId)!
-    .scans.find(({ id }) => id === scanId)!;
-  const source = findInOtherDecks(collections, deckId, card.number).find(
-    ({ deck }) => deck.id === fromDeckId,
+  const fillWith = (planned: PlannedCard, others = collections) =>
+    others.map((collection) =>
+      collection.id === deckId
+        ? {
+            ...collection,
+            scans: collection.scans.map((scan) =>
+              scan.id === scanId ? { id: scanId, ...planned } : scan,
+            ),
+          }
+        : collection,
+    );
+  const deck = collections.find(({ id }) => id === deckId)!;
+  const { card } = deck.scans.find(({ id }) => id === scanId)!;
+  if (source.type === 'new') return fillWith({ card });
+  if (source.type === 'collection') {
+    return fillWith({ card, plannedAt: now, takenFromId: source.id });
+  }
+  const { cards } = findInOtherDecks(collections, deckId, card.number).find(
+    (other) => other.deck.id === source.id,
   )!;
-  const moved = pickCopyToMove(source.cards, card);
-  const planned = planMove(card, source.deck, moved);
-  return collections.map((collection) => {
-    if (collection.id === deckId) {
-      return {
-        ...collection,
-        scans: collection.scans.map((scan) =>
-          scan.id === scanId ? { id: scanId, ...planned } : scan,
-        ),
-      };
+  const moved = pickCopyToMove(cards, card);
+  return fillWith(
+    planMove(card, moved, now),
+    collections.map((collection) =>
+      collection.id === source.id
+        ? changeCollection(collection, { type: 'movedOut', scanId: moved.scanId, now })
+        : collection,
+    ),
+  );
+}
+
+/** The cards that a collection or another deck has for copies without one. */
+function findCardsFor(
+  collections: Collection[],
+  deckId: string,
+  cardNumber: string,
+  sourceId: string,
+): Card[] {
+  const place = findSpares(collections, cardNumber).find(
+    ({ collection }) => collection.id === sourceId,
+  );
+  if (place) return place.scans.map(({ card }) => card);
+  const other = findInOtherDecks(collections, deckId, cardNumber).find(
+    ({ deck }) => deck.id === sourceId,
+  );
+  return other?.cards.map(({ card }) => card) ?? [];
+}
+
+/** A collection or deck, and how many of the cards that a deck misses it has. */
+export type Supplier = { collection: Collection; count: number };
+
+/** Finds the collections and other decks that have cards for copies without one, in this order. */
+export function findSuppliers(collections: Collection[], deck: Collection): Supplier[] {
+  const sources = findCopySources(collections, deck);
+  const missing = new Map<string, number>();
+  for (const { id, card } of deck.scans) {
+    if (isOwned(sources.get(id)!)) continue;
+    missing.set(card.number, (missing.get(card.number) ?? 0) + 1);
+  }
+  const counts = new Map<Collection, number>();
+  for (const [cardNumber, needed] of missing) {
+    const has = (collection: Collection, available: number) =>
+      counts.set(collection, (counts.get(collection) ?? 0) + Math.min(needed, available));
+    for (const { collection, scans } of findSpares(collections, cardNumber)) {
+      has(collection, scans.length);
     }
-    return collection.id === fromDeckId
-      ? changeCollection(collection, { type: 'movedOut', scanId: moved.scanId, now })
-      : collection;
+    for (const other of findInOtherDecks(collections, deck.id, cardNumber)) {
+      has(other.deck, other.cards.length);
+    }
+  }
+  const suppliers = collections.flatMap((collection) => {
+    const count = counts.get(collection);
+    return count ? [{ collection, count }] : [];
   });
+  const isDeck = ({ collection }: Supplier) => Boolean(collection.isDeck);
+  return [...suppliers.filter((supplier) => !isDeck(supplier)), ...suppliers.filter(isDeck)];
+}
+
+/**
+ * Puts all cards in a deck that it misses and that one collection or other deck has. It must be
+ * written down which ones it misses (`recordHeld`).
+ */
+export function fillAll(
+  collections: Collection[],
+  deckId: string,
+  source: { type: 'collection' | 'deck'; id: string },
+  now: number,
+): Collection[] {
+  const { scans } = collections.find(({ id }) => id === deckId)!;
+  let filled = collections;
+  let missing = scans.filter(({ isMissing }) => isMissing);
+  // Copies in the same art first, so that no other copy gets their card.
+  for (const isSameArt of [true, false]) {
+    missing = missing.filter(({ id, card }) => {
+      const cards = findCardsFor(filled, deckId, card.number, source.id);
+      const fits = cards.some((other) => !isSameArt || photoIdOf(other) === photoIdOf(card));
+      if (fits) filled = fillCopy(filled, deckId, id, source, now);
+      return !fits;
+    });
+  }
+  return filled;
 }
 
 /** Finds the collections that a card can be taken from, with the copies that are left there. */

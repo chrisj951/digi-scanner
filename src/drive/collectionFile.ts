@@ -1,9 +1,19 @@
 import type { Card } from '../cards/types.ts';
-import { changeCollection, createCollection, type Collection } from '../collections/collection.ts';
+import {
+  changeCollection,
+  createCollection,
+  type Collection,
+  type Scan,
+} from '../collections/collection.ts';
 import { isDeckColor, type DeckColor } from '../collections/deckColors.ts';
 
 /** Cards that were added to a deck by name have the time of that, and where they were taken from. Left out for others. */
-type FileCard = Card & { plannedAt?: number; takenFromId?: string };
+type FileCard = Card & {
+  plannedAt?: number;
+  takenFromId?: string;
+  isMissing?: true;
+  heldArt?: number;
+};
 
 /** What a collection looks like as a file, with its cards from the bottom of the stack up. */
 type CollectionFile = {
@@ -20,6 +30,7 @@ type CollectionFile = {
 };
 
 const isCount = (value: unknown) => Number.isInteger(value) && Number(value) > 0;
+const isArt = (value: unknown) => isCount(value) || value === 0;
 const isText = (value: unknown) => typeof value === 'string' && value !== '';
 
 export function writeCollectionFile({
@@ -31,15 +42,19 @@ export function writeCollectionFile({
   primaryScanId,
 }: Collection): string {
   // Always written the same way, so that equal collections have equal files.
-  const cards = scans.map(({ card: { number, name, stars, art }, plannedAt, takenFromId }) => ({
-    number,
-    name,
-    // Left out without any, so that files from before stars were read stay the same.
-    ...(stars && { stars }),
-    ...(art !== undefined && { art }),
-    ...(plannedAt !== undefined && { plannedAt }),
-    ...(takenFromId && { takenFromId }),
-  }));
+  const cards = scans.map(
+    ({ card: { number, name, stars, art }, plannedAt, takenFromId, isMissing, heldArt }) => ({
+      number,
+      name,
+      // Left out without any, so that files from before stars were read stay the same.
+      ...(stars && { stars }),
+      ...(art !== undefined && { art }),
+      ...(plannedAt !== undefined && { plannedAt }),
+      ...(takenFromId && { takenFromId }),
+      ...(isMissing && { isMissing }),
+      ...(heldArt !== undefined && { heldArt }),
+    }),
+  );
   const primaryPosition = scans.findIndex((scan) => scan.id === primaryScanId) + 1;
   const file: CollectionFile = {
     version: 1,
@@ -51,6 +66,17 @@ export function writeCollectionFile({
     ...(primaryPosition > 0 && { primaryPosition }),
   };
   return JSON.stringify(file);
+}
+
+/** How a card got into a deck, if it was not scanned into it. */
+function readPlan({ plannedAt, takenFromId, isMissing, heldArt }: FileCard): Partial<Scan> {
+  if (!Number.isInteger(plannedAt)) return {};
+  return {
+    plannedAt,
+    ...(isText(takenFromId) && { takenFromId }),
+    ...(isMissing === true && { isMissing }),
+    ...(isArt(heldArt) && { heldArt }),
+  };
 }
 
 /** Fails if the content is not a complete collection, since files can be edited on Drive. */
@@ -65,22 +91,25 @@ export function readCollectionFile(content: string): Collection {
   ) {
     throw new Error('The file is not a collection');
   }
-  const empty = createCollection(file.id!, file.name!, [], file.isDeck);
-  const collection = file.cards.reduce(
-    (collection, { number, name, stars, art, plannedAt, takenFromId }) =>
-      changeCollection(collection, {
-        type: 'scanned',
-        card: {
-          number,
-          name,
-          ...((isCount(stars) || stars === 'SP') && { stars }),
-          ...((isCount(art) || art === 0) && { art }),
-        },
-        ...(Number.isInteger(plannedAt) && { plannedAt }),
-        ...(isText(takenFromId) && { takenFromId }),
-      }),
-    isDeckColor(file.deckColor) ? { ...empty, deckColor: file.deckColor } : empty,
+  const created = createCollection(
+    file.id!,
+    file.name!,
+    file.cards.map(({ number, name, stars, art }) => ({
+      number,
+      name,
+      ...((isCount(stars) || stars === 'SP') && { stars }),
+      ...(isArt(art) && { art }),
+    })),
+    file.isDeck,
   );
+  const collection: Collection = {
+    ...created,
+    scans: created.scans.map((scan, index) => ({
+      ...scan,
+      ...(file.isDeck && readPlan(file.cards![index])),
+    })),
+    ...(isDeckColor(file.deckColor) && { deckColor: file.deckColor }),
+  };
   const primary = collection.scans[Number(file.primaryPosition) - 1];
   return primary
     ? changeCollection(collection, { type: 'primaryPicked', scanId: primary.id })

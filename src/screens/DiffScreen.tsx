@@ -49,9 +49,10 @@ export function DiffScreen() {
   const isRecolored = local.isDeck && onDrive.isDeck && local.deckColor !== onDrive.deckColor;
   const isPlannedOtherwise =
     differences.length === 0 &&
-    local.scans.some(({ plannedAt, takenFromId }, index) => {
+    local.scans.some((scan, index) => {
       const other = onDrive.scans[index];
-      return plannedAt !== other.plannedAt || takenFromId !== other.takenFromId;
+      const fields = ['plannedAt', 'takenFromId', 'isMissing', 'heldArt'] as const;
+      return fields.some((field) => scan[field] !== other[field]);
     });
   return (
     <FlatList

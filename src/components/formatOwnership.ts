@@ -8,8 +8,11 @@ export function describeSources(sources: CopySource[]): string[] {
   const count = (from: CopySource['from']) =>
     sources.filter((source) => source.from === from).length;
   const inOtherDeck = sources.find((source) => source.from === 'otherDeck');
+  const inCollection = sources.find((source) => source.from === 'collection');
   return [
     count('otherArt') > 0 && `${count('otherArt')} owned in another art`,
+    inCollection &&
+      `${count('collection')} to take from ${inCollection.collectionNames.join(' or ')}`,
     inOtherDeck && `${count('otherDeck')} ${formatDecks(inOtherDeck.deckNames)}`,
     count('unowned') > 0 && `${count('unowned')} unowned`,
   ].filter((line) => typeof line === 'string');

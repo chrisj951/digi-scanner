@@ -1377,7 +1377,7 @@ describe('a deck', () => {
     expect(screen.getByText('Main deck: 3 of 50 cards')).toBeOnTheScreen();
     expect(screen.getByText('Digi-Eggs: 1 of at most 5')).toBeOnTheScreen();
     expect(screen.getByText('This deck is not valid yet.')).toBeOnTheScreen();
-    expect(screen.getByText('Owned: 4 of 4 cards')).toBeOnTheScreen();
+    expect(screen.getByText('In this deck: 4 of 4 cards')).toBeOnTheScreen();
     expect(savedCards('Box 1 deck (2)')).toEqual(['Gabumon', 'Agumon', 'Yokomon', 'Gabumon']);
     expect(mockSave.mock.lastCall![0][0]).toEqual(box);
   });
@@ -1429,7 +1429,7 @@ describe('a deck', () => {
         'Show 1 of Gabumon, BT1-029, 1 owned in another art',
       ]);
       expect(screen.getByText('1 in another deck (Red deck)\n1 unowned')).toBeOnTheScreen();
-      expect(screen.getByText('Owned: 2 of 4 cards')).toBeOnTheScreen();
+      expect(screen.getByText('In this deck: 2 of 4 cards')).toBeOnTheScreen();
       expect(screen.getByText('In other decks: 1 card')).toBeOnTheScreen();
       expect(screen.getByText('Unowned: 1 card')).toBeOnTheScreen();
     });

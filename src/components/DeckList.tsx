@@ -17,16 +17,19 @@ import {
   type Deck,
   type DeckEntry,
 } from '../collections/deck.ts';
-import { findCopySources, findMoves, type CopySource } from '../collections/ownership.ts';
+import { findCopySources, isOwned, type CopySource } from '../collections/ownership.ts';
+import { Button } from './Button';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
-import { FlyoutMenu, type MenuItem, type Point } from './FlyoutMenu';
+import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { formatCards } from './formatCount.ts';
 import { describeSources } from './formatOwnership.ts';
+import { listFills } from './listFills.ts';
 import { Notice } from './Notice';
 import { useDestinationPicker } from './useDestinationPicker';
 import { useSourcePicker } from './useSourcePicker';
+import { useSupplierPicker } from './useSupplierPicker';
 
 type Props = {
   collection: Collection;
@@ -56,17 +59,21 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
     };
   }, [scans, catalog]);
 
-  const { collections, takeOut, moveHere } = useCollections();
+  const { collections, takeOut, fill } = useCollections();
   const { askDestination, picker: destinationPicker } = useDestinationPicker();
   const { pickSource, picker } = useSourcePicker();
+  const { pickSupplier, picker: supplierPicker } = useSupplierPicker(collection);
   const sources = useMemo(
     () => findCopySources(collections, collection),
     [collections, collection],
   );
 
+  const canGetCards = [...sources.values()].some(
+    ({ from }) => from === 'collection' || from === 'otherDeck',
+  );
+
   function removeOne({ scanIds }: DeckEntry) {
-    const isMissing = (scanId: number) =>
-      ['unowned', 'otherDeck'].includes(sources.get(scanId)!.from);
+    const isMissing = (scanId: number) => !isOwned(sources.get(scanId)!);
     // Copies without a card go first, as there is nothing to put away.
     const scanId = scanIds.findLast(isMissing) ?? scanIds.at(-1)!;
     const isAsked = askDestination({
@@ -75,16 +82,6 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
       onPick: (destination) => takeOut(collection.id, [scanId], destination),
     });
     if (!isAsked) onChange({ type: 'removed', scanId });
-  }
-
-  /** Offers to move a card here from each deck that has one, if a copy waits for it. */
-  function listMoves({ scanIds }: DeckEntry): MenuItem[] {
-    const moves = findMoves(collections, collection, scanIds);
-    if (!moves) return [];
-    return moves.decks.map(({ id, name }) => ({
-      label: `Move from ${name}`,
-      onPress: () => moveHere(collection.id, moves.scanId, id),
-    }));
   }
 
   /** The card that was long pressed. */
@@ -102,6 +99,9 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
           <View style={styles.header}>
             {header}
             {deck && <DeckSummary deck={deck} sources={[...sources.values()]} />}
+            {deck && canGetCards && (
+              <Button label="Get missing cards" variant="secondary" onPress={pickSupplier} />
+            )}
             {catalogState.status === 'loading' && <Notice message="Loading card list…" />}
             {catalogState.status === 'error' && (
               <Notice
@@ -146,12 +146,13 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         }}
       />
       {picker}
+      {supplierPicker}
       {destinationPicker}
       {menu && (
         <FlyoutMenu
           isOpen
           items={[
-            ...listMoves(menu.entry),
+            ...listFills(collections, collection, menu.entry.scanIds, fill),
             {
               label: 'Set as primary picture',
               // The copy that is removed last, so that the picture stays as long as there is one.
@@ -168,8 +169,11 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
 }
 
 function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
-  const inOtherDecks = sources.filter(({ from }) => from === 'otherDeck').length;
-  const unowned = sources.filter(({ from }) => from === 'unowned').length;
+  const count = (from: CopySource['from']) =>
+    sources.filter((source) => source.from === from).length;
+  const inCollections = count('collection');
+  const inOtherDecks = count('otherDeck');
+  const unowned = count('unowned');
   const { entries, mainCount, digiEggCount, unknownCount } = deck;
   return (
     <View style={styles.summary}>
@@ -180,8 +184,11 @@ function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
         Digi-Eggs: {digiEggCount} of at most {MAX_DIGI_EGGS}
       </Text>
       <Text style={styles.text}>
-        Owned: {sources.length - inOtherDecks - unowned} of {formatCards(sources.length)}
+        In this deck: {sources.filter(isOwned).length} of {formatCards(sources.length)}
       </Text>
+      {inCollections > 0 && (
+        <Text style={styles.text}>To take from collections: {formatCards(inCollections)}</Text>
+      )}
       {inOtherDecks > 0 && (
         <Text style={styles.text}>In other decks: {formatCards(inOtherDecks)}</Text>
       )}

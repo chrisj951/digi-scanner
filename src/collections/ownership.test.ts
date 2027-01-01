@@ -1,15 +1,16 @@
+import { photoIdOf } from '../cards/cardPhoto';
 import type { Card } from '../cards/types';
 import { changeCollection, createCollection, type Collection } from './collection';
 import {
   arrangeCards,
   countOwned,
+  deleteCollection,
+  fillCopy,
   findCopySources,
-  findInOtherDecks,
+  findFills,
   findPlaces,
   findSpares,
-  moveToDeck,
-  pickCopyToMove,
-  planMove,
+  recordHeld,
   searchOwned,
   takeOutOfDeck,
 } from './ownership';
@@ -17,6 +18,7 @@ import {
 const agumon = { number: 'BT1-010', name: 'Agumon' };
 const otherArt = { ...agumon, art: 1 };
 const gabumon = { number: 'BT1-029', name: 'Gabumon' };
+const patamon = { number: 'BT1-048', name: 'Patamon' };
 const copies = (count: number, card: Card = agumon): Card[] => Array(count).fill(card);
 
 const box = (...cards: Card[]) => createCollection('box', 'Box', cards);
@@ -30,7 +32,8 @@ const sourcesIn = (deck: Collection, ...others: Collection[]) => {
   const sources = findCopySources([...others, deck], deck);
   return deck.scans.map(({ id }) => {
     const source = sources.get(id)!;
-    return source.from === 'otherDeck' ? source.deckNames.join() : source.from;
+    if (source.from === 'otherDeck') return source.deckNames.join();
+    return source.from === 'collection' ? source.collectionNames.join() : source.from;
   });
 };
 
@@ -78,7 +81,7 @@ test('marks only as many copies as the other decks have, and the rest as unowned
   ]);
 });
 
-test('frees a card for the next deck once it is removed', () => {
+test('a later deck gets what earlier ones do not need', () => {
   const first = planned('First', 1, agumon);
   const second = planned('Second', 2, agumon);
   expect(sourcesIn(second, box(agumon), first)).toEqual(['First']);
@@ -190,102 +193,161 @@ describe('a card that is used in a deck', () => {
   });
 });
 
-describe('moving a card from another deck', () => {
-  const move = (collections: Collection[], card: Card) => {
-    const [{ deck, cards }] = findInOtherDecks(collections, 'Blue', card.number);
-    const moved = pickCopyToMove(cards, card);
-    const planned = planMove(card, deck, moved);
-    return collections.map((collection) => {
-      if (collection.id === deck.id) {
-        return changeCollection(collection, { type: 'movedOut', scanId: moved.scanId, now: 9 });
-      }
-      return collection.id === 'Blue'
-        ? changeCollection(collection, { type: 'scanned', ...planned })
-        : collection;
+describe('once it is written down which cards lie in decks', () => {
+  const from = (name: string, at: number, collectionId: string | undefined, ...cards: Card[]) =>
+    createCollection(name, name, cards, true, at, collectionId);
+  const scan = (collections: Collection[], id: string, card: Card) =>
+    recordHeld(collections).map((collection) =>
+      collection.id === id ? changeCollection(collection, { type: 'scanned', card }) : collection,
+    );
+  /** What is known about the copies in each deck, after everything that is in collections. */
+  const show = (collections: Collection[]) =>
+    Object.fromEntries(
+      collections.map((collection) => [
+        collection.name,
+        collection.isDeck
+          ? sourcesIn(collection, ...collections.filter((other) => other !== collection))
+          : arrangeCards(collections)
+              .stacks.find(({ id }) => id === collection.id)!
+              .scans.map(({ card }) => photoIdOf(card)),
+      ]),
+    );
+
+  test('nothing changes until a card moves', () => {
+    const all = [box(agumon), from('Red', 1, 'box', agumon), scanned('Blue', gabumon)];
+    expect(recordHeld(all)).toBe(all);
+    const mixed = [box(otherArt), planned('Red', 1, agumon, agumon), scanned('Blue', agumon)];
+    expect(show(recordHeld(mixed))).toEqual(show(mixed));
+    expect(recordHeld(recordHeld(mixed))).toEqual(recordHeld(mixed));
+  });
+
+  test('a new card in a collection stays there, also if a deck misses it', () => {
+    const all = scan([box(), planned('Red', 1, agumon, agumon)], 'box', agumon);
+    expect(show(all)).toEqual({ Box: ['BT1-010'], Red: ['Box', 'unowned'] });
+  });
+
+  test('a deck keeps the card that lies in it, whatever comes to its collection', () => {
+    const all = scan([box(otherArt), planned('Red', 1, agumon)], 'box', agumon);
+    expect(show(all)).toEqual({ Box: ['BT1-010'], Red: ['otherArt'] });
+    expect(recordHeld(all)[1].scans[0]).toMatchObject({ takenFromId: 'box', heldArt: 1 });
+  });
+
+  test.each([undefined, 'deleted'])(
+    'a later deck does not change which art an earlier one has (taken from: %s)',
+    (collectionId) => {
+      const all = recordHeld([box(agumon, otherArt), from('Red', 1, collectionId, agumon)]);
+      expect(show([...all, from('Blue', 2, 'box', agumon)])).toEqual({
+        Box: [],
+        Red: ['owned'],
+        Blue: ['otherArt'],
+      });
+    },
+  );
+
+  test('another art that is picked for a deck is taken again', () => {
+    const all = recordHeld([box(otherArt, agumon), planned('Red', 1, { ...agumon, art: 2 })]);
+    expect(all[1].scans[0].heldArt).toBe(1);
+    const red = changeCollection(all[1], { type: 'artSwapped', scanIds: [1], art: 0 });
+    expect(show([all[0], red])).toEqual({ Box: ['BT1-010_P1'], Red: ['owned'] });
+  });
+
+  test('a deleted collection takes its cards out of decks, and no others', () => {
+    const all = recordHeld([
+      box(agumon),
+      createCollection('box2', 'Box 2', [agumon, gabumon]),
+      changeCollection(from('Red', 1, 'box2', agumon), { type: 'scanned', card: gabumon }),
+      from('Blue', 2, 'box', agumon),
+      planned('Green', 3, patamon),
+    ]);
+    const left = deleteCollection(all, 'box2');
+    expect(show(left)).toEqual({
+      Box: [],
+      Red: ['Blue', 'owned'],
+      Blue: ['owned'],
+      Green: ['unowned'],
     });
-  };
-
-  test('gives it to that deck, and not to other copies that wait for one', () => {
-    const all = [box(agumon), planned('Red', 1, agumon, agumon), planned('Blue', 2)];
-    const [stack, red, blue] = move(all, otherArt);
-    expect(sourcesIn(blue, stack, red)).toEqual(['otherArt']);
-    expect(blue.scans[0]).toEqual({ id: 1, card: otherArt, plannedAt: 0, takenFromId: 'box' });
-    expect(sourcesIn(red, stack, blue)).toEqual(['unowned', 'Blue']);
-  });
-
-  test('moves a card that was scanned into a deck as it is', () => {
-    const [red, blue] = move([scanned('Red', otherArt), planned('Blue', 2)], agumon);
-    expect(red.scans).toEqual([{ id: 1, card: otherArt, plannedAt: 9 }]);
-    expect(blue.scans).toEqual([{ id: 1, card: otherArt }]);
-    expect(sourcesIn(red, blue)).toEqual(['Blue']);
-  });
-
-  test('gives it to that deck if the other one has an earlier copy without a card', () => {
-    const early = planned('Red', 1, agumon);
-    const late = changeCollection(early, { type: 'scanned', card: otherArt, plannedAt: 5 });
-    const green = planned('Green', 2, agumon);
-    const all = [box(otherArt, otherArt), late, planned('Blue', 3), green];
-    const [stack, red, blue, greenAfter] = move(all, otherArt);
-    expect(sourcesIn(red, stack, blue, greenAfter)).toEqual(['Blue,Green', 'Blue,Green']);
-    expect(sourcesIn(blue, stack, red, greenAfter)).toEqual(['owned']);
-    expect(sourcesIn(greenAfter, stack, red, blue)).toEqual(['otherArt']);
-  });
-
-  test('is only possible from other decks that have an owned one', () => {
-    const all = [box(agumon), planned('Red', 1, agumon), planned('Green', 2, agumon)];
-    const names = (deckId: string) =>
-      findInOtherDecks(all, deckId, agumon.number).map(({ deck }) => deck.name);
-    expect(names('Green')).toEqual(['Red']);
-    expect(names('Red')).toEqual([]);
+    expect(left[2]).toBe(all[3]);
   });
 });
 
-describe('moving a card to a copy that waits for it', () => {
-  test('leaves the other deck with as many copies, of which one is in another deck', () => {
-    const all = [
-      box(agumon, agumon),
-      planned('Red', 1, agumon, agumon),
-      planned('Blue', 2, agumon),
-    ];
-    const [stack, red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
-    expect(sourcesIn(red, stack, blue).sort()).toEqual(['Blue', 'owned']);
-    expect(sourcesIn(blue, stack, red)).toEqual(['owned']);
+describe('putting a card in a deck that misses it', () => {
+  const show = (collections: Collection[], id: string) =>
+    sourcesIn(
+      collections.find((collection) => collection.id === id)!,
+      ...collections.filter((collection) => collection.id !== id),
+    );
+
+  test('can use the collections and decks that have one', () => {
+    const all = recordHeld([
+      box(agumon),
+      planned('Red', 1, agumon),
+      planned('Blue', 2, agumon, agumon),
+      planned('Green', 3, agumon),
+    ]).map((collection) =>
+      collection.id === 'box'
+        ? changeCollection(collection, { type: 'scanned', card: agumon })
+        : collection,
+    );
+    const names = (deckId: string, scanIds: number[]) => {
+      const fills = findFills(
+        all,
+        all.find(({ id }) => id === deckId)!,
+        scanIds,
+      );
+      return fills && [fills.scanId, ...[...fills.places, ...fills.decks].map(({ name }) => name)];
+    };
+    expect(names('Blue', [1, 2])).toEqual([2, 'Box', 'Red']);
+    expect(names('Blue', [1])).toEqual([1, 'Box', 'Red']);
+    expect(names('Red', [1])).toBeNull();
   });
 
-  test('keeps the place of that copy', () => {
-    const all = [box(agumon), planned('Red', 1, agumon), planned('Blue', 2, agumon, gabumon)];
-    const [stack, red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
-    expect(stack).toBe(all[0]);
-    expect(red.scans).toEqual([{ id: 1, card: agumon, plannedAt: 9 }]);
-    expect(sourcesIn(red, stack, blue)).toEqual(['Blue']);
-    expect(blue.scans).toEqual([
-      { id: 1, card: agumon, plannedAt: 0, takenFromId: 'box' },
-      all[2].scans[1],
+  test('leaves another deck with as many copies, of which one misses its card', () => {
+    const all = recordHeld([
+      box(agumon, agumon),
+      planned('Red', 1, agumon, agumon),
+      planned('Blue', 2, agumon, gabumon),
     ]);
-    expect(sourcesIn(blue, stack, red)).toEqual(['owned', 'unowned']);
+    const moved = fillCopy(all, 'Blue', 1, { type: 'deck', id: 'Red' }, 9);
+    expect(moved[0]).toBe(all[0]);
+    expect(show(moved, 'Red').sort()).toEqual(['Blue', 'owned']);
+    expect(show(moved, 'Blue')).toEqual(['owned', 'unowned']);
+    expect(moved[2].scans[0]).toEqual({ id: 1, card: agumon, plannedAt: 9, takenFromId: 'box' });
+    expect(moved[1].scans).toHaveLength(2);
   });
 
   test('moves a card that was scanned into a deck as it is', () => {
     const all = [scanned('Red', otherArt, gabumon), planned('Blue', 2, agumon)];
-    const [red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
+    const [red, blue] = fillCopy(recordHeld(all), 'Blue', 1, { type: 'deck', id: 'Red' }, 9);
     expect(red.scans).toEqual([
-      { id: 1, card: otherArt, plannedAt: 9 },
+      { id: 1, card: otherArt, plannedAt: 9, isMissing: true },
       { id: 2, card: gabumon },
     ]);
     expect(blue.scans).toEqual([{ id: 1, card: otherArt }]);
   });
 
-  test('does not leave it to an earlier copy in the other deck, nor take it from a third', () => {
-    const early = planned('Red', 1, agumon);
-    const red = changeCollection(early, { type: 'scanned', card: otherArt, plannedAt: 5 });
-    const green = planned('Green', 2, agumon);
-    const all = [box(otherArt, otherArt), red, green, planned('Blue', 3, otherArt)];
-    // Red and Green get one each. That of Red is for its later copy, because of the art.
-    expect(sourcesIn(red, all[0], green, all[3])).toEqual(['Green', 'owned']);
-    const [stack, redAfter, greenAfter, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
-    expect(sourcesIn(redAfter, stack, greenAfter, blue)).toEqual(['Blue,Green', 'Blue,Green']);
-    expect(sourcesIn(blue, stack, redAfter, greenAfter)).toEqual(['owned']);
-    expect(sourcesIn(greenAfter, stack, redAfter, blue)).toEqual(['otherArt']);
+  test('does not change the cards of a third deck', () => {
+    const all = recordHeld([
+      box(agumon, otherArt),
+      planned('Red', 1, otherArt),
+      planned('Green', 2, agumon),
+      planned('Blue', 3, agumon),
+    ]);
+    const moved = fillCopy(all, 'Blue', 1, { type: 'deck', id: 'Red' }, 9);
+    expect(show(moved, 'Green')).toEqual(['owned']);
+    expect(show(moved, 'Blue')).toEqual(['otherArt']);
+    expect(show(moved, 'Red')).toEqual(['Green,Blue']);
+  });
+
+  test('can use a new card, which lies in the deck from then on', () => {
+    const [blue] = fillCopy(
+      recordHeld([planned('Blue', 1, agumon)]),
+      'Blue',
+      1,
+      { type: 'new' },
+      9,
+    );
+    expect(blue.scans).toEqual([{ id: 1, card: agumon }]);
+    expect(countOwned([blue], agumon.number).count).toBe(1);
   });
 });
 

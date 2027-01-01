@@ -53,8 +53,11 @@ function CollectionScanner({ collection: saved, onChange }: Props) {
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
   const feedback = useScanFeedback(scanCount);
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
-  const topCard = collection.scans.at(-1)?.card ?? null;
-  useRecordScans({ card, scanCount }, topCard, change);
+  const top = collection.scans.at(-1);
+  const topCard = top?.card ?? null;
+  // A card that was added to a deck by name is not in view, so the same one is another card.
+  const isTopScanned = top?.plannedAt === undefined;
+  useRecordScans({ card, scanCount }, isTopScanned ? topCard : null, change);
 
   const starReader = useAreaReader(starMark, catalog, { card, scanCount }, (scanned, stars) =>
     change({ type: 'starsCounted', card: scanned, stars }),

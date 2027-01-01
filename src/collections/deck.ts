@@ -1,7 +1,13 @@
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, CardDetails } from '../cards/types.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
-import type { Collection, CollectionChange, Scan } from './collection.ts';
+import {
+  findMissingCopy,
+  scansBeforeTop,
+  type Collection,
+  type CollectionChange,
+  type Scan,
+} from './collection.ts';
 import {
   findBannedPartners,
   findMaxCopies,
@@ -148,9 +154,14 @@ export function applyDeckRules(
   findDetails: FindDetails,
 ): { change: CollectionChange | null; refusal: Refusal | null } {
   const { scans, lastScanned } = deck;
-  const refuse = (card: Card, others = scans): Refusal | null => {
+  const refuseMore = (card: Card, others = scans): Refusal | null => {
     const reason = findRefusal(readDeck({ scans: others }, findDetails), card, findDetails);
     return reason ? { card, reason } : null;
+  };
+  const refuse = (card: Card, others = scans): Refusal | null => {
+    // It takes the place of a copy that is in the deck already.
+    if (findMissingCopy(others, card)) return null;
+    return refuseMore(card, others);
   };
 
   if (change.type === 'starsCounted' || change.type === 'artRecognized') {
@@ -167,12 +178,14 @@ export function applyDeckRules(
     }
     const top = scans.at(-1);
     if (top?.card.number === change.from.number) {
-      refusal = refuse(change.to, scans.slice(0, -1));
+      refusal = refuse(change.to, scansBeforeTop(scans));
       // The misread card has to go either way.
-      if (refusal) return { change: { type: 'removed', scanId: top.id }, refusal };
+      if (refusal) {
+        return { change: { type: 'removed', scanId: top.id, wasMisread: true }, refusal };
+      }
     }
   } else if (change.type === 'scanned') {
-    refusal = refuse(change.card);
+    refusal = change.plannedAt === undefined ? refuse(change.card) : refuseMore(change.card);
   } else if (change.type === 'copyAdded' && lastScanned) {
     refusal = refuse(lastScanned);
   }

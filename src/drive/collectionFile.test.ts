@@ -31,12 +31,19 @@ test('keeps decks apart, without changing the files of other collections', () =>
   expect(file).not.toHaveProperty('isDeck');
 });
 
-test('keeps which cards of a deck were added by name, when, and where they are from', () => {
-  const plans = [{ plannedAt: 5, takenFromId: 'box' }, { plannedAt: 0 }, { plannedAt: -1 }, {}];
-  const deck = plans.reduce(
-    (deck, plan) => changeCollection(deck, { type: 'scanned', card: agumon, ...plan }),
-    createCollection('deck', 'Deck', [], true),
-  );
+test('keeps how each card got into a deck, where it is from, and whether it is missing', () => {
+  const plans = [
+    { plannedAt: 5, takenFromId: 'box' },
+    { plannedAt: 0 },
+    { plannedAt: -1, isMissing: true as const },
+    { plannedAt: 1, heldArt: 0 },
+    // Not the card for the missing copy, which stays.
+    {},
+  ];
+  const cards = plans.map(() => agumon);
+  const empty = createCollection('deck', 'Deck', cards, true);
+  const scans = empty.scans.map((scan, index) => ({ ...scan, ...plans[index] }));
+  const deck = { ...empty, scans };
   const written = JSON.parse(writeCollectionFile(deck));
   expect(written.cards).toEqual(plans.map((plan) => ({ ...agumon, ...plan })));
   expect(readCollectionFile(JSON.stringify(written))).toEqual(deck);

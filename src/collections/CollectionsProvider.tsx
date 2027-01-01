@@ -24,10 +24,14 @@ import { loadCollections, saveCollections } from './collectionStore.ts';
 import {
   arrangeCards,
   IN_DECKS_ID,
-  moveToDeck,
+  deleteCollection,
+  fillAll,
+  fillCopy,
+  recordHeld,
   takeOutOfDeck,
   type Arrangement,
   type Destination,
+  type FillSource,
 } from './ownership.ts';
 import { sortCollections } from './sortCollections.ts';
 
@@ -44,7 +48,8 @@ type Action =
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
-  | { type: 'movedToDeck'; id: string; scanId: number; fromDeckId: string; now: number }
+  | { type: 'allFilled'; id: string; from: Collection; now: number }
+  | { type: 'filled'; id: string; scanId: number; source: FillSource; now: number }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
@@ -64,14 +69,18 @@ type Collections = {
   remove: (id: string) => void;
   /** Removes cards from a deck and puts the owned ones somewhere else. */
   takeOut: (deckId: string, scanIds: number[], destination: Destination) => void;
-  /** Moves an owned card from another deck to a copy in this one that waits for it. */
-  moveHere: (deckId: string, scanId: number, fromDeckId: string) => void;
+  /** Puts all cards in a deck that it misses and that this collection or other deck has. */
+  fillAllFrom: (deckId: string, from: Collection) => void;
+  /** Puts a card in a deck for a copy without one. */
+  fill: (deckId: string, scanId: number, source: FillSource) => void;
   change: (id: string, change: CollectionChange) => void;
 };
 
 const CollectionsContext = createContext<Collections | null>(null);
 
-function reducer(collections: Collection[], action: Action): Collection[] {
+function reducer(saved: Collection[], action: Action): Collection[] {
+  // Loading restores decks and collections one by one, so the cards may only come with the next.
+  const collections = action.type === 'loaded' ? saved : recordHeld(saved);
   switch (action.type) {
     case 'created': {
       const { cards, isDeck, takenFromId } = action.options;
@@ -89,10 +98,15 @@ function reducer(collections: Collection[], action: Action): Collection[] {
       return putCollection(collections, action.collection);
     case 'takenOut':
       return takeOutOfDeck(collections, action.id, action.scanIds, action.destination);
-    case 'movedToDeck':
-      return moveToDeck(collections, action.id, action.scanId, action.fromDeckId, action.now);
+    case 'allFilled': {
+      const { id, isDeck } = action.from;
+      const source = { type: isDeck ? 'deck' : 'collection', id } as const;
+      return fillAll(collections, action.id, source, action.now);
+    }
+    case 'filled':
+      return fillCopy(collections, action.id, action.scanId, action.source, action.now);
     case 'deleted':
-      return collections.filter(({ id }) => id !== action.id);
+      return deleteCollection(collections, action.id);
     case 'changed':
       return collections.map((collection) =>
         collection.id === action.id ? changeCollection(collection, action.change) : collection,
@@ -154,8 +168,8 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     load: (collection) => dispatch({ type: 'loaded', collection }),
     remove: (id) => dispatch({ type: 'deleted', id }),
     takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
-    moveHere: (id, scanId, fromDeckId) =>
-      dispatch({ type: 'movedToDeck', id, scanId, fromDeckId, now: Date.now() }),
+    fillAllFrom: (id, from) => dispatch({ type: 'allFilled', id, from, now: Date.now() }),
+    fill: (id, scanId, source) => dispatch({ type: 'filled', id, scanId, source, now: Date.now() }),
     change: (id, change) => dispatch({ type: 'changed', id, change }),
   };
   return <CollectionsContext value={value}>{children}</CollectionsContext>;
