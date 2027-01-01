@@ -16,13 +16,23 @@ type Props = {
   problem?: string | null;
   /** More about the card, such as whether it is owned. */
   note?: string;
+  /** How many copies are owned, shown on the image. */
+  ownedCount?: number;
 };
 
 /** What every list shows of a card: a small image, its name and its number. */
-export function CardSummary({ card, number, nameLines, isNarrow, problem = null, note }: Props) {
+export function CardSummary({
+  card,
+  number,
+  nameLines,
+  isNarrow,
+  problem = null,
+  note,
+  ownedCount,
+}: Props) {
   return (
     <View style={styles.summary}>
-      <CardThumbnail card={card} />
+      <CardThumbnail card={card} ownedCount={ownedCount} />
       <View style={styles.text}>
         <Text
           style={[styles.name, isNarrow && styles.narrowName, problem && styles.wrongText]}

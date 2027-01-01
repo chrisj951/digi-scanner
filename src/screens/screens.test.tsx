@@ -1275,6 +1275,16 @@ describe('adding by name', () => {
     expect(screen).toHavePathname('/');
   });
 
+  test('shows how many copies of each card are owned', async () => {
+    mockLoad.mockReturnValue([collectionOf('box', 'Box', agumon, { ...agumon, art: 1 })]);
+    await open('/collection/box/add');
+    await search('mon');
+    expect(screen.getByText('2')).toBeOnTheScreen();
+    expect(button('Choose Agumon, BT1-010')).toHaveProp('accessibilityHint', '2 owned');
+    expect(button('Choose Gabumon, BT1-029')).not.toHaveProp('accessibilityHint', '0 owned');
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
   test('goes back to the search without adding the card', async () => {
     await open('/collection/box2/add');
     await search('agu');
@@ -2089,6 +2099,16 @@ describe('the cards tab', () => {
 
   beforeEach(() => {
     mockCatalogState = { status: 'ready', catalog: known };
+  });
+
+  test('shows how many copies of each card are owned', async () => {
+    mockLoad.mockReturnValue([box1]);
+    await open('/cards');
+    expect(screen.getByText('2')).toBeOnTheScreen();
+    expect(button('Show Agumon, BT1-010')).toHaveProp('accessibilityHint', '2 owned');
+    expect(screen.getByText('1')).toBeOnTheScreen();
+    expect(button('Show Gabumon, BT1-029')).toHaveProp('accessibilityHint', '1 owned');
+    expect(screen.queryByText('0')).toBeNull();
   });
 
   test('shows all cards, searches them, and opens their details', async () => {

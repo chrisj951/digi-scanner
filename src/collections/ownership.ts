@@ -187,6 +187,16 @@ export function countOwned(
   };
 }
 
+/** How many copies of each card in any art are owned, by its number. Those without any are left out. */
+export function countAllOwned({ stacks, inDecks }: Arrangement): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { isDeck, scans } of inDecks ? [...stacks, inDecks] : stacks) {
+    if (isDeck) continue; // They also have copies that are not owned. `inDecks` has the others.
+    for (const { card } of scans) counts.set(card.number, (counts.get(card.number) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Groups the copies of each card that matches. */
 function groupByNumber(collections: Collection[], matches: (card: Card) => boolean): Copy[][] {
   const groups = new Map<string, Copy[]>();

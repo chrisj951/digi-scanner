@@ -3,6 +3,7 @@ import type { Card } from '../cards/types';
 import { changeCollection, createCollection, type Collection } from './collection';
 import {
   arrangeCards,
+  countAllOwned,
   countOwned,
   deleteCollection,
   fillCopy,
@@ -133,6 +134,17 @@ describe('a card that is used in a deck', () => {
     expect(search(box(agumon), planned('Red', 1, agumon, agumon))).toEqual([['Red: 1']]);
     expect(search(scanned('Red', agumon), planned('Blue', 1, agumon))).toEqual([['Red: 1']]);
     expect(searchOwned(stacks, 'gabumon')).toEqual([]);
+  });
+
+  test('is counted once, together with other arts, and only if it is owned', () => {
+    const count = (...collections: Collection[]) =>
+      Object.fromEntries(countAllOwned(arrangeCards(collections)));
+    expect(count(...stacks)).toEqual({ 'BT1-010': 4 });
+    expect(count(...stacks, planned('Red', 1, agumon, gabumon))).toEqual({ 'BT1-010': 4 });
+    expect(count(...stacks, scanned('Red', agumon, gabumon))).toEqual({
+      'BT1-010': 5,
+      'BT1-029': 1,
+    });
   });
 
   test('leaves its collection, where the same art is taken first', () => {

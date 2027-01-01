@@ -5,6 +5,7 @@ import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import type { Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
+import { OwnedBadge } from './OwnedBadge';
 import { TilePhoto } from './TilePhoto';
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   problem?: string | null;
   /** More about the card, such as whether it is owned. */
   note?: string;
+  /** How many copies are owned, shown on the image. */
+  ownedCount?: number;
   onOpen: () => void;
   /** Receives where the tile was pressed, to open a menu there. */
   onLongPress?: (point: Point) => void;
@@ -37,6 +40,7 @@ export function CardTile({
   columns,
   problem = null,
   note,
+  ownedCount = 0,
   onOpen,
   onLongPress,
 }: Props) {
@@ -44,6 +48,7 @@ export function CardTile({
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={ownedCount > 0 ? `${ownedCount} owned` : undefined}
       onPress={onOpen}
       onLongPress={
         onLongPress &&
@@ -59,6 +64,7 @@ export function CardTile({
         <Text style={styles.number}>{formatCardNumber(card)}</Text>
         <TilePhoto key={photoIdOf(card)} photoId={photoIdOf(card)} />
       </View>
+      <OwnedBadge count={ownedCount} style={styles.badge} />
       <Text style={[styles.caption, problem && styles.wrongText]}>{caption}</Text>
       {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}
       {!!note && <Text style={styles.note}>{note}</Text>}
@@ -76,6 +82,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#2a3242',
   },
+  badge: { top: 0, right: 0 },
   wrongCard: { borderWidth: 3, borderColor: '#ff9a8a' },
   wrongText: { color: '#ff9a8a' },
   name: { color: '#ffffff', fontSize: 14, fontWeight: '600', textAlign: 'center' },

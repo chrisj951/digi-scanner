@@ -8,7 +8,7 @@ import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { countOwned } from '../collections/ownership.ts';
+import { countAllOwned, countOwned } from '../collections/ownership.ts';
 import { CardListNotice } from '../components/CardListNotice';
 import { CardSummary } from '../components/CardSummary';
 import { describeOwned } from '../components/formatOwnership.ts';
@@ -19,7 +19,8 @@ import { TextField } from '../components/TextField';
 export function AddCardScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections } = useCollections();
+  const { collections, arrangement } = useCollections();
+  const ownedCounts = useMemo(() => countAllOwned(arrangement), [arrangement]);
   const catalogState = useCardCatalog();
   const collection = collections.find((other) => other.id === id);
   if (!collection) return <MissingCollection />;
@@ -39,6 +40,7 @@ export function AddCardScreen() {
           describe={
             isDeck ? ({ number }) => describeOwned(countOwned(collections, number, id)) : undefined
           }
+          ownedCounts={ownedCounts}
           onSelect={choose}
         />
       ) : (
@@ -53,10 +55,12 @@ type CardSearchProps = {
   hint: string;
   /** Says more about a card that is found. */
   describe?: (card: Card) => string;
+  /** How many copies are owned, by card number. */
+  ownedCounts: Map<string, number>;
   onSelect: (card: Card) => void;
 };
 
-function CardSearch({ catalog, hint, describe, onSelect }: CardSearchProps) {
+function CardSearch({ catalog, hint, describe, ownedCounts, onSelect }: CardSearchProps) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const cards = useMemo(() => catalog.search(query), [catalog, query]);
@@ -87,16 +91,23 @@ function CardSearch({ catalog, hint, describe, onSelect }: CardSearchProps) {
         }
         renderItem={({ item: card }) => {
           const note = describe?.(card);
+          const ownedCount = ownedCounts.get(card.number);
           return (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={`Choose ${toTcgplayerName(card)}, ${card.number}`}
-              accessibilityHint={note}
+              accessibilityHint={note ?? (ownedCount ? `${ownedCount} owned` : undefined)}
               onPress={() => onSelect(card)}
               style={styles.row}
             >
               {/* Next to the image, long names would wrap and make the row taller. */}
-              <CardSummary card={card} number={card.number} nameLines={1} note={note} />
+              <CardSummary
+                card={card}
+                number={card.number}
+                nameLines={1}
+                note={note}
+                ownedCount={ownedCount}
+              />
             </TouchableOpacity>
           );
         }}

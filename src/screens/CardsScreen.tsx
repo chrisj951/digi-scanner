@@ -7,6 +7,8 @@ import { matchesFilter, type CardFilter } from '../cards/cardFilter.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
+import { useCollections } from '../collections/CollectionsProvider';
+import { countAllOwned } from '../collections/ownership.ts';
 import { CardTile, useTileColumns } from '../components/CardTile';
 import { FilterEditor } from '../components/FilterEditor';
 import { formatCards } from '../components/formatCount.ts';
@@ -35,6 +37,8 @@ export function CardsScreen() {
 function CardBrowser({ catalog }: { catalog: CardCatalog }) {
   const router = useRouter();
   const columns = useTileColumns();
+  const { arrangement } = useCollections();
+  const ownedCounts = useMemo(() => countAllOwned(arrangement), [arrangement]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CardFilter>([]);
   const clearAll = useCallback(() => {
@@ -91,6 +95,7 @@ function CardBrowser({ catalog }: { catalog: CardCatalog }) {
             caption={card.number}
             accessibilityLabel={`Show ${toTcgplayerName(card)}, ${card.number}`}
             columns={columns}
+            ownedCount={ownedCounts.get(card.number)}
             onOpen={() => router.push(`/card/${encodeURIComponent(card.number)}`)}
           />
         )}
