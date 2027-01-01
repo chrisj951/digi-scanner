@@ -44,7 +44,7 @@ type Action =
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
-  | { type: 'movedToDeck'; id: string; scanId: number; fromDeckId: string }
+  | { type: 'movedToDeck'; id: string; scanId: number; fromDeckId: string; now: number }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
@@ -90,7 +90,7 @@ function reducer(collections: Collection[], action: Action): Collection[] {
     case 'takenOut':
       return takeOutOfDeck(collections, action.id, action.scanIds, action.destination);
     case 'movedToDeck':
-      return moveToDeck(collections, action.id, action.scanId, action.fromDeckId);
+      return moveToDeck(collections, action.id, action.scanId, action.fromDeckId, action.now);
     case 'deleted':
       return collections.filter(({ id }) => id !== action.id);
     case 'changed':
@@ -154,7 +154,8 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     load: (collection) => dispatch({ type: 'loaded', collection }),
     remove: (id) => dispatch({ type: 'deleted', id }),
     takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
-    moveHere: (id, scanId, fromDeckId) => dispatch({ type: 'movedToDeck', id, scanId, fromDeckId }),
+    moveHere: (id, scanId, fromDeckId) =>
+      dispatch({ type: 'movedToDeck', id, scanId, fromDeckId, now: Date.now() }),
     change: (id, change) => dispatch({ type: 'changed', id, change }),
   };
   return <CollectionsContext value={value}>{children}</CollectionsContext>;

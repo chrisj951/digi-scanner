@@ -337,14 +337,15 @@ export function pickCopyToMove(cards: OwnedCard[], card: Card): OwnedCard {
 }
 
 /**
- * Moves an owned card from another deck to a copy in this one that waits for it. The copy keeps its
- * place, and the one in the other deck is removed.
+ * Moves an owned card from another deck to a copy in this one that waits for it. Both copies
+ * keep their places, and the one in the other deck waits for a card from then on.
  */
 export function moveToDeck(
   collections: Collection[],
   deckId: string,
   scanId: number,
   fromDeckId: string,
+  now: number,
 ): Collection[] {
   const { card } = collections
     .find(({ id }) => id === deckId)!
@@ -364,7 +365,7 @@ export function moveToDeck(
       };
     }
     return collection.id === fromDeckId
-      ? changeCollection(collection, { type: 'movedOut', scanId: moved.scanId })
+      ? changeCollection(collection, { type: 'movedOut', scanId: moved.scanId, now })
       : collection;
   });
 }

@@ -53,10 +53,10 @@ export function useSourcePicker() {
       key: deck.id,
       title: `Move from ${deck.name}`,
       detail: `${cards.length}×`,
-      note: 'Removes one copy from that deck',
+      note: 'That deck still lists it, as being in another deck',
       onPress: () => {
         const moved = pickCopyToMove(cards, card);
-        change(deck.id, { type: 'movedOut', scanId: moved.scanId });
+        change(deck.id, { type: 'movedOut', scanId: moved.scanId, now: Date.now() });
         onPick(planMove(card, deck, moved));
       },
     }));

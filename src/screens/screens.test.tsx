@@ -1480,20 +1480,25 @@ describe('a deck', () => {
       const red = () =>
         (mockSave.mock.lastCall![0] as Collection[])
           .find(({ id }) => id === 'Red')!
-          .scans.map(({ card }) => card.art);
-      expect(red()).toEqual([1]);
+          .scans.map(({ card }) => card.art ?? 0);
+      expect(red()).toEqual([1, 0]);
 
       await press('Add one Agumon, BT1-010');
       await press(/^Move from Red deck.*1×/);
       expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010, 1 owned in another art');
-      expect(red()).toEqual([]);
+      expect(red()).toEqual([1, 0]);
+      await screen.unmount();
+
+      mockLoad.mockReturnValue(mockSave.mock.lastCall![0]);
+      await open('/collection/Red');
+      expect(screen.getByText('In other decks: 2 cards')).toBeOnTheScreen();
     });
 
     test.each([false, true])('after moving one by long press (images: %s)', async (images) => {
       mockShowDeckImages = images;
       mockLoad.mockReturnValue([
-        collectionOf('box', 'Box', agumon, agumon),
-        planned('Red', 1, agumon),
+        collectionOf('box', 'Box', agumon, agumon, agumon),
+        planned('Red', 1, agumon, agumon),
         planned('Green', 2, agumon),
         planned('Blue', 3, agumon, agumon, gabumon),
       ]);
@@ -1507,13 +1512,15 @@ describe('a deck', () => {
       await longPress(/^Show 2 of Agumon/);
       expect(button('Move from Green deck')).toBeOnTheScreen();
       await press('Move from Red deck');
-      expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010, 1 in another deck (Green deck)');
-      expect(savedCards('Red deck')).toEqual([]);
-      expect(savedCards('Green deck')).toEqual(['Agumon']);
+      expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010, 1 in other decks (Red deck, Green deck)');
       await longPress(/^Show 2 of Agumon/);
-      expect(screen.queryByRole('button', { name: 'Move from Red deck' })).toBeNull();
       await press('Move from Green deck');
       expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010');
+      await screen.unmount();
+
+      mockLoad.mockReturnValue(mockSave.mock.lastCall![0]);
+      await open('/collection/Red');
+      expect(rows()).toEqual(['Show 2 of Agumon, BT1-010, 1 in another deck (Blue deck)']);
     });
 
     test('after moving one on the page of the card', async () => {
@@ -1530,7 +1537,7 @@ describe('a deck', () => {
       await press(/^Show 1 of Agumon/);
       await press('Move from Red deck');
       expect(screen.queryByRole('button', { name: /^Move from/ })).toBeNull();
-      expect(savedCards('Red deck')).toEqual([]);
+      expect(savedCards('Red deck')).toEqual(['Agumon']);
       await testRouter.back();
       expect(rows()[0]).toBe('Show 1 of Agumon, BT1-010');
     });

@@ -197,7 +197,7 @@ describe('moving a card from another deck', () => {
     const planned = planMove(card, deck, moved);
     return collections.map((collection) => {
       if (collection.id === deck.id) {
-        return changeCollection(collection, { type: 'movedOut', scanId: moved.scanId });
+        return changeCollection(collection, { type: 'movedOut', scanId: moved.scanId, now: 9 });
       }
       return collection.id === 'Blue'
         ? changeCollection(collection, { type: 'scanned', ...planned })
@@ -210,13 +210,14 @@ describe('moving a card from another deck', () => {
     const [stack, red, blue] = move(all, otherArt);
     expect(sourcesIn(blue, stack, red)).toEqual(['otherArt']);
     expect(blue.scans[0]).toEqual({ id: 1, card: otherArt, plannedAt: 0, takenFromId: 'box' });
-    expect(sourcesIn(red, stack, blue)).toEqual(['Blue']);
+    expect(sourcesIn(red, stack, blue)).toEqual(['unowned', 'Blue']);
   });
 
   test('moves a card that was scanned into a deck as it is', () => {
     const [red, blue] = move([scanned('Red', otherArt), planned('Blue', 2)], agumon);
-    expect(red.scans).toEqual([]);
+    expect(red.scans).toEqual([{ id: 1, card: otherArt, plannedAt: 9 }]);
     expect(blue.scans).toEqual([{ id: 1, card: otherArt }]);
+    expect(sourcesIn(red, blue)).toEqual(['Blue']);
   });
 
   test('gives it to that deck if the other one has an earlier copy without a card', () => {
@@ -225,7 +226,7 @@ describe('moving a card from another deck', () => {
     const green = planned('Green', 2, agumon);
     const all = [box(otherArt, otherArt), late, planned('Blue', 3), green];
     const [stack, red, blue, greenAfter] = move(all, otherArt);
-    expect(red.scans.map(({ card }) => card)).toEqual([agumon]);
+    expect(sourcesIn(red, stack, blue, greenAfter)).toEqual(['Blue,Green', 'Blue,Green']);
     expect(sourcesIn(blue, stack, red, greenAfter)).toEqual(['owned']);
     expect(sourcesIn(greenAfter, stack, red, blue)).toEqual(['otherArt']);
   });
@@ -240,11 +241,23 @@ describe('moving a card from another deck', () => {
 });
 
 describe('moving a card to a copy that waits for it', () => {
+  test('leaves the other deck with as many copies, of which one is in another deck', () => {
+    const all = [
+      box(agumon, agumon),
+      planned('Red', 1, agumon, agumon),
+      planned('Blue', 2, agumon),
+    ];
+    const [stack, red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
+    expect(sourcesIn(red, stack, blue).sort()).toEqual(['Blue', 'owned']);
+    expect(sourcesIn(blue, stack, red)).toEqual(['owned']);
+  });
+
   test('keeps the place of that copy', () => {
     const all = [box(agumon), planned('Red', 1, agumon), planned('Blue', 2, agumon, gabumon)];
-    const [stack, red, blue] = moveToDeck(all, 'Blue', 1, 'Red');
+    const [stack, red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
     expect(stack).toBe(all[0]);
-    expect(red.scans).toEqual([]);
+    expect(red.scans).toEqual([{ id: 1, card: agumon, plannedAt: 9 }]);
+    expect(sourcesIn(red, stack, blue)).toEqual(['Blue']);
     expect(blue.scans).toEqual([
       { id: 1, card: agumon, plannedAt: 0, takenFromId: 'box' },
       all[2].scans[1],
@@ -254,8 +267,11 @@ describe('moving a card to a copy that waits for it', () => {
 
   test('moves a card that was scanned into a deck as it is', () => {
     const all = [scanned('Red', otherArt, gabumon), planned('Blue', 2, agumon)];
-    const [red, blue] = moveToDeck(all, 'Blue', 1, 'Red');
-    expect(red.scans).toEqual([{ id: 2, card: gabumon }]);
+    const [red, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
+    expect(red.scans).toEqual([
+      { id: 1, card: otherArt, plannedAt: 9 },
+      { id: 2, card: gabumon },
+    ]);
     expect(blue.scans).toEqual([{ id: 1, card: otherArt }]);
   });
 
@@ -266,8 +282,8 @@ describe('moving a card to a copy that waits for it', () => {
     const all = [box(otherArt, otherArt), red, green, planned('Blue', 3, otherArt)];
     // Red and Green get one each. That of Red is for its later copy, because of the art.
     expect(sourcesIn(red, all[0], green, all[3])).toEqual(['Green', 'owned']);
-    const [stack, redAfter, greenAfter, blue] = moveToDeck(all, 'Blue', 1, 'Red');
-    expect(redAfter.scans.map(({ card }) => card)).toEqual([agumon]);
+    const [stack, redAfter, greenAfter, blue] = moveToDeck(all, 'Blue', 1, 'Red', 9);
+    expect(sourcesIn(redAfter, stack, greenAfter, blue)).toEqual(['Blue,Green', 'Blue,Green']);
     expect(sourcesIn(blue, stack, redAfter, greenAfter)).toEqual(['owned']);
     expect(sourcesIn(greenAfter, stack, redAfter, blue)).toEqual(['otherArt']);
   });
