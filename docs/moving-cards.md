@@ -22,43 +22,62 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 
 ## From boxes to a new deck
 
-|     | In real life                                      | In the app                                            | Afterwards                                                       |
-| --- | ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| A1  | Take a card out of a box for a new deck           | New deck, add it by name                              | It is in the deck. The cards above it in the box move down       |
-| A2  | Several boxes have the card, take it from one     | Pick the box when asked                               | Only that box has one less                                       |
-| A3  | Need more copies than one box has                 | Add copies with +, pick a box while there is a choice | Both boxes are empty, and the copy that nobody has is unowned    |
-| A4  | Build a deck from a list found online             | Import it as a deck                                   | Cards come from the boxes. Others are in another deck or unowned |
-| A5  | Turn a whole box into a deck                      | Make a deck from this                                 | The box is empty, and the deck has all cards                     |
-| A6  | Only have the card in another art                 | Add it by name                                        | The deck has it, owned in another art                            |
-| A7  | Look for a card, but leave it in the box          | Cancel when asked for the box                         | Nothing changed                                                  |
-| A8  | Change your mind, and put the card in another box | Remove it from the deck, pick the box                 | It is on top of that box, also if another deck misses it         |
-| A9  | Take the other art for a second deck              | Add it to that deck                                   | The first deck still has its own art                             |
-| A10 | Take several copies at once                       | Set how many, pick a box, then another for the rest   | Each picked box gives as many as it has                          |
-| A11 | Look for several copies, but leave them           | Cancel when asked again                               | Nothing changed                                                  |
+|     | In real life                                        | In the app                                            | Afterwards                                                       |
+| --- | --------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| A1  | Take a card out of a box for a new deck             | New deck, add it by name                              | It is in the deck. The cards above it in the box move down       |
+| A2  | Several boxes have the card, take it from one       | Pick the box when asked                               | Only that box has one less                                       |
+| A3  | Need more copies than one box has                   | Add copies with +, pick a box while there is a choice | Both boxes are empty, and the copy that nobody has is unowned    |
+| A4  | Build a deck from a list found online               | Import it as a deck                                   | Cards come from the boxes. Others are in another deck or unowned |
+| A5  | Turn a whole box into a deck                        | Make a deck from this                                 | The box is empty, and the deck has all cards                     |
+| A6  | Only have the card in another art                   | Add it by name                                        | The deck has it, owned in another art                            |
+| A7  | Look for a card, but leave it in the box            | Cancel when asked for the box                         | Nothing changed                                                  |
+| A8  | Change your mind, and put the card in another box   | Remove it from the deck, pick the box                 | It is on top of that box, also if another deck misses it         |
+| A9  | Take the other art for a second deck                | Add it to that deck                                   | The first deck still has its own art                             |
+| A10 | Take several copies at once                         | Set how many, pick a box, then another for the rest   | Each picked box gives as many as it has                          |
+| A11 | Look for several copies, but leave them             | Cancel when asked again                               | Nothing changed                                                  |
+| A12 | Build an imported deck, and go on with other things | Import it as a deck                                   | The cards stay out of the boxes that it took them from first     |
 
 ## From one deck to another
 
-|     | In real life                                             | In the app                                               | Afterwards                                                                          |
-| --- | -------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| D1  | Complete a deck with a card from another                 | Long press it, **Move from** that deck                   | The deck has it. The other one lists it as being in another deck                    |
-| D2  | The same while looking at the card                       | Open it from the deck, **Move from**                     | The same                                                                            |
-| D3  | Make a new deck with cards from another                  | Add by name, **Move from** that deck                     | The same                                                                            |
-| D4  | One copy is in a box, and one in a deck                  | Add two copies                                           | The one in the box goes first, without asking about the deck                        |
-| D5  | Collect copies from two decks                            | **Move from** each                                       | Both decks miss one                                                                 |
-| D6  | Put the card back after playing                          | **Move from**, in the first deck                         | As before                                                                           |
-| D7  | Share a card between decks, but leave it for now         | **Add without moving**                                   | It stays in the first deck                                                          |
-| D8  | Take a card that was scanned into a deck                 | **Move from** that deck                                  | The card itself moves, in the art that it has                                       |
-| D9  | A third deck has the card in the art you want            | **Move from** another one                                | The third deck keeps its card                                                       |
-| D10 | Build an imported list from another deck                 | **Move from** for each copy                              | The deck fills up copy by copy                                                      |
-| D11 | Take a deck apart, then build another with the cards     | Delete the deck, pick a box. Then **Take from** that box | The cards lie on top of the box until you take them                                 |
-| D12 | Take apart a deck whose card was moved before            | Delete it                                                | The moved card stays where it is                                                    |
-| D13 | The deck has as many copies as allowed                   | Add another                                              | It is refused, and the other deck keeps its card                                    |
-| D14 | Get rid of a box                                         | Delete it                                                | Decks miss the cards that came from it, and keep others                             |
-| D15 | Build a deck from all the cards of another that it needs | **Get missing cards**, pick that deck                    | It has all of them at once, in the same art where possible. Other decks keep theirs |
-| D16 | Take all cards that a deck needs out of a box            | **Get missing cards**, pick the box                      | They are in the deck, and the others stay in the box                                |
-| D17 | Look where the missing cards are, but leave them         | **Get missing cards**, then cancel                       | Nothing changed                                                                     |
-| D18 | Take several copies from a box and decks                 | Set how many, **Move from** each deck                    | The box goes first. Each deck gives as many as it has                               |
-| D19 | The same, but leave the cards in the deck                | **Add without moving**                                   | They stay there, and the new deck lists the copies                                  |
+|     | In real life                                              | In the app                                               | Afterwards                                                                          |
+| --- | --------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| D1  | Complete a deck with a card from another                  | Long press it, **Move from** that deck                   | The deck has it. The other one lists it as being in another deck                    |
+| D2  | The same while looking at the card                        | Open it from the deck, **Move from**                     | The same                                                                            |
+| D3  | Make a new deck with cards from another                   | Add by name, **Move from** that deck                     | The same                                                                            |
+| D4  | One copy is in a box, and one in a deck                   | Add two copies                                           | The one in the box goes first, without asking about the deck                        |
+| D5  | Collect copies from two decks                             | **Move from** each                                       | Both decks miss one                                                                 |
+| D6  | Put the card back after playing                           | **Move from**, in the first deck                         | As before                                                                           |
+| D7  | Share a card between decks, but leave it for now          | **Add without moving**                                   | It stays in the first deck                                                          |
+| D8  | Take a card that was scanned into a deck                  | **Move from** that deck                                  | The card itself moves, in the art that it has                                       |
+| D9  | A third deck has the card in the art you want             | **Move from** another one                                | The third deck keeps its card                                                       |
+| D10 | Build an imported list from another deck                  | **Move from** for each copy                              | The deck fills up copy by copy                                                      |
+| D11 | Take a deck apart, then build another with the cards      | Delete the deck, pick a box. Then **Take from** that box | The cards lie on top of the box until you take them                                 |
+| D12 | Take apart a deck whose card was moved before             | Delete it                                                | The moved card stays where it is                                                    |
+| D13 | The deck has as many copies as allowed                    | Add another                                              | It is refused, and the other deck keeps its card                                    |
+| D14 | Get rid of a box                                          | Delete it                                                | Decks miss the cards that came from it, and keep others                             |
+| D15 | Build a deck from all the cards of another that it needs  | **Get missing cards**, pick that deck                    | It has all of them at once, in the same art where possible. Other decks keep theirs |
+| D16 | Take all cards that a deck needs out of a box             | **Get missing cards**, pick the box                      | They are in the deck, and the others stay in the box                                |
+| D17 | Look where the missing cards are, but leave them          | **Get missing cards**, then cancel                       | Nothing changed                                                                     |
+| D18 | Take several copies from a box and decks                  | Set how many, **Move from** each deck                    | The box goes first. Each deck gives as many as it has                               |
+| D19 | The same, but leave the cards in the deck                 | **Add without moving**                                   | They stay there, and the new deck lists the copies                                  |
+| D20 | Move a card in another art, while a box has the right one | Long press it, **Move from** that deck                   | That card moves, and the one in the box stays there                                 |
+
+## Picking another art for a card in a deck
+
+|     | In real life                            | In the app                    | Afterwards                                               |
+| --- | --------------------------------------- | ----------------------------- | -------------------------------------------------------- |
+| P1  | Exchange it for the one in the same box | Open it, **Use this art for** | The deck has that one, and the other is back in the box  |
+| P2  | Want an art that another deck has       | The same                      | That deck keeps its card. This one has it in another art |
+| P3  | Want an art that the box does not have  | The same                      | The card stays in the deck, as one in another art        |
+
+## On the camera screen
+
+|     | In real life                                    | In the app                      | Afterwards                                                                       |
+| --- | ----------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------- |
+| C1  | Take out a card that came from a box            | **−** in the deck, pick the box | It is on top of that box                                                         |
+| C2  | Remove a misread card while the camera reads on | **−** in the box                | The same card in a deck does not change                                          |
+| C3  | The same, with another copy below it            | The same                        | That copy does not change                                                        |
+| C4  | Undo scanning a card that the deck missed       | **−** in the deck               | The copy is missing again. Once no copy has a card, **−** takes one off the list |
 
 ## Buying a card that a deck misses
 

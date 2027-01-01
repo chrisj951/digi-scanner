@@ -2,6 +2,7 @@ import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, CardDetails } from '../cards/types.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import {
+  findLastScan,
   findMissingCopy,
   scansBeforeTop,
   type Collection,
@@ -181,12 +182,12 @@ export function applyDeckRules(
       // The misread card was not added, so there is nothing to replace.
       return applyDeckRules(deck, { type: 'scanned', card: change.to }, null, findDetails);
     }
-    const top = scans.at(-1);
+    const top = findLastScan(deck);
     if (top?.card.number === change.from.number) {
       refusal = refuse(change.to, scansBeforeTop(scans));
       // The misread card has to go either way.
       if (refusal) {
-        return { change: { type: 'removed', scanId: top.id, wasMisread: true }, refusal };
+        return { change: { type: 'removed', scanId: top.id, isUndone: true }, refusal };
       }
     }
   } else if (change.type === 'scanned') {

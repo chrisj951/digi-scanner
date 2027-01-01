@@ -6,6 +6,7 @@ import {
   createCollection,
   withoutCard,
   type Collection,
+  type CollectionChange,
   type Scan,
 } from './collection.ts';
 import { sortResults, type Place, type SearchResult } from './searchCollections.ts';
@@ -312,6 +313,52 @@ export function findOwnedIn(
   });
 }
 
+/**
+ * Picks another art for cards in a collection or deck. A copy in a deck gets that art if the
+ * collection that its card is from has one left, and otherwise keeps the card that lies there.
+ */
+export function swapArt(
+  collections: Collection[],
+  id: string,
+  change: Extract<CollectionChange, { type: 'artSwapped' }>,
+): Collection[] {
+  const { scanIds, art } = change;
+  const heldArts = new Map<number, number>();
+  /** Spare cards that an earlier one of these copies gets already. */
+  const used = new Set<Scan>();
+  for (const { scanId, card, takenFrom } of findOwnedIn(collections, id, scanIds)) {
+    if (!takenFrom || artOf(card) === art) continue;
+    const spare = findSpares(collections, card.number)
+      .find(({ collection }) => collection.id === takenFrom.collection.id)
+      ?.scans.find((scan) => artOf(scan.card) === art && !used.has(scan));
+    if (spare) used.add(spare);
+    else heldArts.set(scanId, artOf(card));
+  }
+  return collections.map((collection) => {
+    if (collection.id !== id) return collection;
+    const swapped = changeCollection(collection, change);
+    return {
+      ...swapped,
+      scans: swapped.scans.map((scan) => {
+        const heldArt = heldArts.get(scan.id);
+        return heldArt === undefined ? scan : { ...scan, heldArt };
+      }),
+    };
+  });
+}
+
+/**
+ * Whether the saved card on top of a collection is in a deck, so that another one lies on top. It
+ * is then not the card that the camera sees.
+ */
+export function isTopInDeck(collections: Collection[], id: string): boolean {
+  const { isDeck, scans } = collections.find((collection) => collection.id === id)!;
+  const top = scans.at(-1);
+  if (isDeck || !top) return false;
+  const { held } = handOut(copiesOf(collections, top.card.number));
+  return held.some(({ takenFrom }) => takenFrom?.scan === top);
+}
+
 /** Where the cards that leave a deck go. */
 export type Destination =
   /** On top of a collection, in the order of the deck. */
@@ -347,7 +394,12 @@ export function takeOutOfDeck(
 }
 
 /** How a card is added to a deck. */
-export type PlannedCard = { card: Card; plannedAt?: number; takenFromId?: string };
+export type PlannedCard = {
+  card: Card;
+  plannedAt?: number;
+  takenFromId?: string;
+  heldArt?: number;
+};
 
 /** Finds the other decks that have owned copies of a card. */
 export function findInOtherDecks(
@@ -379,7 +431,14 @@ export function planMove(
 ): PlannedCard {
   // It was scanned, so it is the card itself that lies in the deck.
   if (!takenFrom) return { card: ownedCard };
-  return { card, plannedAt: now, takenFromId: takenFrom.collection.id };
+  const heldArt = artOf(ownedCard);
+  return {
+    card,
+    plannedAt: now,
+    takenFromId: takenFrom.collection.id,
+    // Otherwise, its collection could give another card in the art that the deck asks for.
+    ...(heldArt !== artOf(card) && { heldArt }),
+  };
 }
 
 /** Which of the owned copies to move for a card: one with the same art if there is one. */

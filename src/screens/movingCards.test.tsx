@@ -288,6 +288,16 @@ describe('from boxes to a new deck', () => {
     expect(await look('Red')).toEqual(['1 of Agumon']);
     expect(await look('Blue')).toEqual(['1 of Agumon, 1 owned in another art']);
   });
+
+  test('A12: an imported deck keeps the cards of the box that it showed', async () => {
+    // Boxes are listed by name, but saved in the order they were made.
+    await start(box('Box 2', agumon), box('Box 1', agumon), box('Box 3'));
+    await importDeck('Blue', '1 Agumon BT1-010');
+    expect(await look('Box 1')).toEqual([]);
+    await addByName('Box 3', 'patamon');
+    expect(await look('Box 1')).toEqual([]);
+    expect(await look('Box 2')).toEqual(['1, Agumon']);
+  });
 });
 
 describe('from one deck to another', () => {
@@ -488,6 +498,15 @@ describe('from one deck to another', () => {
     expect(await look('Red')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
     expect(await look('Blue')).toEqual(['1 of Agumon']);
   });
+
+  test('D20: the card in the deck moves, also if the box has the right art by now', async () => {
+    await start(box('Box 1', otherArt), deck('Red', 1, otherArt), deck('Blue', 2, agumon));
+    await addByName('Box 1', 'agumon');
+    await longPress('Blue');
+    await press('Move from Red');
+    expect(await look('Blue')).toEqual(['1 of Agumon, 1 owned in another art']);
+    expect(await look('Box 1')).toEqual(['1, Agumon']);
+  });
 });
 
 describe('all missing cards at once', () => {
@@ -659,5 +678,83 @@ describe('a bought card that a deck misses', () => {
     await openCamera('Blue');
     await scan(gabumon);
     expect(await look('Blue')).toEqual(['1 of Agumon', '1 of Gabumon']);
+  });
+});
+
+describe('picking another art for a card in a deck', () => {
+  async function pickOtherArt(name: string) {
+    await look(name);
+    await press(/^Show \d+ of Agumon/);
+    const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
+    await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
+    await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: 300, y: 0 } } });
+    await press(/^Use this art for all/);
+  }
+
+  test('P1: takes that one out of the box it is from, if it is there', async () => {
+    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon));
+    await pickOtherArt('Red');
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Box 1')).toEqual(['1, Agumon']);
+  });
+
+  test('P2: does not take the card of another deck', async () => {
+    await start(box('Box 1', agumon, otherArt), deck('Red', 1, agumon), deck('Blue', 2, otherArt));
+    await pickOtherArt('Red');
+    expect(await look('Blue')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 owned in another art']);
+  });
+
+  test('P3: keeps the card in the deck if the box does not have that art', async () => {
+    await start(box('Box 1', { ...agumon, art: 2 }, agumon), deck('Red', 1, agumon));
+    await pickOtherArt('Red');
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 owned in another art']);
+    expect(await look('Box 1')).toEqual(['1, Agumon, alternate art 2']);
+  });
+});
+
+describe('on the camera screen', () => {
+  test('C1: a card from a box that is removed from the deck goes where you say', async () => {
+    await start(box('Box 1', agumon, gabumon), box('Box 2'), deck('Blue', 1, agumon));
+    await openCamera('Blue');
+    await press('Remove one Agumon');
+    await press(/^Box 1/);
+    expect(await look('Box 1')).toEqual(['1, Gabumon', '2, Agumon']);
+    expect(await look('Blue')).toEqual([]);
+  });
+
+  test('C2: reading a removed card again does not change one that is in a deck', async () => {
+    await start(box('Box 1', gabumon, agumon), deck('Red', 1, agumon));
+    await openCamera('Box 1');
+    await scan(agumon);
+    await press('Remove one Agumon');
+    await reread(patamon);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
+    expect(await look('Box 1')).toEqual(['1, Gabumon']);
+  });
+
+  test('C3: nor the same card below it', async () => {
+    await start(box('Box 1', gabumon));
+    await openCamera('Box 1');
+    await scan(agumon);
+    await scan(agumon);
+    await press('Remove one Agumon');
+    await reread(patamon);
+    expect(await look('Box 1')).toEqual(['1, Gabumon', '2, Agumon']);
+  });
+
+  test('C4: scans that are undone leave the copies that the deck missed', async () => {
+    await start(deck('Blue', 1, agumon, agumon));
+    await openCamera('Blue');
+    await scan(agumon);
+    await scan(agumon);
+    await press('Remove one Agumon');
+    expect(await look('Blue')).toEqual(['2 of Agumon, 1 unowned']);
+    await openCamera('Blue');
+    await press('Remove one Agumon');
+    expect(await look('Blue')).toEqual(['2 of Agumon, 2 unowned']);
+    await openCamera('Blue');
+    await press('Remove one Agumon');
+    expect(await look('Blue')).toEqual(['1 of Agumon, 1 unowned']);
   });
 });

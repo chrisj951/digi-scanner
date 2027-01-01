@@ -27,7 +27,9 @@ import {
   deleteCollection,
   fillAll,
   fillCopy,
+  isTopInDeck,
   recordHeld,
+  swapArt,
   takeOutOfDeck,
   type Arrangement,
   type Destination,
@@ -80,7 +82,8 @@ const CollectionsContext = createContext<Collections | null>(null);
 
 function reducer(saved: Collection[], action: Action): Collection[] {
   // Loading restores decks and collections one by one, so the cards may only come with the next.
-  const collections = action.type === 'loaded' ? saved : recordHeld(saved);
+  // Otherwise, they are written down as shown: the first collection by name gives its cards first.
+  const collections = action.type === 'loaded' ? saved : recordHeld(sortCollections(saved));
   switch (action.type) {
     case 'created': {
       const { cards, isDeck, takenFromId } = action.options;
@@ -107,10 +110,18 @@ function reducer(saved: Collection[], action: Action): Collection[] {
       return fillCopy(collections, action.id, action.scanId, action.source, action.now);
     case 'deleted':
       return deleteCollection(collections, action.id);
-    case 'changed':
+    case 'changed': {
+      const { id, change } = action;
+      if (change.type === 'artSwapped') return swapArt(collections, id, change);
+      const isReading =
+        change.type === 'corrected' ||
+        change.type === 'starsCounted' ||
+        change.type === 'artRecognized';
+      if (isReading && isTopInDeck(collections, id)) return collections;
       return collections.map((collection) =>
-        collection.id === action.id ? changeCollection(collection, action.change) : collection,
+        collection.id === id ? changeCollection(collection, change) : collection,
       );
+    }
   }
 }
 

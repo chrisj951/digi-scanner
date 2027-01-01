@@ -12,6 +12,7 @@ import {
   type CollectionChange,
 } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
+import type { Destination } from '../collections/ownership.ts';
 import { useStackInHand } from '../collections/useStackInHand.ts';
 import { useDeckRules } from '../collections/useDeckRules.ts';
 import { useRecordScans } from '../collections/useRecordScans.ts';
@@ -22,6 +23,7 @@ import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
 import { RefusalMessage } from '../components/RefusalMessage';
+import { useDestinationPicker } from '../components/useDestinationPicker';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { starMark } from '../scanner/marks.ts';
 import { useAreaReader } from '../scanner/useAreaReader.ts';
@@ -31,16 +33,26 @@ import { useScanFeedback } from '../scanner/useScanFeedback.ts';
 
 export function ScannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { collections, change } = useCollections();
+  const { collections, change, takeOut } = useCollections();
   const collection = collections.find((other) => other.id === id);
   if (!collection) return <MissingCollection />;
-  return <CollectionScanner collection={collection} onChange={(c) => change(id, c)} />;
+  return (
+    <CollectionScanner
+      collection={collection}
+      onChange={(requested) => change(id, requested)}
+      onTakeOut={(scanId, destination) => takeOut(id, [scanId], destination)}
+    />
+  );
 }
 
-type Props = { collection: Collection; onChange: (change: CollectionChange) => void };
+type Props = {
+  collection: Collection;
+  onChange: (change: CollectionChange) => void;
+  onTakeOut: (scanId: number, destination: Destination) => void;
+};
 
 /** Adds the cards that the camera sees to a deck or to the top of a stack. */
-function CollectionScanner({ collection: saved, onChange }: Props) {
+function CollectionScanner({ collection: saved, onChange, onTakeOut }: Props) {
   const collection = useStackInHand(saved);
   // Nobody touches the phone while placing cards, so it would lock itself.
   useKeepAwake('scanning');
@@ -53,6 +65,7 @@ function CollectionScanner({ collection: saved, onChange }: Props) {
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
   const feedback = useScanFeedback(scanCount);
   const { change, refusal } = useDeckRules(collection, catalog, onChange);
+  const { askDestination, picker } = useDestinationPicker();
   const top = collection.scans.at(-1);
   const topCard = top?.card ?? null;
   // A card that was added to a deck by name is not in view, so the same one is another card.
@@ -73,6 +86,20 @@ function CollectionScanner({ collection: saved, onChange }: Props) {
     if (canRequestPermission) void requestPermission();
   }, [canRequestPermission, requestPermission]);
 
+  function removeOne() {
+    const { id: scanId, plannedAt } = findLastCopy(collection)!;
+    // Its card is from a collection, and does not go back to its old place there by itself.
+    const isAsked =
+      plannedAt !== undefined &&
+      askDestination({
+        deckId: collection.id,
+        scanIds: [scanId],
+        onPick: (destination) => onTakeOut(scanId, destination),
+      });
+    // If it was scanned for a copy that the deck missed, that one is missing again.
+    if (!isAsked) change({ type: 'removed', scanId, isUndone: true });
+  }
+
   function renderLastScanned() {
     if (!collection.lastScanned) return <Notice message="Place a card in view of the camera" />;
     return (
@@ -80,7 +107,7 @@ function CollectionScanner({ collection: saved, onChange }: Props) {
         card={collection.lastScanned}
         count={countLastScanned(collection)}
         onAdd={() => change({ type: 'copyAdded' })}
-        onRemove={() => change({ type: 'removed', scanId: findLastCopy(collection)!.id })}
+        onRemove={removeOne}
       />
     );
   }
@@ -149,6 +176,7 @@ function CollectionScanner({ collection: saved, onChange }: Props) {
         </View>
       )}
       <BottomBar>{renderStatus()}</BottomBar>
+      {picker}
     </View>
   );
 }

@@ -67,7 +67,13 @@ export type CollectionChange =
   /** Continues from the card that is on top now, if any. */
   | { type: 'scanningStarted'; topCard: Card | null }
   /** With a time, it was added by name instead. That only matters in a deck. */
-  | { type: 'scanned'; card: Card; plannedAt?: number; takenFromId?: string }
+  | {
+      type: 'scanned';
+      card: Card;
+      plannedAt?: number;
+      takenFromId?: string;
+      heldArt?: number;
+    }
   /** The last scan turned out to be a different card. */
   | { type: 'corrected'; from: Card; to: Card }
   /** The stars on the last scan were counted, which takes longer than reading its number. */
@@ -79,11 +85,14 @@ export type CollectionChange =
   | { type: 'artRecognized'; card: Card; arts: number[] }
   /** Adds another copy of the last scanned card. */
   | { type: 'copyAdded' }
-  /** A misread card leaves the copy whose place it took. */
-  | { type: 'removed'; scanId: number; wasMisread?: true }
+  /** Undoing a scan, such as of a misread card, leaves the copy whose place it took. */
+  | { type: 'removed'; scanId: number; isUndone?: true }
   /** The card for this copy was moved to another deck. The copy stays, and waits for a card. */
   | { type: 'movedOut'; scanId: number; now: number }
-  /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
+  /**
+   * Another art was picked for these scans, where 0 is the normal one. They keep their places. Use
+   * `swapArt` for decks, as their cards may have another art.
+   */
   | { type: 'artSwapped'; scanIds: number[]; art: number }
   /** The card was picked as the picture of the collection. */
   | { type: 'primaryPicked'; scanId: number };
@@ -170,12 +179,23 @@ export function scansBeforeTop(scans: Scan[]): Scan[] {
   return [...scans.slice(0, -1), ...(fills ? [fills] : [])];
 }
 
+/**
+ * The card on top, if it is the one that was scanned last. That one may have been removed by hand
+ * already, and then nothing that is found out about it may change the card below.
+ */
+export function findLastScan({ scans, nextScanId }: Collection): Scan | undefined {
+  const top = scans.at(-1);
+  if (!top || top.plannedAt !== undefined) return undefined;
+  // A card that took the place of a copy in a deck has the id of that.
+  return top.fills || top.id === nextScanId - 1 ? top : undefined;
+}
+
 /** Replaces the card on top, which was scanned last. */
 function changeTop(collection: Collection, card: Card): Collection {
   const { scans } = collection;
   const top = scans.at(-1)!;
   // Now that more is known about the card, it may be for another copy.
-  if (top.fills || (top.plannedAt === undefined && top.card.number !== card.number)) {
+  if (top.fills || top.card.number !== card.number) {
     return putOnTop(collection, scansBeforeTop(scans), card, top.fills ? undefined : top.id);
   }
   return {
@@ -187,7 +207,7 @@ function changeTop(collection: Collection, card: Card): Collection {
 
 export function changeCollection(collection: Collection, change: CollectionChange): Collection {
   const { scans, lastScanned, nextScanId } = collection;
-  const top = scans.at(-1);
+  const top = findLastScan(collection);
   switch (change.type) {
     case 'renamed':
       return { ...collection, name: change.name };
@@ -202,7 +222,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
     case 'scanningStarted':
       return { ...collection, lastScanned: change.topCard };
     case 'scanned': {
-      const { card, plannedAt, takenFromId } = change;
+      const { card, plannedAt, takenFromId, heldArt } = change;
       const isPlanned = collection.isDeck && plannedAt !== undefined;
       if (!isPlanned) return putOnTop(collection, scans, card);
       return {
@@ -214,6 +234,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
             card,
             plannedAt,
             ...(takenFromId && { takenFromId }),
+            ...(heldArt !== undefined && { heldArt }),
           },
         ],
         lastScanned: card,
@@ -247,7 +268,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
         ...collection,
         scans: scans.flatMap((scan) => {
           if (scan.id !== change.scanId) return [scan];
-          return change.wasMisread && scan.fills ? [scan.fills] : [];
+          return change.isUndone && scan.fills ? [scan.fills] : [];
         }),
       };
     case 'movedOut':
@@ -287,10 +308,14 @@ export function countLastScanned({ scans, lastScanned, isDeck }: Collection): nu
   return scans.length - 1 - scans.findLastIndex((scan) => !isCopy(scan));
 }
 
-/** The copy of the last scanned card that was added last, out of those that are counted. */
+/**
+ * The copy of the last scanned card that was added last, out of those that are counted. In a deck,
+ * copies without a card come after all others.
+ */
 export function findLastCopy(collection: Collection): Scan | undefined {
   if (countLastScanned(collection) === 0) return undefined;
-  return collection.scans.findLast(isCopyOf(collection.lastScanned));
+  const copies = collection.scans.filter(isCopyOf(collection.lastScanned));
+  return copies.findLast(({ isMissing }) => !isMissing) ?? copies.at(-1);
 }
 
 /** The places of a card in any art in the stack, where 1 was scanned first and lies at the bottom. */
