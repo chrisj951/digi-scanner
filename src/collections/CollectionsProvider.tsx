@@ -29,6 +29,7 @@ import {
   fillAll,
   fillCopy,
   isTopInDeck,
+  putHeldBelow,
   recordHeld,
   takeOutOfDeck,
   type Arrangement,
@@ -123,7 +124,13 @@ function reducer(saved: Collection[], action: Action): Collection[] {
         change.type === 'starsCounted' ||
         change.type === 'artRecognized';
       if (isReading && isTopInDeck(collections, id)) return collections;
-      return collections.map((collection) =>
+      const changed = collections.find((collection) => collection.id === id);
+      const swapped =
+        change.type === 'artSwapped' &&
+        !changed?.isDeck &&
+        changed?.scans.find((scan) => change.scanIds.includes(scan.id));
+      const ready = swapped ? putHeldBelow(collections, swapped.card.number) : collections;
+      return ready.map((collection) =>
         collection.id === id ? changeCollection(collection, change) : collection,
       );
     }

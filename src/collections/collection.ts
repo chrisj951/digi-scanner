@@ -73,6 +73,8 @@ export type CollectionChange =
       plannedAt?: number;
       takenFromId?: string;
       heldArt?: number;
+      /** It came from another deck, as one more copy, and not for one that this deck misses. */
+      isMoved?: true;
     }
   /** The last scan turned out to be a different card. */
   | { type: 'corrected'; from: Card; to: Card }
@@ -227,9 +229,9 @@ export function changeCollection(collection: Collection, change: CollectionChang
     case 'scanningStarted':
       return { ...collection, lastScanned: change.topCard };
     case 'scanned': {
-      const { card, plannedAt, takenFromId, heldArt } = change;
-      const isPlanned = collection.isDeck && plannedAt !== undefined;
-      if (!isPlanned) return putOnTop(collection, scans, card);
+      const { card, plannedAt, takenFromId, heldArt, isMoved } = change;
+      const isNewCopy = collection.isDeck && (plannedAt !== undefined || isMoved);
+      if (!isNewCopy) return putOnTop(collection, scans, card);
       return {
         ...collection,
         scans: [
@@ -237,7 +239,7 @@ export function changeCollection(collection: Collection, change: CollectionChang
           {
             id: nextScanId,
             card,
-            plannedAt,
+            ...(plannedAt !== undefined && { plannedAt }),
             ...(takenFromId && { takenFromId }),
             ...(heldArt !== undefined && { heldArt }),
           },

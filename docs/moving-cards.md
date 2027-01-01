@@ -2,6 +2,8 @@
 
 What people do with their cards, and what the app should say afterwards. A box is a collection in the app. Each scenario has a test with the same code in `src/screens/movingCards.test.tsx`, which does it on the real screens. Change both together.
 
+`src/screens/simulation.test.tsx` plays random stories with all of these steps, and compares the app with a model of where each card lies. If you change how cards move, let it search for new problems with other seeds, such as `SEEDS=100-120 npx jest simulation`.
+
 ## Rules
 
 1. **A card is in one place.** That is a box or a deck. Decks can list a card that is not in them, and then say where it is.
@@ -61,22 +63,25 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 | D18 | Take several copies from a box and decks                  | Set how many, **Move from** each deck                    | The box goes first. Each deck gives as many as it has                               |
 | D19 | The same, but leave the cards in the deck                 | **Add without moving**                                   | They stay there, and the new deck lists the copies                                  |
 | D20 | Move a card in another art, while a box has the right one | Long press it, **Move from** that deck                   | That card moves, and the one in the box stays there                                 |
+| D21 | Take one more copy, while the deck misses another         | Add it with +, **Move from** a deck it was scanned into  | The deck lists both, and still misses one                                           |
 
 ## Picking another art for a card in a deck
 
 If a card lies in the deck for the copy, the app asks what happened to it. If it left the deck, the app also asks where the new one is from.
 
-|     | In real life                            | In the app                                                          | Afterwards                                                           |
-| --- | --------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| P1  | Exchange it for one in a box            | **Use this art**, pick the box for the original, then **Take from** | The original is on top of the picked box, and the deck has the other |
-| P2  | Exchange it for one in another deck     | The same, then **Move from** that deck                              | The other deck misses it                                             |
-| P3  | Want another art, but don't have it yet | **Still in the deck**                                               | No card moves. The deck has it in another art                        |
-| P4  | The app had the wrong art               | **It was this art all along**                                       | No card moves, and the card has the right art everywhere             |
-| P5  | Exchange it for one you bought          | Pick the box for the original, **Add a card I bought**              | You have one card more                                               |
-| P6  | Give it away before you have the other  | **None**, then **I don't have it yet**                              | The deck misses a card, and you have one less                        |
-| P7  | Exchange several copies                 | The same. It asks again for those without a source                  | Each box or deck gives as many as it has                             |
-| P8  | Change your mind                        | Cancel either question                                              | Nothing changed                                                      |
-| P9  | Pick an art for a copy without a card   | **Use this art**                                                    | Nothing is asked, and only the list of the deck changes              |
+|     | In real life                                   | In the app                                                          | Afterwards                                                           |
+| --- | ---------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| P1  | Exchange it for one in a box                   | **Use this art**, pick the box for the original, then **Take from** | The original is on top of the picked box, and the deck has the other |
+| P2  | Exchange it for one in another deck            | The same, then **Move from** that deck                              | The other deck misses it                                             |
+| P3  | Want another art, but don't have it yet        | **Still in the deck**                                               | No card moves. The deck has it in another art                        |
+| P4  | The app had the wrong art                      | **It was this art all along**                                       | No card moves, and the card has the right art everywhere             |
+| P5  | Exchange it for one you bought                 | Pick the box for the original, **Add a card I bought**              | You have one card more                                               |
+| P6  | Give it away before you have the other         | **None**, then **I don't have it yet**                              | The deck misses a card, and you have one less                        |
+| P7  | Exchange several copies                        | The same. It asks again for those without a source                  | Each box or deck gives as many as it has                             |
+| P8  | Change your mind                               | Cancel either question                                              | Nothing changed                                                      |
+| P9  | Pick an art for a copy without a card          | **Use this art**                                                    | Nothing is asked, and only the list of the deck changes              |
+| P10 | Correct the art of a card that came from a box | **It was this art all along**                                       | The other cards in the box stay where they are                       |
+| P11 | Correct the art of a card in a box             | Open it from the box, **Use this art**                              | It stays where it is, also if a deck has the same card               |
 
 ## On the camera screen
 

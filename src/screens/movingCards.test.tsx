@@ -507,6 +507,15 @@ describe('from one deck to another', () => {
     expect(await look('Blue')).toEqual(['1 of Agumon, 1 owned in another art']);
     expect(await look('Box 1')).toEqual(['1, Agumon']);
   });
+
+  test('D21: one more copy, while the deck misses another one', async () => {
+    await start(scannedDeck('Green', agumon), deck('Blue', 1, agumon));
+    await look('Blue');
+    await press('Add one Agumon, BT1-010');
+    await press(/^Move from Green/);
+    expect(await look('Blue')).toEqual(['2 of Agumon, 1 unowned']);
+    expect(await look('Green')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
+  });
 });
 
 describe('all missing cards at once', () => {
@@ -682,12 +691,16 @@ describe('a bought card that a deck misses', () => {
 });
 
 describe('picking another art for a card in a deck', () => {
+  async function swipeToArt(art: number) {
+    const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
+    await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
+    await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: 300 * art, y: 0 } } });
+  }
+
   async function pickOtherArt(name: string, copies = /^Use this art for all/) {
     await look(name);
     await press(/^Show \d+ of Agumon/);
-    const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
-    await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
-    await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: 300, y: 0 } } });
+    await swipeToArt(1);
     await press(copies);
   }
 
@@ -808,6 +821,24 @@ describe('picking another art for a card in a deck', () => {
     await pickOtherArt('Red', /^Use this art for 1 copy/);
     expect(screen.queryByText(/^What happened/)).toBeNull();
     expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1, 1 unowned']);
+  });
+
+  test('P10: corrects the art of a card, and the others in its box stay where they are', async () => {
+    await start(box('Box 1', otherArt, gabumon, agumon), deck('Red', 1, agumon));
+    await pickOtherArt('Red');
+    await press(/^It was this art all along/);
+    expect(await look('Red')).toEqual(['1 of Agumon, alternate art 1']);
+    expect(await look('Box 1')).toEqual(['1, Agumon, alternate art 1', '2, Gabumon']);
+  });
+
+  test('P11: corrects the art of a card in a box, which stays there', async () => {
+    await start(box('Box 1', otherArt, gabumon, agumon), deck('Red', 1, agumon));
+    await look('Box 1');
+    await press(/^Show card 1, Agumon/);
+    await swipeToArt(0);
+    await press('Use this art');
+    expect(await look('Box 1')).toEqual(['1, Agumon', '2, Gabumon']);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
   });
 });
 

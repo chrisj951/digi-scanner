@@ -74,6 +74,23 @@ Collections are in `%APPDATA%\Digi Scanner\documents`, in the same format as on 
 
 None of them need a device. `scripts/replay-recordings.mjs` describes the format of the recordings. Each is marked as `stable` (the phone was on a stand) or `unstable` (it moved, for example in a hand), as these may need different settings one day.
 
+### Simulating people with cards
+
+`src/screens/simulation.test.tsx` plays random people who open packs, build decks and move cards, on the real screens. After each step, it compares the app with a model of where every physical card lies. `npm test` runs a few short stories. Run more of them after changing how cards are added, moved or counted:
+
+```sh
+SEEDS=100-120 STEPS=60 npx jest simulation -t story
+```
+
+In PowerShell, set the variables first: `$env:SEEDS = "100-120"; $env:STEPS = "60"`. They stay set for that window.
+
+- `SEEDS` is which stories to play, as a first and last number. Each number always plays the same story, so use others to search for new problems.
+- `STEPS` is how long each story is.
+- A story of 60 steps takes about 10 seconds. To play many, run up to five ranges at the same time in separate terminals.
+- A failure shows the seed, the last steps and what differs. Run only that seed to repeat it, such as `SEEDS=107-107`. Then fix the app, or the model if that is wrong, and add the shortest version of the story to [moving-cards.md](docs/moving-cards.md) and its test.
+
+To simulate something new, add it to `steps` there, with how often it happens. It has to do the same in the app and with the cards of the model.
+
 ## Project structure
 
 | Folder            | Contents                                                      |

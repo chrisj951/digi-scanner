@@ -128,6 +128,22 @@ export function recordHeld(collections: Collection[]): Collection[] {
   );
 }
 
+/**
+ * Puts the copies of a card that are in decks at the bottom of their collections, before the art of
+ * one changes. Of those that look the same, the lowest one is in the deck. Otherwise, that could
+ * become another one, and the cards between them would move.
+ */
+export function putHeldBelow(collections: Collection[], cardNumber: string): Collection[] {
+  const { held } = handOut(copiesOf(collections, cardNumber));
+  const taken = new Set(held.map(({ takenFrom }) => takenFrom?.scan));
+  return collections.map((collection) => {
+    const below = collection.scans.filter((scan) => taken.has(scan));
+    return below.length > 0
+      ? { ...collection, scans: [...below, ...collection.scans.filter((scan) => !taken.has(scan))] }
+      : collection;
+  });
+}
+
 /** Deletes a collection or deck. Cards from it that are in decks are not owned anymore either. */
 export function deleteCollection(collections: Collection[], deletedId: string): Collection[] {
   return collections
@@ -373,6 +389,7 @@ export type PlannedCard = {
   plannedAt?: number;
   takenFromId?: string;
   heldArt?: number;
+  isMoved?: true;
 };
 
 /** Finds the other decks that have owned copies of a card. */
@@ -629,7 +646,7 @@ export function exchangeArt(
 
   if (original.type === 'corrected') {
     const corrected = new Set(originals.map(({ takenFrom }) => takenFrom?.scan));
-    return swapIn(collections).map((collection) =>
+    return swapIn(putHeldBelow(collections, originals[0].card.number)).map((collection) =>
       collection.scans.some((scan) => corrected.has(scan))
         ? {
             ...collection,

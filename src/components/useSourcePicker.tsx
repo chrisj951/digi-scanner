@@ -38,7 +38,10 @@ const planNow = (card: Card, takenFromId?: string): PlannedCard => ({
   takenFromId,
 });
 
-const planMoveNow = (card: Card, owned: OwnedCard) => planMove(card, owned, Date.now());
+const planMoveNow = (card: Card, owned: OwnedCard): PlannedCard => ({
+  ...planMove(card, owned, Date.now()),
+  isMoved: true,
+});
 const moveOutNow = (scanId: number): CollectionChange => ({
   type: 'movedOut',
   scanId,

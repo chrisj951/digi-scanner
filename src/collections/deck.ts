@@ -191,7 +191,8 @@ export function applyDeckRules(
       }
     }
   } else if (change.type === 'scanned') {
-    refusal = change.plannedAt === undefined ? refuse(change.card) : refuseMore(change.card);
+    const isNewCopy = change.plannedAt !== undefined || change.isMoved;
+    refusal = isNewCopy ? refuseMore(change.card) : refuse(change.card);
   } else if (change.type === 'copyAdded' && lastScanned) {
     refusal = refuse(lastScanned);
   }
