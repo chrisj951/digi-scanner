@@ -1,7 +1,13 @@
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import { createCardMatcher } from '../cards/cardSearch.ts';
 import type { Card } from '../cards/types.ts';
-import { changeCollection, createCollection, type Collection, type Scan } from './collection.ts';
+import {
+  changeCollection,
+  createCollection,
+  findFirstPlanned,
+  type Collection,
+  type Scan,
+} from './collection.ts';
 import { sortResults, type Place, type SearchResult } from './searchCollections.ts';
 
 /** Where the card for one copy in a deck comes from. */
@@ -210,8 +216,6 @@ export type OwnedCard = {
   scanId: number;
   /** With the art that is owned. */
   card: Card;
-  /** When it was added to the deck, unless it was scanned. */
-  plannedAt?: number;
   /** Where it is from, unless it was scanned into the deck. */
   takenFrom?: { collection: Collection; scan: Scan };
 };
@@ -234,7 +238,7 @@ export function findOwnedIn(
     if (!copy) return [];
     const { takenFrom } = copy;
     const { card } = (takenFrom ?? copy).scan;
-    return [{ scanId: scan.id, card, plannedAt: scan.plannedAt, takenFrom }];
+    return [{ scanId: scan.id, card, takenFrom }];
   });
 }
 
@@ -295,16 +299,74 @@ export function findInOtherDecks(
 }
 
 /**
- * How to add an owned card to a deck that is moved there from another one, where it has to be
- * removed. It must not go to another copy that waits for one, so it is added before those.
+ * How to add an owned card to a deck that is moved there from another one, which has to change by
+ * `movedOut`. It must not go to another copy that waits for one, so it is added before those.
  */
 export function planMove(
   card: Card,
-  { card: ownedCard, plannedAt, takenFrom }: OwnedCard,
+  fromDeck: Collection,
+  { card: ownedCard, takenFrom }: OwnedCard,
 ): PlannedCard {
   // It was scanned, so it is the card itself that lies in the deck.
   if (!takenFrom) return { card: ownedCard };
+  const { plannedAt } = findFirstPlanned(fromDeck, card.number)!;
   return { card, plannedAt: plannedAt! - 1, takenFromId: takenFrom.collection.id };
+}
+
+/**
+ * Finds the copy among these of one card in a deck that waits for a card in another deck, and the
+ * decks that it can be moved from. Null if none does.
+ */
+export function findMoves(
+  collections: Collection[],
+  deck: Collection,
+  scanIds: number[],
+): { scanId: number; decks: Collection[] } | null {
+  const sources = findCopySources(collections, deck);
+  const scan = deck.scans.findLast(
+    ({ id }) => scanIds.includes(id) && sources.get(id)!.from === 'otherDeck',
+  );
+  if (!scan) return null;
+  const others = findInOtherDecks(collections, deck.id, scan.card.number);
+  return { scanId: scan.id, decks: others.map((other) => other.deck) };
+}
+
+/** Which of the owned copies to move for a card: one with the same art if there is one. */
+export function pickCopyToMove(cards: OwnedCard[], card: Card): OwnedCard {
+  return cards.find((owned) => photoIdOf(owned.card) === photoIdOf(card)) ?? cards[0];
+}
+
+/**
+ * Moves an owned card from another deck to a copy in this one that waits for it. The copy keeps its
+ * place, and the one in the other deck is removed.
+ */
+export function moveToDeck(
+  collections: Collection[],
+  deckId: string,
+  scanId: number,
+  fromDeckId: string,
+): Collection[] {
+  const { card } = collections
+    .find(({ id }) => id === deckId)!
+    .scans.find(({ id }) => id === scanId)!;
+  const source = findInOtherDecks(collections, deckId, card.number).find(
+    ({ deck }) => deck.id === fromDeckId,
+  )!;
+  const moved = pickCopyToMove(source.cards, card);
+  const planned = planMove(card, source.deck, moved);
+  return collections.map((collection) => {
+    if (collection.id === deckId) {
+      return {
+        ...collection,
+        scans: collection.scans.map((scan) =>
+          scan.id === scanId ? { id: scanId, ...planned } : scan,
+        ),
+      };
+    }
+    return collection.id === fromDeckId
+      ? changeCollection(collection, { type: 'movedOut', scanId: moved.scanId })
+      : collection;
+  });
 }
 
 /** Finds the collections that a card can be taken from, with the copies that are left there. */

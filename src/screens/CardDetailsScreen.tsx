@@ -11,7 +11,7 @@ import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { countOwned, findPlaces } from '../collections/ownership.ts';
+import { countOwned, findMoves, findPlaces } from '../collections/ownership.ts';
 import { Button } from '../components/Button';
 import { CardPhoto } from '../components/CardPhoto';
 import { formatCardNumber, fullNameOfArt } from '../components/formatCardNumber.ts';
@@ -43,12 +43,13 @@ type Params = {
 
 /**
  * Shows an image of one card and everything the card list knows about it. If it was opened from a
- * collection or deck, it can be swapped to another art there.
+ * collection or deck, it can be swapped to another art there. In a deck that misses it, it can be
+ * moved there from another deck.
  */
 export function CardDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { number, collectionId, scanIds = '' } = useLocalSearchParams<Params>();
-  const { collections, change } = useCollections();
+  const { collections, change, moveHere } = useCollections();
   const collection = collections.find(({ id }) => id === collectionId);
   const openedIds = scanIds.split(',').map(Number);
   const opened = (collection?.scans ?? []).filter(({ id }) => openedIds.includes(id));
@@ -74,6 +75,14 @@ export function CardDetailsScreen() {
   } else if (scans.length > 0) {
     swaps = [swapTo('Use this art', scans)];
   }
+
+  const moves =
+    collection?.isDeck &&
+    findMoves(
+      collections,
+      collection,
+      scans.map(({ id }) => id),
+    );
 
   function renderContent() {
     if (catalogState.status === 'loading') return <Notice message="Loading card list…" />;
@@ -101,6 +110,17 @@ export function CardDetailsScreen() {
         )}
         <Text style={styles.number}>{formatCardNumber(numbered)}</Text>
         <CardPhoto card={shown} swaps={swaps} />
+        {moves && (
+          <View style={styles.links}>
+            {moves.decks.map(({ id, name }) => (
+              <Button
+                key={id}
+                label={`Move from ${name}`}
+                onPress={() => moveHere(collection.id, moves.scanId, id)}
+              />
+            ))}
+          </View>
+        )}
         {details ? (
           <Details details={details} />
         ) : (

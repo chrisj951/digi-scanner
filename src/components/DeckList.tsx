@@ -17,10 +17,10 @@ import {
   type Deck,
   type DeckEntry,
 } from '../collections/deck.ts';
-import { findCopySources, type CopySource } from '../collections/ownership.ts';
+import { findCopySources, findMoves, type CopySource } from '../collections/ownership.ts';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
-import { FlyoutMenu, type Point } from './FlyoutMenu';
+import { FlyoutMenu, type MenuItem, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { formatCards } from './formatCount.ts';
 import { describeSources } from './formatOwnership.ts';
@@ -56,7 +56,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
     };
   }, [scans, catalog]);
 
-  const { collections, takeOut } = useCollections();
+  const { collections, takeOut, moveHere } = useCollections();
   const { askDestination, picker: destinationPicker } = useDestinationPicker();
   const { pickSource, picker } = useSourcePicker();
   const sources = useMemo(
@@ -75,6 +75,16 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
       onPick: (destination) => takeOut(collection.id, [scanId], destination),
     });
     if (!isAsked) onChange({ type: 'removed', scanId });
+  }
+
+  /** Offers to move a card here from each deck that has one, if a copy waits for it. */
+  function listMoves({ scanIds }: DeckEntry): MenuItem[] {
+    const moves = findMoves(collections, collection, scanIds);
+    if (!moves) return [];
+    return moves.decks.map(({ id, name }) => ({
+      label: `Move from ${name}`,
+      onPress: () => moveHere(collection.id, moves.scanId, id),
+    }));
   }
 
   /** The card that was long pressed. */
@@ -141,6 +151,7 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         <FlyoutMenu
           isOpen
           items={[
+            ...listMoves(menu.entry),
             {
               label: 'Set as primary picture',
               // The copy that is removed last, so that the picture stays as long as there is one.

@@ -24,6 +24,7 @@ import { loadCollections, saveCollections } from './collectionStore.ts';
 import {
   arrangeCards,
   IN_DECKS_ID,
+  moveToDeck,
   takeOutOfDeck,
   type Arrangement,
   type Destination,
@@ -43,6 +44,7 @@ type Action =
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
+  | { type: 'movedToDeck'; id: string; scanId: number; fromDeckId: string }
   | { type: 'changed'; id: string; change: CollectionChange };
 
 type Collections = {
@@ -62,6 +64,8 @@ type Collections = {
   remove: (id: string) => void;
   /** Removes cards from a deck and puts the owned ones somewhere else. */
   takeOut: (deckId: string, scanIds: number[], destination: Destination) => void;
+  /** Moves an owned card from another deck to a copy in this one that waits for it. */
+  moveHere: (deckId: string, scanId: number, fromDeckId: string) => void;
   change: (id: string, change: CollectionChange) => void;
 };
 
@@ -85,6 +89,8 @@ function reducer(collections: Collection[], action: Action): Collection[] {
       return putCollection(collections, action.collection);
     case 'takenOut':
       return takeOutOfDeck(collections, action.id, action.scanIds, action.destination);
+    case 'movedToDeck':
+      return moveToDeck(collections, action.id, action.scanId, action.fromDeckId);
     case 'deleted':
       return collections.filter(({ id }) => id !== action.id);
     case 'changed':
@@ -148,6 +154,7 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     load: (collection) => dispatch({ type: 'loaded', collection }),
     remove: (id) => dispatch({ type: 'deleted', id }),
     takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
+    moveHere: (id, scanId, fromDeckId) => dispatch({ type: 'movedToDeck', id, scanId, fromDeckId }),
     change: (id, change) => dispatch({ type: 'changed', id, change }),
   };
   return <CollectionsContext value={value}>{children}</CollectionsContext>;

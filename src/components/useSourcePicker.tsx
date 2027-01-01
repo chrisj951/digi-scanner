@@ -7,6 +7,7 @@ import { useCollections } from '../collections/CollectionsProvider';
 import {
   findInOtherDecks,
   findSpares,
+  pickCopyToMove,
   planMove,
   type PlannedCard,
 } from '../collections/ownership.ts';
@@ -54,10 +55,9 @@ export function useSourcePicker() {
       detail: `${cards.length}×`,
       note: 'Removes one copy from that deck',
       onPress: () => {
-        const isSameArt = (owned: { card: Card }) => photoIdOf(owned.card) === photoIdOf(card);
-        const moved = cards.find(isSameArt) ?? cards[0];
-        change(deck.id, { type: 'removed', scanId: moved.scanId });
-        onPick(planMove(card, moved));
+        const moved = pickCopyToMove(cards, card);
+        change(deck.id, { type: 'movedOut', scanId: moved.scanId });
+        onPick(planMove(card, deck, moved));
       },
     }));
     const keep = {

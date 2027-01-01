@@ -71,6 +71,8 @@ export type CollectionChange =
   /** Adds another copy of the last scanned card. */
   | { type: 'copyAdded' }
   | { type: 'removed'; scanId: number }
+  /** The card for this copy was moved to another deck. */
+  | { type: 'movedOut'; scanId: number }
   /** Another art was picked for these scans, where 0 is the normal one. They keep their places. */
   | { type: 'artSwapped'; scanIds: number[]; art: number }
   /** The card was picked as the picture of the collection. */
@@ -132,6 +134,13 @@ function changeTop(collection: Collection, card: Card): Collection {
   };
 }
 
+/** Finds the copy of a card that was added to a deck by name first, in any art. */
+export function findFirstPlanned({ scans }: Collection, cardNumber: string): Scan | undefined {
+  return scans
+    .filter(({ card, plannedAt }) => card.number === cardNumber && plannedAt !== undefined)
+    .sort((a, b) => a.plannedAt! - b.plannedAt!)[0];
+}
+
 export function changeCollection(collection: Collection, change: CollectionChange): Collection {
   const { scans, lastScanned, nextScanId } = collection;
   const top = scans.at(-1);
@@ -189,6 +198,20 @@ export function changeCollection(collection: Collection, change: CollectionChang
         : collection;
     case 'removed':
       return { ...collection, scans: scans.filter(({ id }) => id !== change.scanId) };
+    case 'movedOut': {
+      const moved = scans.find(({ id }) => id === change.scanId)!;
+      const kept = scans.filter((scan) => scan !== moved);
+      if (moved.plannedAt === undefined) return { ...collection, scans: kept };
+      // The first place in line goes with the card. A copy that was first but had no card because
+      // of its art stays, so it gets the place of the one that is moved.
+      const first = findFirstPlanned(collection, moved.card.number);
+      return {
+        ...collection,
+        scans: kept.map((scan) =>
+          scan === first ? { ...scan, plannedAt: moved.plannedAt } : scan,
+        ),
+      };
+    }
     case 'primaryPicked':
       return { ...collection, primaryScanId: change.scanId };
     case 'artSwapped': {

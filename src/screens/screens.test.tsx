@@ -1489,6 +1489,52 @@ describe('a deck', () => {
       expect(red()).toEqual([]);
     });
 
+    test.each([false, true])('after moving one by long press (images: %s)', async (images) => {
+      mockShowDeckImages = images;
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', agumon, agumon),
+        planned('Red', 1, agumon),
+        planned('Green', 2, agumon),
+        planned('Blue', 3, agumon, agumon, gabumon),
+      ]);
+      await open('/collection/Blue');
+      const longPress = (name: RegExp) =>
+        fireEvent(button(name), 'longPress', { nativeEvent: { pageX: 1, pageY: 1 } });
+      await longPress(/^Show 1 of Gabumon/);
+      expect(screen.queryByRole('button', { name: /^Move from/ })).toBeNull();
+      await press('Close menu');
+
+      await longPress(/^Show 2 of Agumon/);
+      expect(button('Move from Green deck')).toBeOnTheScreen();
+      await press('Move from Red deck');
+      expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010, 1 in another deck (Green deck)');
+      expect(savedCards('Red deck')).toEqual([]);
+      expect(savedCards('Green deck')).toEqual(['Agumon']);
+      await longPress(/^Show 2 of Agumon/);
+      expect(screen.queryByRole('button', { name: 'Move from Red deck' })).toBeNull();
+      await press('Move from Green deck');
+      expect(rows()[0]).toBe('Show 2 of Agumon, BT1-010');
+    });
+
+    test('after moving one on the page of the card', async () => {
+      mockShowDeckImages = false;
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', agumon),
+        planned('Red', 1, agumon),
+        planned('Blue', 2, agumon, gabumon),
+      ]);
+      await open('/collection/Blue');
+      await press(/^Show 1 of Gabumon/);
+      expect(screen.queryByRole('button', { name: /^Move from/ })).toBeNull();
+      await testRouter.back();
+      await press(/^Show 1 of Agumon/);
+      await press('Move from Red deck');
+      expect(screen.queryByRole('button', { name: /^Move from/ })).toBeNull();
+      expect(savedCards('Red deck')).toEqual([]);
+      await testRouter.back();
+      expect(rows()[0]).toBe('Show 1 of Agumon, BT1-010');
+    });
+
     test('when adding a card that is free', async () => {
       mockLoad.mockReturnValue([box2, planned('Blue', 2)]);
       await open('/collection/Blue/add');
