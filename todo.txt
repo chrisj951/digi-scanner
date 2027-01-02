@@ -10,3 +10,14 @@
   - `src/prices` has the price of each art
 - Trade list: share spare cards and wanted cards as text or an image
   - Needs a way to find spares first, such as showing for each set which cards are owned, missing or there more than four times
+- Move cards between collections, one or several selected ones, such as from Box 1 to Box 2
+  - They land on top of the other stack
+  - Cards that are in decks have to stay there. Add the scenarios to `docs/moving-cards.md`, with tests
+- Undo after removing a card or deleting a collection or deck, with a short "Undo" message
+  - Puts cards back at their old place in the stack, and restores what decks knew about them
+  - Deleting also moves the copy on Google Drive to the trash, so undo has to handle that
+- Check a stack: scan a pile again and compare it with what is saved, to find misplaced or missing cards
+  - `diffCards.ts`, used for the differences with Google Drive, could probably be reused
+  - Cards that are in decks are not in the pile, so they don't count as missing
+- Show value over time: save the total value once a day, for a chart and a list of the biggest price changes
+  - Only the current prices are saved now
