@@ -1,6 +1,7 @@
 import data from './tcgplayerCards.json' with { type: 'json' };
 import savedArtNames from './tcgplayerArtNames.json' with { type: 'json' };
 import savedCardPages from './tcgplayerCardPages.json' with { type: 'json' };
+import savedProducts from './tcgplayerProducts.json' with { type: 'json' };
 import type { Card } from './types.ts';
 
 const sets: Record<string, string | undefined> = data.sets;
@@ -12,6 +13,11 @@ const limitedPages = Object.entries(data.setPages)
   .filter(([set]) => set.startsWith('LM-'))
   .map(([, page]) => page);
 const artNames: Record<string, Record<string, string | undefined> | undefined> = savedArtNames;
+/** The art of each product by its ID, for each card. See `docs/tcgplayer-arts.md`. */
+const products = savedProducts as unknown as Record<
+  string,
+  Record<string, number | string | null> | undefined
+>;
 
 /** The sets that each card is sold in, by its number, as they are named in addresses. */
 export type CardPages = Record<string, string[] | undefined>;
@@ -53,6 +59,14 @@ export function toTcgplayerName({ number, name }: Card): string {
  */
 export function findTcgplayerArtName(number: string, art: number): string | undefined {
   return artNames[number]?.[art];
+}
+
+/**
+ * The ID of the product on TCGplayer that has an art of a card. Undefined if it is not known, or
+ * newer than this version of the app. A few arts were sold several times, where the oldest counts.
+ */
+export function findTcgplayerProduct(number: string, art: number): string | undefined {
+  return Object.entries(products[number] ?? {}).find(([, productArt]) => productArt === art)?.[0];
 }
 
 /**

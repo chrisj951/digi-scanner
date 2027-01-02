@@ -37,6 +37,7 @@ export default function RootLayout() {
               name="collection/[id]/unpriced"
               options={{ title: 'Cards without a price' }}
             />
+            <Stack.Screen name="collection/[id]/unowned" options={{ title: 'Unowned cards' }} />
             <Stack.Screen name="collection/[id]/rename" options={{ title: 'Rename collection' }} />
             <Stack.Screen name="collection/[id]/color" options={{ title: 'Deck box color' }} />
             <Stack.Screen name="collection/[id]/add" options={{ title: 'Add a card' }} />

@@ -1,5 +1,5 @@
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
 import { loadCardPages } from '../cards/cardPagesStore.ts';
@@ -10,7 +10,6 @@ import { metaDecksUrl, tournamentDecksUrl } from '../cards/tournamentDecks.ts';
 import type { CardDetails, EffectKind } from '../cards/types.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { countOwned, findPlaces } from '../collections/ownership.ts';
-import { showAlert } from '../platform/showAlert.ts';
 import { listArtPrices } from '../prices/listArtPrices.ts';
 import { usePrices } from '../prices/usePrices.ts';
 import { Button } from './Button';
@@ -19,6 +18,7 @@ import { formatCardNumber, fullNameOfArt } from './formatCardNumber.ts';
 import { formatDate } from './formatDate.ts';
 import { formatPrice } from './formatPrice.ts';
 import { Notice } from './Notice';
+import { openWebsite } from './openWebsite.ts';
 import { PlaceRow } from './PlaceRow';
 
 const EFFECT_TITLES: [EffectKind, string][] = [
@@ -131,14 +131,6 @@ function OwnedCopies({ cardNumber }: { cardNumber: string }) {
       ))}
     </View>
   );
-}
-
-async function openWebsite(name: string, url: string) {
-  try {
-    await Linking.openURL(url);
-  } catch {
-    showAlert(`Could not open ${name}`, 'Check that a web browser is installed.');
-  }
 }
 
 function Details({ details }: { details: CardDetails }) {

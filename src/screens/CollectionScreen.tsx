@@ -1,12 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card } from '../cards/types.ts';
 import { preloadCardPhotos } from '../cards/preloadCardPhotos.ts';
 import type { CollectionChange } from '../collections/collection.ts';
-import { IN_DECKS_ID } from '../collections/ownership.ts';
+import { findUnowned, IN_DECKS_ID } from '../collections/ownership.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import {
   loadShowCollectionImages,
@@ -31,7 +31,7 @@ import { isWindowsApp } from '../platform/isWindowsApp.ts';
 export function CollectionScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { arrangement, findShown, change } = useCollections();
+  const { collections, arrangement, findShown, change } = useCollections();
   const { menuItemsFor, dialog } = useCollectionActions();
   const collection = findShown(id);
   const [showCollectionImages, setShowCollectionImages] = useState(loadShowCollectionImages);
@@ -44,6 +44,11 @@ export function CollectionScreen() {
   useEffect(() => {
     if (allScans) preloadCardPhotos(allScans.map(({ card }) => photoIdOf(card)));
   }, [allScans]);
+
+  const hasUnowned = useMemo(
+    () => !!collection && findUnowned(collections, collection).length > 0,
+    [collections, collection],
+  );
 
   if (!collection) return <MissingCollection />;
 
@@ -67,6 +72,9 @@ export function CollectionScreen() {
     ...(isDeck || isInDecks
       ? []
       : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
+    ...(hasUnowned
+      ? [{ label: 'Unowned cards', onPress: () => router.push(`/collection/${id}/unowned`) }]
+      : []),
     ...menuItemsFor(collection, () => router.back()),
   ];
 

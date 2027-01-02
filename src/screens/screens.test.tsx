@@ -911,6 +911,7 @@ describe('a collection', () => {
     '/collection/gone/scan',
     '/collection/gone/card/BT1-010',
     '/collection/gone/statistics',
+    '/collection/gone/unowned',
   ])('may no longer exist: %s', async (url) => {
     await open(url);
     expect(screen.getByText('This collection no longer exists.')).toBeOnTheScreen();
@@ -1429,6 +1430,75 @@ describe('a deck', () => {
       const confirm = alert.mock.lastCall![2]!.find(({ text }) => text === 'Copy')!;
       await act(async () => confirm.onPress!());
       expect(savedCards('Deck cards')).toEqual(cards.map(({ name }) => name));
+    });
+  });
+
+  describe('lists its unowned cards', () => {
+    const openBlue = async (cards: Card[], path = '') => {
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', agumon),
+        createCollection('blue', 'Blue', cards, true, 1),
+      ]);
+      await open(`/collection/blue${path}`);
+    };
+
+    test('from its menu, and puts them in the cart on TCGplayer', async () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+      await openBlue([gabumon, agumon, { ...gabumon, art: 99 }, agumon, agumon]);
+      await choose('Unowned cards');
+      expect(screen).toHavePathname('/collection/blue/unowned');
+      expect(screen.getByText('4 cards in this deck that you do not own.')).toBeOnTheScreen();
+      expect(rows()).toEqual([
+        'Show 2 of Agumon, BT1-010',
+        'Show 1 of Gabumon, BT1-029',
+        expect.stringMatching(/^Show 1 of Gabumon, BT1-029.*, Not added to the cart/),
+      ]);
+      await press('Add to TCGplayer cart');
+      expect(openURL).toHaveBeenCalledWith(
+        'https://www.tcgplayer.com/massentry?productline=Digimon%20Card%20Game&c=2-229820%7C%7C1-229845',
+      );
+      openURL.mockRestore();
+      await press('Show 2 of Agumon, BT1-010');
+      expect(screen).toHaveSearchParams({
+        number: 'BT1-010',
+        collectionId: 'blue',
+        scanIds: '4,5',
+      });
+    });
+
+    test('with what their copies cost, and the total', async () => {
+      mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5, 'BT1-029': 0.25 } };
+      await openBlue([agumon, agumon, agumon, gabumon], '/unowned');
+      expect(rows()).toEqual([
+        'Show 2 of Agumon, BT1-010, $3.00',
+        'Show 1 of Gabumon, BT1-029, $0.25',
+      ]);
+      expect(screen.getByText('Estimated total: $3.25')).toBeOnTheScreen();
+      expect(screen.queryByText(/without a price/)).toBeNull();
+    });
+
+    test('and which of them have no price', async () => {
+      mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
+      await openBlue([agumon, agumon, gabumon], '/unowned');
+      expect(rows()).toContain('Show 1 of Gabumon, BT1-029, No price');
+      expect(screen.getByText('Estimated total: $1.50')).toBeOnTheScreen();
+      expect(screen.getByText('Not included, without a price: 1 card')).toBeOnTheScreen();
+    });
+
+    test('also without the card list', async () => {
+      mockCatalogState = { status: 'loading' };
+      await openBlue([gabumon], '/unowned');
+      expect(rows()).toEqual(['Show 1 of Gabumon, BT1-029']);
+    });
+
+    test('only if there are any', async () => {
+      await openBlue([agumon]);
+      await press('Menu');
+      expect(screen.queryByRole('button', { name: 'Unowned cards' })).toBeNull();
+      await screen.unmount();
+      await openBlue([agumon], '/unowned');
+      expect(screen.getByText('You own all cards in this deck.')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Add to TCGplayer cart' })).toBeNull();
     });
   });
 

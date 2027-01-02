@@ -188,6 +188,13 @@ export function findCopySources(
   return sources;
 }
 
+/** The copies in a deck that are not owned, in its order. Collections have none. */
+export function findUnowned(collections: Collection[], deck: Collection): Scan[] {
+  if (!deck.isDeck) return [];
+  const sources = findCopySources(collections, deck);
+  return deck.scans.filter(({ id }) => sources.get(id)!.from === 'unowned');
+}
+
 /** How many copies of a card in any art are owned, and how many of them are in other decks. */
 export type OwnedCopies = { count: number; inOtherDecks: number; deckNames: string[] };
 

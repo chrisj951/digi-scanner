@@ -11,6 +11,7 @@ import {
   findFills,
   findPlaces,
   findSpares,
+  findUnowned,
   isTopInDeck,
   recordHeld,
   searchOwned,
@@ -81,6 +82,16 @@ test('marks only as many copies as the other decks have, and the rest as unowned
     'Scanned,First',
     'unowned',
   ]);
+});
+
+test('lists the copies that have to be bought, and none for a collection', () => {
+  const collection = box(...copies(2));
+  const red = planned('red', 1, agumon);
+  const blue = planned('blue', 2, ...copies(3), gabumon);
+  const all = [collection, red, blue];
+  expect(findUnowned(all, blue)).toEqual([blue.scans[2], blue.scans[3]]);
+  expect(findUnowned(all, red)).toEqual([]);
+  expect(findUnowned(all, collection)).toEqual([]);
 });
 
 test('a later deck gets what earlier ones do not need', () => {

@@ -44,13 +44,17 @@ function countCopies(cards: Card[]): Line[] {
   return [...lines.values()];
 }
 
+/** A line for Mass Entry, or null if the card's set is not known there. */
+export function writeTcgplayerLine({ card, count }: Line): string | null {
+  // Without the set, TCGplayer might pick another card with the same name.
+  const set = findTcgplayerSet(card);
+  return set ? `${count} ${toTcgplayerName(card)} [${set}] ${card.number}` : null;
+}
+
 function writeLine({ card, count }: Line, format: ExportFormat): string | null {
   switch (format) {
-    case 'tcgplayer': {
-      // Without the set, TCGplayer might pick another card with the same name.
-      const set = findTcgplayerSet(card);
-      return set ? `${count} ${toTcgplayerName(card)} [${set}] ${card.number}` : null;
-    }
+    case 'tcgplayer':
+      return writeTcgplayerLine({ card, count });
     case 'digimonCardIoDeck':
       return `${count} ${card.name} ${card.number}`;
     case 'digimonCardIoCollection':

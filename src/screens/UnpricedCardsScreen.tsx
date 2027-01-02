@@ -1,13 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FlatList, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
-import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { CardSummary } from '../components/CardSummary';
-import { formatCardNumber } from '../components/formatCardNumber.ts';
+import { CardRow } from '../components/CardRow';
 import { MissingCollection } from '../components/MissingCollection';
 import { estimateValue } from '../prices/estimateValue.ts';
 import { usePrices } from '../prices/usePrices.ts';
@@ -43,13 +41,12 @@ export function UnpricedCardsScreen() {
       }
       renderItem={({ item: { copies, label } }) => {
         const { card } = copies[0];
-        const number = formatCardNumber(card);
-        const spoken = isDeck ? `${copies.length} of` : `card ${label},`;
         return (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Show ${spoken} ${toTcgplayerName(card)}, ${number}`}
-            onPress={() =>
+          <CardRow
+            card={card}
+            label={label}
+            spokenLabel={isDeck ? `${copies.length} of` : `card ${label},`}
+            onOpen={() =>
               router.push({
                 pathname: '/card/[number]',
                 params: {
@@ -59,11 +56,7 @@ export function UnpricedCardsScreen() {
                 },
               })
             }
-            style={styles.row}
-          >
-            <Text style={styles.label}>{label}</Text>
-            <CardSummary card={card} number={number} />
-          </TouchableOpacity>
+          />
         );
       }}
     />
@@ -83,12 +76,4 @@ function groupCopies(scans: Scan[]): Scan[][] {
 const styles = StyleSheet.create({
   list: { padding: 20 },
   text: { color: '#b8c0cc', fontSize: 16, lineHeight: 23, marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  label: {
-    minWidth: 36,
-    textAlign: 'right',
-    color: '#b8c0cc',
-    fontSize: 18,
-    fontVariant: ['tabular-nums'],
-  },
 });
