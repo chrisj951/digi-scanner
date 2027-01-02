@@ -128,6 +128,11 @@ let scanCount = 0;
 const scan = (card: Card) => act(async () => mockDetect({ card, scanCount: ++scanCount }));
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.press(button(name));
+const swipeTo = async (index: number) => {
+  const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
+  await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
+  await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: index * 300, y: 0 } } });
+};
 const choose = async (item: string) => {
   await press('Menu');
   await press(item);
@@ -635,7 +640,7 @@ describe('a card for a deck that several collections have', () => {
     expect(screen.getByText('2× Normal art\nTakes card 1 of 3')).toBeOnTheScreen();
     expect(screen.getByText('1× Alternate art 1\nTakes card 2 of 2')).toBeOnTheScreen();
     expect(mockSave).not.toHaveBeenCalled();
-    await press(/^Box 2/);
+    await press(/^Box 2.*Takes/);
     expect(screen.queryByText(question)).toBeNull();
     expect(sources()).toEqual(['box2']);
 
@@ -1137,11 +1142,6 @@ describe('swapping the art', () => {
     mockLoad.mockReturnValue([collectionOf('box', 'Box', ...cards)]);
     await open('/collection/box');
   };
-  const swipeTo = async (index: number) => {
-    const arts = () => screen.getByTestId('arts'); // Starts over once its width is known.
-    await fireEvent(arts(), 'layout', { nativeEvent: { layout: { width: 300 } } });
-    await fireEvent.scroll(arts(), { nativeEvent: { contentOffset: { x: index * 300, y: 0 } } });
-  };
   const savedScans = () => (mockSave.mock.lastCall![0] as Collection[])[0].scans;
 
   test('changes one card of a collection, which keeps its place', async () => {
@@ -1291,19 +1291,20 @@ describe('adding by name', () => {
     mockArts = [0, 1, 2];
     mockLoad.mockReturnValue([collectionOf('box', 'Box', agumon)]);
     await open('/collection/box/add/BT1-010');
-    expect(button('Normal art')).toBeSelected();
-    const [image] = button('Alternate art 1').queryAll(({ type }) => type === 'Image');
-    expect(image).toHaveProp('source', {
-      uri: 'https://world.digimoncard.com/images/cardlist/card/BT1-010_P1.png',
-    });
-    await press('Alternate art 2');
-    expect(button('Alternate art 2')).toBeSelected();
-    expect(button('Normal art')).not.toBeSelected();
-    expect(screen.getByText('BT1-010, alternate art 2')).toBeOnTheScreen();
+    expect(screen.getByText('Normal art')).toBeOnTheScreen();
+    await swipeTo(2);
+    expect(screen.getByText('Agumon (Floral Fun)')).toBeOnTheScreen();
     expect(mockSave).not.toHaveBeenCalled();
     await press('Add to collection');
     const [box] = mockSave.mock.lastCall![0] as Collection[];
     expect(box.scans.map(({ card }) => card)).toEqual([agumon, { ...agumon, art: 2 }]);
+  });
+
+  test('shows the same about the card as the Cards tab', async () => {
+    await open('/collection/box2/add/BT1-010');
+    expect(screen.getByRole('header', { name: 'Agumon' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'You have 2' })).toBeOnTheScreen();
+    expect(button('Open on TCGplayer')).toBeOnTheScreen();
   });
 
   test('adds as many copies as chosen, in the same art', async () => {
@@ -1315,7 +1316,7 @@ describe('adding by name', () => {
     await press('One copy more');
     await press('One copy less');
     expect(screen.getByLabelText('3 copies')).toBeOnTheScreen();
-    await press('Alternate art 1');
+    await swipeTo(1);
     await press('Add to collection');
     expect(screen).toHavePathname('/collection/box2');
     const box = (mockSave.mock.lastCall![0] as Collection[]).find(({ id }) => id === 'box2')!;

@@ -836,7 +836,7 @@ function createPerson(seed: number) {
     await press('Add by name');
     await fireEvent.changeText(screen.getByLabelText('Search all cards'), nameOf(look));
     await press(/^Choose /);
-    if (look.art) await press(`Alternate art ${look.art}`);
+    if (look.art) await swipeTo(look.art);
     for (let copies = 1; copies < count; copies++) await press('One copy more');
     await press(label);
   }

@@ -3,25 +3,26 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { CardCatalog } from '../cards/CardCatalog.ts';
-import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { countOwned, type PlannedCard } from '../collections/ownership.ts';
 import { ActionBar } from '../components/ActionBar';
-import { ArtPicker } from '../components/ArtPicker';
 import { Button } from '../components/Button';
 import { CardListNotice } from '../components/CardListNotice';
+import { CardPage } from '../components/CardPage';
 import { DeckWarning } from '../components/DeckWarning';
-import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { describeOwned } from '../components/formatOwnership.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
 import { StepButton } from '../components/StepButton';
 import { useSourcePicker } from '../components/useSourcePicker';
 
-/** Adds copies of a card that was found by name, in the art that is picked here. */
+/**
+ * Shows a card that was found by name like the Cards tab does, and adds copies of it in the art that
+ * is on screen.
+ */
 export function PickArtScreen() {
   const { id, number } = useLocalSearchParams<{ id: string; number: string }>();
   const { collections } = useCollections();
@@ -72,18 +73,12 @@ function CardAdder({ collection, catalog, card }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <View>
-          <Text accessibilityRole="header" style={styles.name}>
-            {toTcgplayerName(card)}
-          </Text>
-          <Text style={styles.number}>{formatCardNumber(picked)}</Text>
-          {isDeck && (
-            <Text style={styles.owned}>
-              {describeOwned(countOwned(collections, card.number, id))}
-            </Text>
-          )}
-        </View>
-        <ArtPicker card={picked} onPick={setArt} />
+        <CardPage
+          catalog={catalog}
+          card={card}
+          note={isDeck ? describeOwned(countOwned(collections, card.number, id)) : undefined}
+          onShow={setArt}
+        />
       </ScrollView>
       <ActionBar>
         <View style={styles.action}>
@@ -116,10 +111,7 @@ function CardAdder({ collection, catalog, card }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 20, gap: 16 },
-  name: { color: '#ffffff', fontSize: 22, fontWeight: '600' },
-  number: { color: '#ffb545', fontSize: 16, marginTop: 4 },
-  owned: { color: '#8ec5ff', fontSize: 16, marginTop: 4 },
+  content: { padding: 20 },
   action: { flex: 1, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   count: {

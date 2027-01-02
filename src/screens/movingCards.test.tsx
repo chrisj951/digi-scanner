@@ -177,7 +177,7 @@ describe('from boxes to a new deck', () => {
   test('A2: a card comes from the box that is picked', async () => {
     await start(box('Box 1', agumon), box('Box 2', gabumon, agumon), deck('Blue', 1));
     await addByName('Blue', 'agumon');
-    await press(/^Box 2/);
+    await press(/^Box 2.*Takes/);
     expect(await look('Blue')).toEqual(['1 of Agumon']);
     expect(await look('Box 1')).toEqual(['1, Agumon']);
     expect(await look('Box 2')).toEqual(['1, Gabumon']);
@@ -186,7 +186,7 @@ describe('from boxes to a new deck', () => {
   test('A3: copies come from several boxes, and the one that nobody has is unowned', async () => {
     await start(box('Box 1', agumon), box('Box 2', agumon), deck('Blue', 1));
     await addByName('Blue', 'agumon');
-    await press(/^Box 2/);
+    await press(/^Box 2.*Takes/);
     await look('Blue');
     await press('Add one Agumon, BT1-010');
     await press('Add one Agumon, BT1-010');
@@ -240,10 +240,10 @@ describe('from boxes to a new deck', () => {
     await addByName('Blue', 'agumon', 4);
     expect(screen.getByText('BT1-010, 4 copies to add')).toBeOnTheScreen();
     expect(screen.getByText(/Takes cards 1, 3, 4 of 4$/)).toBeOnTheScreen();
-    await press(/^Box 2/);
-    expect(has(/^Box 2/)).toBe(false);
+    await press(/^Box 2.*Takes/);
+    expect(has(/^Box 2.*Takes/)).toBe(false);
     expect(screen.queryByText(/copies to add/)).toBeNull();
-    await press(/^Box 3/);
+    await press(/^Box 3.*Takes/);
     expect(await look('Blue')).toEqual(['4 of Agumon, 1 owned in another art']);
     expect(await look('Box 1')).toEqual(['1, Agumon', '2, Gabumon']);
     expect(await look('Box 2')).toEqual(['1, Patamon']);

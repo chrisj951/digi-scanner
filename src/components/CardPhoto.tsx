@@ -22,6 +22,8 @@ type Props = {
   card: Pick<Card, 'number' | 'stars' | 'art'>;
   /** Ways to pick the art on screen for the card, each with a button. */
   swaps?: { label: string; onSwap: (art: number) => void }[];
+  /** Called with the art that comes on screen by swiping. */
+  onShow?: (art: number) => void;
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * those are found. The buttons do the same, as a mouse can't swipe. They are always there, so that
  * finding arts doesn't move what is below them.
  */
-export function CardPhoto({ card, swaps = [] }: Props) {
+export function CardPhoto({ card, swaps = [], onShow }: Props) {
   const { number } = card;
   const cardArt = artOf(card);
   const { arts, isLoading } = useCardArts(card);
@@ -90,7 +92,9 @@ export function CardPhoto({ card, swaps = [] }: Props) {
         onContentSizeChange={() => scrollTo(shownIndex, false)}
         onScroll={({ nativeEvent }) => {
           const index = Math.round(nativeEvent.contentOffset.x / width);
-          setShownArt(arts[index] ?? shownArt);
+          const art = arts[index] ?? shownArt;
+          setShownArt(art);
+          onShow?.(art);
         }}
       >
         {arts.map((art, index) => (
