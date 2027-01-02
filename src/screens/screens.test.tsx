@@ -1477,6 +1477,19 @@ describe('a deck', () => {
       expect(screen.queryByText(/without a price/)).toBeNull();
     });
 
+    test.each([
+      ['what they cost', { 'BT1-010': 1.5, 'BT1-029': 1000 }, 'Unowned: 2 cards ($3.00)'],
+      ['no price if none is known', { 'BT1-029': 1000 }, 'Unowned: 2 cards'],
+    ])('at the top of the deck, with %s', async (_, usd, text) => {
+      mockPrices = { day: '2026-12-30', usd };
+      mockLoad.mockReturnValue([
+        collectionOf('box', 'Box', gabumon),
+        createCollection('blue', 'Blue', [agumon, gabumon, agumon], true, 1),
+      ]);
+      await open('/collection/blue');
+      expect(screen.getByText(text)).toBeOnTheScreen();
+    });
+
     test('and which of them have no price', async () => {
       mockPrices = { day: '2026-12-30', usd: { 'BT1-010': 1.5 } };
       await openBlue([agumon, agumon, gabumon], '/unowned');

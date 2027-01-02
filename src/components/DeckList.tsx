@@ -5,7 +5,7 @@ import { photoIdOf } from '../cards/cardPhoto.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
-import type { Collection, CollectionChange } from '../collections/collection.ts';
+import type { Collection, CollectionChange, Scan } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
 import { RESTRICTIONS_DATE } from '../collections/copyLimits.ts';
 import {
@@ -18,6 +18,9 @@ import {
   type DeckEntry,
 } from '../collections/deck.ts';
 import { findCopySources, isOwned, type CopySource } from '../collections/ownership.ts';
+import { estimateValue } from '../prices/estimateValue.ts';
+import type { Prices } from '../prices/types.ts';
+import { usePrices } from '../prices/usePrices.ts';
 import { Button } from './Button';
 import { CardTile, useTileColumns } from './CardTile';
 import { DeckRow } from './DeckRow';
@@ -25,6 +28,7 @@ import { FlyoutMenu, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { formatCards } from './formatCount.ts';
 import { describeSources } from './formatOwnership.ts';
+import { formatPrice } from './formatPrice.ts';
 import { listFills } from './listFills.ts';
 import { Notice } from './Notice';
 import { useDestinationPicker } from './useDestinationPicker';
@@ -91,7 +95,13 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
         ListHeaderComponent={
           <View style={styles.header}>
             {header}
-            {deck && <DeckSummary deck={deck} sources={[...sources.values()]} />}
+            {deck && (
+              <DeckSummary
+                deck={deck}
+                sources={[...sources.values()]}
+                unowned={scans.filter(({ id }) => sources.get(id)!.from === 'unowned')}
+              />
+            )}
             {deck && canGetCards && (
               <Button label="Get missing cards" variant="secondary" onPress={pickSupplier} />
             )}
@@ -160,12 +170,14 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
   );
 }
 
-function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
+type SummaryProps = { deck: Deck; sources: CopySource[]; unowned: Scan[] };
+
+function DeckSummary({ deck, sources, unowned }: SummaryProps) {
+  const prices = usePrices();
   const count = (from: CopySource['from']) =>
     sources.filter((source) => source.from === from).length;
   const inCollections = count('collection');
   const inOtherDecks = count('otherDeck');
-  const unowned = count('unowned');
   const { entries, mainCount, digiEggCount, unknownCount } = deck;
   return (
     <View style={styles.summary}>
@@ -184,7 +196,12 @@ function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
       {inOtherDecks > 0 && (
         <Text style={styles.text}>In other decks: {formatCards(inOtherDecks)}</Text>
       )}
-      {unowned > 0 && <Text style={styles.text}>Unowned: {formatCards(unowned)}</Text>}
+      {unowned.length > 0 && (
+        <Text style={styles.text}>
+          Unowned: {formatCards(unowned.length)}
+          {prices && formatCost(prices, unowned)}
+        </Text>
+      )}
       {entries.some(({ problem }) => problem) && (
         <Text style={[styles.text, styles.wrong]}>The cards in red are not allowed like this.</Text>
       )}
@@ -204,6 +221,12 @@ function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
       <Text style={styles.text}>Bans and restrictions as of {RESTRICTIONS_DATE}</Text>
     </View>
   );
+}
+
+/** What the cards cost together, or nothing if none of them has a price. */
+function formatCost(prices: Prices, scans: Scan[]): string {
+  const { value, unpriced } = estimateValue(prices, scans);
+  return unpriced.length < scans.length ? ` (${formatPrice(value)})` : '';
 }
 
 const styles = StyleSheet.create({
