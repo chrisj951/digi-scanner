@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { photoIdOf } from '../cards/cardPhoto.ts';
@@ -23,7 +23,9 @@ import { FlyoutMenu, type MenuItem } from '../components/FlyoutMenu';
 import { formatCards } from '../components/formatCount.ts';
 import { HeaderButton } from '../components/HeaderButton';
 import { MissingCollection } from '../components/MissingCollection';
+import { MoveDialog } from '../components/MoveDialog';
 import { StackList } from '../components/StackList';
+import { useBackAction } from '../components/useBackAction.ts';
 import { useCollectionActions } from '../components/useCollectionActions.ts';
 import { isWindowsApp } from '../platform/isWindowsApp.ts';
 
@@ -38,6 +40,13 @@ export function CollectionScreen() {
   const [showDeckImages, setShowDeckImages] = useState(loadShowDeckImages);
   const [isInverted, setIsInverted] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  /** The cards that are selected to move them, or null while none are being selected. */
+  const [selectedIds, setSelectedIds] = useState<Set<number> | null>(null);
+  /** The cards for which to ask where they go. */
+  const [movingIds, setMovingIds] = useState<number[] | null>(null);
+  const stopSelecting = useCallback(() => setSelectedIds(null), []);
+  useBackAction(selectedIds !== null, stopSelecting);
 
   // Also loads the images of cards that are added while this screen is open.
   const allScans = collection?.scans;
@@ -54,6 +63,16 @@ export function CollectionScreen() {
 
   const { name, scans, isDeck = false } = collection;
   const isInDecks = id === IN_DECKS_ID;
+  const moveTargets =
+    isDeck || isInDecks
+      ? []
+      : arrangement.stacks.filter((stack) => !stack.isDeck && stack.id !== id);
+  const canMove = moveTargets.length > 0;
+  const toggleSelected = (scanId: number) => {
+    const toggled = new Set(selectedIds);
+    if (!toggled.delete(scanId)) toggled.add(scanId);
+    setSelectedIds(toggled);
+  };
   const showImages = isDeck ? showDeckImages : showCollectionImages;
 
   const toggleImages = () => {
@@ -66,12 +85,18 @@ export function CollectionScreen() {
     }
   };
 
-  const menuItems: MenuItem[] = [
+  const viewItems: MenuItem[] = [
     { label: showImages ? 'Show list' : 'Show images', onPress: toggleImages },
     // Decks are sorted, so there is no order to invert.
     ...(isDeck || isInDecks
       ? []
       : [{ label: 'Invert list', onPress: () => setIsInverted(!isInverted) }]),
+  ];
+  const menuItems: MenuItem[] = [
+    ...viewItems,
+    ...(canMove && scans.length > 0
+      ? [{ label: 'Move cards', onPress: () => setSelectedIds(new Set()) }]
+      : []),
     ...(hasUnowned
       ? [{ label: 'Unowned cards', onPress: () => router.push(`/collection/${id}/unowned`) }]
       : []),
@@ -121,8 +146,21 @@ export function CollectionScreen() {
           ),
         }}
       />
-      <FlyoutMenu isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
+      <FlyoutMenu
+        isOpen={isMenuOpen}
+        items={selectedIds ? viewItems : menuItems}
+        onClose={() => setIsMenuOpen(false)}
+      />
       {dialog}
+      {movingIds && (
+        <MoveDialog
+          from={collection}
+          scanIds={movingIds}
+          targets={moveTargets}
+          onMoved={stopSelecting}
+          onClose={() => setMovingIds(null)}
+        />
+      )}
       {isDeck ? (
         <DeckList {...listProps} />
       ) : (
@@ -130,9 +168,22 @@ export function CollectionScreen() {
           {...listProps}
           isInverted={isInverted}
           deckNames={isInDecks ? arrangement.deckNames : undefined}
+          onMove={canMove ? (scanId) => setMovingIds([scanId]) : undefined}
+          selectedIds={selectedIds}
+          onToggle={toggleSelected}
         />
       )}
-      {!isInDecks && (
+      {selectedIds && (
+        <ActionBar>
+          <Button label="Cancel" variant="secondary" onPress={stopSelecting} />
+          <Button
+            label={`Move ${formatCards(selectedIds.size)}`}
+            disabled={selectedIds.size === 0}
+            onPress={() => setMovingIds([...selectedIds])}
+          />
+        </ActionBar>
+      )}
+      {!isInDecks && !selectedIds && (
         <ActionBar>
           <Button
             label="Add by name"

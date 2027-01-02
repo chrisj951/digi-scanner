@@ -694,6 +694,43 @@ function createPerson(seed: number) {
         box.cards[index] = { ...card, art: 1 - card.art };
       },
     ],
+    moveToBox: [
+      4,
+      async () => {
+        const box = random.pick(boxes.filter(({ cards }) => cards.length > 0));
+        if (!box || boxes.length < 2) return false;
+        const target = random.pick(boxes.filter((other) => other !== box));
+        // Only the first rows are on screen.
+        const places = box.cards.slice(0, 10).map((_, index) => index + 1);
+        const picked = places.filter(() => random.chance(0.4));
+        if (picked.length === 0) picked.push(random.pick(places));
+        say(`move cards ${picked.join()} of ${box.name} to ${target.name}`);
+        const labelAt = (place: number) => `card ${place}, ${labelOf(box.cards[place - 1])}`;
+        if (picked.length === 1 && random.chance(0.5)) {
+          await open(box);
+          const row = button(`Show ${labelAt(picked[0])}`);
+          await fireEvent(row, 'longPress', { nativeEvent: { pageX: 1, pageY: 1 } });
+          await press(`Move card ${picked[0]}`);
+        } else {
+          await openMenu(box, 'Move cards');
+          // The order in which they are tapped does not matter.
+          for (const place of random.chance(0.5) ? picked : [...picked].reverse()) {
+            await fireEvent.press(
+              screen.getByRole('checkbox', { name: `Select ${labelAt(place)}` }),
+            );
+          }
+          await press(`Move ${picked.length} card${picked.length === 1 ? '' : 's'}`);
+        }
+        if (random.chance(0.1)) {
+          await fireEvent.press(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+          say('  canceled');
+          return;
+        }
+        await press(new RegExp(`^${exactly(target.name)}.*On top`));
+        target.cards.push(...picked.map((place) => box.cards[place - 1]));
+        box.cards = box.cards.filter((_, index) => !picked.includes(index + 1));
+      },
+    ],
     sellFromBox: [
       2,
       async () => {
@@ -769,9 +806,7 @@ function createPerson(seed: number) {
         await answerAlert('Delete');
         boxes = boxes.filter((other) => other !== box);
         for (const copy of decks.flatMap(({ copies }) => copies)) {
-          if (copy.boxId !== box.id) continue;
-          copy.held = null;
-          delete copy.boxId;
+          if (copy.boxId === box.id) delete copy.boxId; // The card stays in the deck.
         }
       },
     ],

@@ -275,7 +275,7 @@ describe('once it is written down which cards lie in decks', () => {
     expect(show([all[0], red])).toEqual({ Box: ['BT1-010_P1'], Red: ['owned'] });
   });
 
-  test('a deleted collection takes its cards out of decks, and no others', () => {
+  test('a deleted collection leaves its cards in decks', () => {
     const all = recordHeld([
       box(agumon),
       createCollection('box2', 'Box 2', [agumon, gabumon]),
@@ -286,7 +286,7 @@ describe('once it is written down which cards lie in decks', () => {
     const left = deleteCollection(all, 'box2');
     expect(show(left)).toEqual({
       Box: [],
-      Red: ['Blue', 'owned'],
+      Red: ['owned', 'owned'],
       Blue: ['owned'],
       Green: ['unowned'],
     });

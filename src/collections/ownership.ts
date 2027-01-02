@@ -144,18 +144,30 @@ export function putHeldBelow(collections: Collection[], cardNumber: string): Col
   });
 }
 
-/** Deletes a collection or deck. Cards from it that are in decks are not owned anymore either. */
+/**
+ * Deletes a collection or deck. Cards from it that are in decks have left it, so they stay there as
+ * if they were scanned into the deck.
+ */
 export function deleteCollection(collections: Collection[], deletedId: string): Collection[] {
+  const numbers = new Set(
+    collections.find(({ id }) => id === deletedId)!.scans.map(({ card }) => card.number),
+  );
+  const kept = new Map<Scan, Scan>();
+  for (const copies of groupByNumber(collections, ({ number }) => numbers.has(number))) {
+    for (const { scan, isOtherArt, takenFrom } of handOut(copies).held) {
+      if (takenFrom?.collection.id !== deletedId) continue;
+      const { card } = takenFrom.scan;
+      kept.set(
+        scan,
+        isOtherArt ? { id: scan.id, card: scan.card, heldArt: artOf(card) } : { id: scan.id, card },
+      );
+    }
+  }
   return collections
     .filter(({ id }) => id !== deletedId)
     .map((collection) =>
-      collection.scans.some(({ takenFromId }) => takenFromId === deletedId)
-        ? {
-            ...collection,
-            scans: collection.scans.map((scan) =>
-              scan.takenFromId === deletedId ? withoutCard(scan, scan.plannedAt!) : scan,
-            ),
-          }
+      collection.scans.some((scan) => kept.has(scan))
+        ? { ...collection, scans: collection.scans.map((scan) => kept.get(scan) ?? scan) }
         : collection,
     );
 }
@@ -388,6 +400,30 @@ export function takeOutOfDeck(
   return moveOwned(collections, deckId, owned, destination, (scans) =>
     scans.filter(({ id }) => !scanIds.includes(id)),
   );
+}
+
+/**
+ * Moves cards from one collection on top of another, in the order that they have. Those that are in
+ * a deck stay there.
+ */
+export function moveCards(
+  collections: Collection[],
+  fromId: string,
+  scanIds: number[],
+  toId: string,
+): Collection[] {
+  const shown = arrangeCards(collections).stacks.find(({ id }) => id === fromId)!;
+  const moved = new Set(shown.scans.filter(({ id }) => scanIds.includes(id)));
+  return collections.map((collection) => {
+    if (collection.id === fromId) {
+      return { ...collection, scans: collection.scans.filter((scan) => !moved.has(scan)) };
+    }
+    if (collection.id !== toId) return collection;
+    return [...moved].reduce(
+      (stack, { card }) => changeCollection(stack, { type: 'scanned', card }),
+      collection,
+    );
+  });
 }
 
 /** How a card is added to a deck. */

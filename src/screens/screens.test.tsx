@@ -593,8 +593,8 @@ describe('the cards that are in decks', () => {
   });
 
   test.each([
-    [[agumon], 'removes 1 card from it that is in decks, where you no longer own it.'],
-    [[agumon, gabumon], 'removes 2 cards from it that are in decks, where you no longer own them.'],
+    [[agumon], '1 card from it is in a deck, and stays there.'],
+    [[agumon, gabumon], '2 cards from it are in decks, and stay there.'],
   ])('are mentioned before their collection is deleted: %#', async (cards, message) => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockLoad.mockReturnValue([box1, createCollection('red', 'Red', cards, true, 1)]);
@@ -839,6 +839,61 @@ describe('a collection', () => {
     await press('Remove card 3');
     expect(savedCards('Box 1')).toEqual(['Agumon', 'Gabumon']);
     expect(screen.queryByRole('button', { name: 'Close menu' })).toBeNull();
+  });
+
+  describe('lets cards be selected to move them', () => {
+    const goBack = mockBackGesture();
+    const select = (name: string) =>
+      fireEvent.press(screen.getByRole('checkbox', { name: `Select card ${name}` }));
+
+    test.each(['list', 'images'])('in the %s, and only then', async (view) => {
+      mockShowCollectionImages = view === 'images';
+      await open('/collection/box1');
+      await choose('Move cards');
+      expect(screen.queryByRole('button', { name: /^(Remove card|Add by name|Scan)/ })).toBeNull();
+      expect(button('Move 0 cards')).toBeDisabled();
+      await select('1, Agumon, BT1-010');
+      await select('2, Gabumon, BT1-029');
+      await select('1, Agumon, BT1-010');
+      expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+      expect(screen).toHavePathname('/collection/box1');
+
+      // The view can still be changed, but nothing else.
+      await press('Menu');
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+      await press('Invert list');
+      await press('Move 1 card');
+      await press(/^Box 2.*On top/);
+      expect(savedCards('Box 1')).toEqual(['Agumon', 'Agumon']);
+      expect(savedCards('Box 2')).toEqual(['Gabumon', 'Gabumon']);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(button('Scan cards')).toBeOnTheScreen();
+    });
+
+    test('until the back gesture', async () => {
+      await open('/collection/box1');
+      await choose('Move cards');
+      await select('1, Agumon, BT1-010');
+      expect(await goBack()).toBe(true);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(screen).toHavePathname('/collection/box1');
+      expect(await goBack()).toBe(false);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    test('unless there is no other collection', async () => {
+      mockLoad.mockReturnValue([box1, { ...box2, isDeck: true }]);
+      await open('/collection/box1');
+      await press('Menu');
+      expect(button('Invert list')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Move cards' })).toBeNull();
+      await press('Close menu');
+      await fireEvent(button('Show card 2, Gabumon, BT1-029'), 'longPress', {
+        nativeEvent: { pageX: 1, pageY: 1 },
+      });
+      expect(button('Remove card 2')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Move card 2' })).toBeNull();
+    });
   });
 
   test('is shown the way that was last chosen for any collection', async () => {

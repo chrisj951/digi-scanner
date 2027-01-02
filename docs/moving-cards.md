@@ -56,7 +56,7 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 | D11 | Take a deck apart, then build another with the cards      | Delete the deck, pick a box. Then **Take from** that box | The cards lie on top of the box until you take them                                 |
 | D12 | Take apart a deck whose card was moved before             | Delete it                                                | The moved card stays where it is                                                    |
 | D13 | The deck has as many copies as allowed                    | Add another, **Move from** that deck                     | The card moves, and the deck is marked as not valid                                 |
-| D14 | Get rid of a box                                          | Delete it                                                | Decks miss the cards that came from it, and keep others                             |
+| D14 | Get rid of a box                                          | Delete it                                                | Cards from it that are in decks stay there, and you still own them                  |
 | D15 | Build a deck from all the cards of another that it needs  | **Get missing cards**, pick that deck                    | It has all of them at once, in the same art where possible. Other decks keep theirs |
 | D16 | Take all cards that a deck needs out of a box             | **Get missing cards**, pick the box                      | They are in the deck, and the others stay in the box                                |
 | D17 | Look where the missing cards are, but leave them          | **Get missing cards**, then cancel                       | Nothing changed                                                                     |
@@ -64,6 +64,23 @@ Long press the card in the deck, or open it from there, to put a card in for suc
 | D19 | The same, but leave the cards in the deck                 | **Add without moving**                                   | They stay there, and the new deck lists the copies                                  |
 | D20 | Move a card in another art, while a box has the right one | Long press it, **Move from** that deck                   | That card moves, and the one in the box stays there                                 |
 | D21 | Take one more copy, while the deck misses another         | Add it with +, **Move from** a deck it was scanned into  | The deck lists both, and still misses one                                           |
+
+## From one box to another
+
+The box only lists the cards that lie in it, so those that are in decks can't be picked.
+
+|     | In real life                                            | In the app                                                         | Afterwards                                                                         |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| M1  | Put one card in another box                             | Long press it, **Move card**, pick the box                         | It is on top of that box. The cards above it in the first box move down            |
+| M2  | Put several cards in another box                        | **Move cards** in the menu, tap them, pick the box                 | They are on top of that box in the order that they had, however they were tapped   |
+| M3  | Move all cards of a box, while a deck has some of them  | The same                                                           | The cards in the deck stay there, and the box is empty                             |
+| M4  | Move a card, while a deck has the same one from the box | The same                                                           | Only the card in the box moves. The deck keeps its own                             |
+| M5  | Move a card that a deck misses                          | The same                                                           | It is in the other box, and the deck says to take it from there                    |
+| M6  | Move a card to a box that a deck has the same card from | The same                                                           | The deck keeps its own card, also if the moved one has the art that the deck wants |
+| M7  | Select cards, but leave them                            | Cancel, when selecting them or when asked for the box              | Nothing changed                                                                    |
+| M8  | Move a card, then take it for a deck                    | Long press it in the deck, **Take from** the box that it is in now | The deck has it, and both boxes don't                                              |
+| M9  | Put a card from a deck in a box, then in another        | Remove it from the deck, pick the box. Then move it like any other | It is on top of the last box, and the deck doesn't list it                         |
+| M10 | Put all cards of a box in another, and get rid of it    | **Move cards**, then delete the empty box                          | Decks keep the cards that came from it                                             |
 
 ## Picking another art for a card in a deck
 

@@ -42,13 +42,13 @@ export function useCollectionActions() {
         },
       });
     if (isAsked) return;
-    // Those that are in decks are not shown, but are deleted as well.
+    // Those that are in decks are not shown, and stay there.
     const inDecks = collections.find((saved) => saved.id === id)!.scans.length - scans.length;
     const kind = isDeck ? 'deck' : 'collection';
     const message =
       `This removes the ${kind} with ${formatCards(scans.length)}.` +
       (inDecks > 0
-        ? ` It also removes ${formatCards(inDecks)} from it that ${inDecks === 1 ? 'is' : 'are'} in decks, where you no longer own ${inDecks === 1 ? 'it' : 'them'}.`
+        ? ` ${formatCards(inDecks)} from it ${inDecks === 1 ? 'is in a deck, and stays' : 'are in decks, and stay'} there.`
         : '') +
       (drive.hasOwnFile(id) ? ' Its copy on Google Drive goes to the trash there.' : '');
     showAlert(title, message, [

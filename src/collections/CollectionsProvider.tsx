@@ -29,6 +29,7 @@ import {
   fillAll,
   fillCopy,
   isTopInDeck,
+  moveCards,
   putHeldBelow,
   recordHeld,
   takeOutOfDeck,
@@ -52,6 +53,7 @@ type Action =
   | { type: 'loaded'; collection: Collection }
   | { type: 'deleted'; id: string }
   | { type: 'takenOut'; id: string; scanIds: number[]; destination: Destination }
+  | { type: 'moved'; id: string; scanIds: number[]; toId: string }
   | { type: 'allFilled'; id: string; from: Collection; now: number }
   | { type: 'filled'; id: string; scanId: number; source: FillSource; now: number }
   | { type: 'artExchanged'; id: string; exchange: ArtExchange; now: number }
@@ -74,6 +76,8 @@ type Collections = {
   remove: (id: string) => void;
   /** Removes cards from a deck and puts the owned ones somewhere else. */
   takeOut: (deckId: string, scanIds: number[], destination: Destination) => void;
+  /** Moves cards from one collection on top of another. */
+  move: (fromId: string, scanIds: number[], toId: string) => void;
   /** Puts all cards in a deck that it misses and that this collection or other deck has. */
   fillAllFrom: (deckId: string, from: Collection) => void;
   /** Puts a card in a deck for a copy without one. */
@@ -106,6 +110,8 @@ function reducer(saved: Collection[], action: Action): Collection[] {
       return putCollection(collections, action.collection);
     case 'takenOut':
       return takeOutOfDeck(collections, action.id, action.scanIds, action.destination);
+    case 'moved':
+      return moveCards(collections, action.id, action.scanIds, action.toId);
     case 'allFilled': {
       const { id, isDeck } = action.from;
       const source = { type: isDeck ? 'deck' : 'collection', id } as const;
@@ -191,6 +197,7 @@ function LoadedCollections({ saved, children }: { saved: Collection[]; children:
     load: (collection) => dispatch({ type: 'loaded', collection }),
     remove: (id) => dispatch({ type: 'deleted', id }),
     takeOut: (id, scanIds, destination) => dispatch({ type: 'takenOut', id, scanIds, destination }),
+    move: (id, scanIds, toId) => dispatch({ type: 'moved', id, scanIds, toId }),
     fillAllFrom: (id, from) => dispatch({ type: 'allFilled', id, from, now: Date.now() }),
     fill: (id, scanId, source) => dispatch({ type: 'filled', id, scanId, source, now: Date.now() }),
     exchange: (id, exchange) => dispatch({ type: 'artExchanged', id, exchange, now: Date.now() }),

@@ -5,7 +5,7 @@ import { toTcgplayerName } from '../cards/tcgplayer.ts';
 import type { Card } from '../cards/types.ts';
 import type { Collection, CollectionChange } from '../collections/collection.ts';
 import { CardTile, useTileColumns } from './CardTile';
-import { FlyoutMenu, type Point } from './FlyoutMenu';
+import { FlyoutMenu, type MenuItem, type Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { describeDeck } from './formatOwnership.ts';
 import { ScanRow } from './ScanRow';
@@ -21,6 +21,11 @@ type Props = {
   /** The name of the deck each card is in, by its scan. Such cards can't be changed here. */
   deckNames?: Map<number, string>;
   onChange: (change: CollectionChange) => void;
+  /** Moves a card to another collection. Missing if there is none. */
+  onMove?: (scanId: number) => void;
+  /** The scans that are selected, while cards are being selected. Pressing one then toggles it. */
+  selectedIds: Set<number> | null;
+  onToggle: (scanId: number) => void;
 };
 
 /**
@@ -35,6 +40,9 @@ export function StackList({
   onOpen,
   deckNames,
   onChange,
+  onMove,
+  selectedIds,
+  onToggle,
 }: Props) {
   const columns = useTileColumns();
   /** The card that was long pressed. */
@@ -42,6 +50,23 @@ export function StackList({
     null,
   );
   const remove = (scanId: number) => onChange({ type: 'removed', scanId });
+  const canChange = !deckNames && !selectedIds;
+
+  function listMenuItems({ scanId, position }: { scanId: number; position: number }): MenuItem[] {
+    return [
+      {
+        label: 'Set as primary picture',
+        onPress: () => onChange({ type: 'primaryPicked', scanId }),
+      },
+      ...(onMove ? [{ label: `Move card ${position}`, onPress: () => onMove(scanId) }] : []),
+      {
+        label: `Remove card ${position}`,
+        isDestructive: true,
+        onPress: () => remove(scanId),
+      },
+    ];
+  }
+
   return (
     <>
       <FlatList
@@ -53,6 +78,11 @@ export function StackList({
         ListHeaderComponent={
           <View style={styles.header}>
             {header}
+            {selectedIds && (
+              <Text style={styles.headerText}>
+                Tap the cards to move. Cards that are in decks stay there, and are not listed here.
+              </Text>
+            )}
             <Text style={styles.headerText}>
               {deckNames
                 ? 'Your cards that are in decks. Remove one from its deck to put it in a collection.'
@@ -66,25 +96,29 @@ export function StackList({
           const position = isInverted ? scans.length - index : index + 1;
           const deckName = deckNames?.get(id);
           const note = deckName && describeDeck(deckName);
+          const isSelected = selectedIds?.has(id);
+          const press = () => (selectedIds ? onToggle(id) : onOpen(card, [id]));
           const openMenu = (anchor: Point) => setMenu({ scanId: id, position, anchor });
           return showImages ? (
             <CardTile
               card={card}
               caption={String(position)}
               note={note}
-              accessibilityLabel={`Show card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}${note ? `, ${note}` : ''}`}
+              accessibilityLabel={`${selectedIds ? 'Select' : 'Show'} card ${position}, ${toTcgplayerName(card)}, ${formatCardNumber(card)}${note ? `, ${note}` : ''}`}
               columns={columns}
-              onOpen={() => onOpen(card, [id])}
-              onLongPress={deckNames ? undefined : openMenu}
+              isSelected={isSelected}
+              onOpen={press}
+              onLongPress={canChange ? openMenu : undefined}
             />
           ) : (
             <ScanRow
               position={position}
               card={card}
               note={note}
-              onOpen={() => onOpen(card, [id])}
-              onLongPress={deckNames ? undefined : openMenu}
-              onRemove={deckNames ? undefined : () => remove(id)}
+              isSelected={isSelected}
+              onOpen={press}
+              onLongPress={canChange ? openMenu : undefined}
+              onRemove={canChange ? () => remove(id) : undefined}
             />
           );
         }}
@@ -92,17 +126,7 @@ export function StackList({
       {menu && (
         <FlyoutMenu
           isOpen
-          items={[
-            {
-              label: 'Set as primary picture',
-              onPress: () => onChange({ type: 'primaryPicked', scanId: menu.scanId }),
-            },
-            {
-              label: `Remove card ${menu.position}`,
-              isDestructive: true,
-              onPress: () => remove(menu.scanId),
-            },
-          ]}
+          items={listMenuItems(menu)}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
         />

@@ -6,6 +6,7 @@ import type { Card } from '../cards/types.ts';
 import type { Point } from './FlyoutMenu';
 import { formatCardNumber } from './formatCardNumber.ts';
 import { OwnedBadge } from './OwnedBadge';
+import { SelectionMark } from './SelectionMark';
 import { TilePhoto } from './TilePhoto';
 
 type Props = {
@@ -21,6 +22,8 @@ type Props = {
   note?: string;
   /** How many copies are owned, shown on the image. */
   ownedCount?: number;
+  /** While cards are selected, whether this one is. Pressing the tile then changes that. */
+  isSelected?: boolean;
   onOpen: () => void;
   /** Receives where the tile was pressed, to open a menu there. */
   onLongPress?: (point: Point) => void;
@@ -41,12 +44,15 @@ export function CardTile({
   problem = null,
   note,
   ownedCount = 0,
+  isSelected,
   onOpen,
   onLongPress,
 }: Props) {
+  const isSelecting = isSelected !== undefined;
   return (
     <TouchableOpacity
-      accessibilityRole="button"
+      accessibilityRole={isSelecting ? 'checkbox' : 'button'}
+      accessibilityState={isSelecting ? { checked: isSelected } : undefined}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={ownedCount > 0 ? `${ownedCount} owned` : undefined}
       onPress={onOpen}
@@ -56,7 +62,7 @@ export function CardTile({
       }
       style={[styles.tile, { width: `${100 / columns}%` }]}
     >
-      <View style={[styles.card, problem && styles.wrongCard]}>
+      <View style={[styles.card, problem && styles.wrongCard, isSelected && styles.selectedCard]}>
         {/* The image covers this, unless it is still loading or there is none. */}
         <Text style={styles.name} numberOfLines={4}>
           {toTcgplayerName(card)}
@@ -65,6 +71,7 @@ export function CardTile({
         <TilePhoto key={photoIdOf(card)} photoId={photoIdOf(card)} />
       </View>
       <OwnedBadge count={ownedCount} style={styles.badge} />
+      {isSelecting && <SelectionMark isSelected={isSelected} style={styles.mark} />}
       <Text style={[styles.caption, problem && styles.wrongText]}>{caption}</Text>
       {problem && <Text style={[styles.problem, styles.wrongText]}>{problem}</Text>}
       {!!note && <Text style={styles.note}>{note}</Text>}
@@ -83,6 +90,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#2a3242',
   },
   badge: { top: 0, right: 0 },
+  mark: { position: 'absolute', top: 8, right: 8 },
+  selectedCard: { borderWidth: 3, borderColor: '#ffb545' },
   wrongCard: { borderWidth: 3, borderColor: '#ff9a8a' },
   wrongText: { color: '#ff9a8a' },
   name: { color: '#ffffff', fontSize: 14, fontWeight: '600', textAlign: 'center' },

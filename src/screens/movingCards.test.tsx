@@ -486,7 +486,7 @@ describe('from one deck to another', () => {
     expect(await look('Red')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
   });
 
-  test('D14: decks miss only the cards that came from a deleted box', async () => {
+  test('D14: decks keep the cards that came from a deleted box', async () => {
     const red = createCollection('Red', 'Red', [agumon], true, 1, 'Box1');
     const blue = createCollection('Blue', 'Blue', [agumon], true, 2, 'Box2');
     await start(box('Box 1', agumon), box('Box 2', agumon), red, blue);
@@ -495,8 +495,9 @@ describe('from one deck to another', () => {
     await act(async () =>
       alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!.onPress!(),
     );
-    expect(await look('Red')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
     expect(await look('Blue')).toEqual(['1 of Agumon']);
+    expect(await countAgumon()).toBe('You have 2');
   });
 
   test('D20: the card in the deck moves, also if the box has the right art by now', async () => {
@@ -826,6 +827,140 @@ describe('picking another art for a card in a deck', () => {
     await press('Use this art');
     expect(await look('Box 1')).toEqual(['1, Agumon', '2, Gabumon']);
     expect(await look('Red')).toEqual(['1 of Agumon']);
+  });
+});
+
+describe('from one box to another', () => {
+  /** Selects cards by their place, and moves them. */
+  async function moveCards(from: string, places: number[], to: RegExp) {
+    await look(from);
+    await press('Menu');
+    await press('Move cards');
+    for (const place of places) await fireEvent.press(checkbox(place));
+    await press(`Move ${places.length} card${places.length === 1 ? '' : 's'}`);
+    await press(to);
+  }
+  const checkbox = (place: number) =>
+    screen.getByRole('checkbox', { name: new RegExp(`^Select card ${place},`) });
+
+  test('M1: one card goes on top, and those above it move down', async () => {
+    await start(box('Box 1', agumon, gabumon, patamon), box('Box 2', patamon));
+    await longPress('Box 1', /^Show card 1, Agumon/);
+    await press('Move card 1');
+    await press(/^Box 2.*On top/);
+    expect(await look('Box 1')).toEqual(['1, Gabumon', '2, Patamon']);
+    expect(await look('Box 2')).toEqual(['1, Patamon', '2, Agumon']);
+    expect(await countAgumon()).toBe('You have 1');
+  });
+
+  test('M2: several keep their order, however they were tapped', async () => {
+    await start(box('Box 1', agumon, gabumon, patamon, otherArt), box('Box 2', patamon));
+    await moveCards('Box 1', [4, 1, 2], /^Box 2.*On top/);
+    expect(await look('Box 1')).toEqual(['1, Patamon']);
+    expect(await look('Box 2')).toEqual([
+      '1, Patamon',
+      '2, Agumon',
+      '3, Gabumon',
+      '4, Agumon, alternate art 1',
+    ]);
+    expect(await countAgumon()).toBe('You have 2');
+  });
+
+  test('M3: cards that are in a deck stay there', async () => {
+    await start(
+      box('Box 1', agumon, gabumon, patamon),
+      box('Box 2'),
+      deck('Red', 1, agumon, patamon),
+    );
+    await moveCards('Box 1', [1], /^Box 2.*On top/);
+    expect(await look('Box 1')).toEqual([]);
+    expect(await look('Box 2')).toEqual(['1, Gabumon']);
+    expect(await look('Red')).toEqual(['1 of Agumon', '1 of Patamon']);
+    expect(await countAgumon()).toBe('You have 1');
+  });
+
+  test('M4: the deck keeps its copy when the one in the box moves', async () => {
+    await start(box('Box 1', agumon, gabumon, agumon), box('Box 2'), deck('Red', 1, agumon));
+    await moveCards('Box 1', [2], /^Box 2.*On top/);
+    expect(await look('Box 1')).toEqual(['1, Gabumon']);
+    expect(await look('Box 2')).toEqual(['1, Agumon']);
+    expect(await look('Red')).toEqual(['1 of Agumon']);
+    // It is still the one from Box 1.
+    await look('Box 1');
+    await press('Menu');
+    await press('Delete');
+    expect(jest.mocked(Alert.alert).mock.lastCall![1]).toMatch(/1 card from it is in a deck/);
+  });
+
+  test('M5: a card that a deck misses does not go there', async () => {
+    await start(box('Box 1', gabumon), box('Box 2'), deck('Red', 1, agumon));
+    await addByName('Box 1', 'agumon');
+    await moveCards('Box 1', [2], /^Box 2.*On top/);
+    expect(await look('Box 2')).toEqual(['1, Agumon']);
+    expect(await look('Red')).toEqual(['1 of Agumon, 1 to take from Box 2']);
+  });
+
+  test('M6: a deck keeps its card when its box gets the art that it wants', async () => {
+    await start(box('Box 1', gabumon), box('Box 2', otherArt), deck('Red', 1, agumon));
+    await addByName('Box 1', 'agumon');
+    await moveCards('Box 1', [2], /^Box 2.*On top/);
+    expect(await look('Box 2')).toEqual(['1, Agumon']);
+    expect(await look('Red')).toEqual(['1 of Agumon, 1 owned in another art']);
+  });
+
+  test('M7: nothing moves if that is canceled', async () => {
+    await start(box('Box 1', agumon, gabumon), box('Box 2'));
+    await look('Box 1');
+    await press('Menu');
+    await press('Move cards');
+    await fireEvent.press(checkbox(1));
+    await press('Move 1 card');
+    // The button of the dialog, and not the one below the list.
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+    expect(checkbox(1)).toBeChecked();
+    await press('Cancel');
+    expect(rows()).toEqual(['1, Agumon', '2, Gabumon']);
+    expect(await look('Box 2')).toEqual([]);
+  });
+
+  test('M8: a moved card can be taken for a deck', async () => {
+    await start(box('Box 1', gabumon), box('Box 2'), deck('Red', 1, agumon));
+    await addByName('Box 1', 'agumon');
+    await moveCards('Box 1', [2], /^Box 2.*On top/);
+    await longPress('Red');
+    await press('Take from Box 2');
+    expect(await look('Red')).toEqual(['1 of Agumon']);
+    expect(await look('Box 1')).toEqual(['1, Gabumon']);
+    expect(await look('Box 2')).toEqual([]);
+    expect(await countAgumon()).toBe('You have 1');
+  });
+
+  test('M9: a card from a deck goes to a box, and then to another', async () => {
+    await start(box('Box 1', agumon), box('Box 2', gabumon), deck('Red', 1, agumon));
+    await look('Red');
+    await press('Remove one Agumon, BT1-010');
+    await press(/^Box 1/);
+    await moveCards('Box 1', [1], /^Box 2.*On top/);
+    expect(await look('Red')).toEqual([]);
+    expect(await look('Box 1')).toEqual([]);
+    expect(await look('Box 2')).toEqual(['1, Gabumon', '2, Agumon']);
+  });
+
+  test('M10: decks keep their cards when the emptied box is deleted', async () => {
+    await start(
+      box('Box 1', otherArt, gabumon, patamon),
+      box('Box 2'),
+      deck('Red', 1, agumon, patamon),
+    );
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await moveCards('Box 1', [1], /^Box 2.*On top/);
+    await deleteDeck('Box 1');
+    await act(async () =>
+      alert.mock.lastCall![2]!.find(({ text }) => text === 'Delete')!.onPress!(),
+    );
+    expect(await look('Red')).toEqual(['1 of Agumon, 1 owned in another art', '1 of Patamon']);
+    expect(await look('Box 2')).toEqual(['1, Gabumon']);
+    expect(await countAgumon()).toBe('You have 1');
   });
 });
 
