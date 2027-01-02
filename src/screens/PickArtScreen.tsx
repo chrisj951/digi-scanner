@@ -8,18 +8,16 @@ import type { Card } from '../cards/types.ts';
 import { useCardCatalog } from '../cards/useCardCatalog.ts';
 import type { Collection } from '../collections/collection.ts';
 import { useCollections } from '../collections/CollectionsProvider';
-import { findRefusal, readDeck } from '../collections/deck.ts';
 import { countOwned, type PlannedCard } from '../collections/ownership.ts';
-import { useDeckRules } from '../collections/useDeckRules.ts';
 import { ActionBar } from '../components/ActionBar';
 import { ArtPicker } from '../components/ArtPicker';
 import { Button } from '../components/Button';
 import { CardListNotice } from '../components/CardListNotice';
+import { DeckWarning } from '../components/DeckWarning';
 import { formatCardNumber } from '../components/formatCardNumber.ts';
 import { describeOwned } from '../components/formatOwnership.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
-import { RefusalMessage } from '../components/RefusalMessage';
 import { StepButton } from '../components/StepButton';
 import { useSourcePicker } from '../components/useSourcePicker';
 
@@ -54,28 +52,21 @@ type Props = { collection: Collection; catalog: CardCatalog; card: Card };
 function CardAdder({ collection, catalog, card }: Props) {
   const router = useRouter();
   const { id, isDeck } = collection;
-  const { collections, change: changeSaved } = useCollections();
-  const { change, refusal } = useDeckRules(collection, catalog, (c) => changeSaved(id, c));
+  const { collections, change } = useCollections();
   const { pickSource, picker } = useSourcePicker();
   const [art, setArt] = useState(0);
   const [count, setCount] = useState(1);
   const picked: Card = art === 0 ? card : { ...card, art };
-  const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
-  /** Whether the deck refuses this many copies. Other collections take any number. */
-  const isRefused = (copies: number) =>
-    Boolean(isDeck && findRefusal(readDeck(collection, findDetails), picked, findDetails, copies));
 
   function addPlanned(planned: PlannedCard[]) {
-    const isAdded = planned.every((copy) => change({ type: 'scanned', ...copy }));
+    for (const copy of planned) change(id, { type: 'scanned', ...copy });
     // Past the search, which is done.
-    if (isAdded) router.dismissTo(`/collection/${id}`);
+    router.dismissTo(`/collection/${id}`);
   }
 
   function add() {
-    if (!isDeck) addPlanned(Array.from({ length: count }, () => ({ card: picked })));
-    // Cards that the deck refuses are not taken from anywhere. Only says why.
-    else if (isRefused(count)) addPlanned([{ card: picked, plannedAt: Date.now() }]);
-    else pickSource(id, picked, count, addPlanned);
+    if (isDeck) pickSource(id, picked, count, addPlanned);
+    else addPlanned(Array.from({ length: count }, () => ({ card: picked })));
   }
 
   return (
@@ -96,7 +87,7 @@ function CardAdder({ collection, catalog, card }: Props) {
       </ScrollView>
       <ActionBar>
         <View style={styles.action}>
-          <RefusalMessage refusal={refusal} />
+          <DeckWarning collection={collection} catalog={catalog} card={picked} added={count} />
           <View style={styles.row}>
             <StepButton
               symbol="−"
@@ -111,12 +102,7 @@ function CardAdder({ collection, catalog, card }: Props) {
             >
               {count}
             </Text>
-            <StepButton
-              symbol="+"
-              label="One copy more"
-              onPress={() => setCount(count + 1)}
-              disabled={isRefused(count + 1)}
-            />
+            <StepButton symbol="+" label="One copy more" onPress={() => setCount(count + 1)} />
             <View style={styles.button}>
               <Button label={isDeck ? 'Add to deck' : 'Add to collection'} onPress={add} />
             </View>

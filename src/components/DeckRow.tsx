@@ -14,7 +14,6 @@ type Props = {
   problem: string | null;
   /** Which copies are not simply owned, one line for each reason. */
   notes: string[];
-  canAdd: boolean;
   onOpen: () => void;
   /** Receives where the row was pressed, to open a menu there. */
   onLongPress: (point: Point) => void;
@@ -28,7 +27,6 @@ export function DeckRow({
   count,
   problem,
   notes,
-  canAdd,
   onOpen,
   onLongPress,
   onAdd,
@@ -57,12 +55,7 @@ export function DeckRow({
         />
       </TouchableOpacity>
       <StepButton symbol="−" label={`Remove one ${name}, ${number}`} onPress={onRemove} />
-      <StepButton
-        symbol="+"
-        label={`Add one ${name}, ${number}`}
-        onPress={onAdd}
-        disabled={!canAdd}
-      />
+      <StepButton symbol="+" label={`Add one ${name}, ${number}`} onPress={onAdd} />
     </View>
   );
 }

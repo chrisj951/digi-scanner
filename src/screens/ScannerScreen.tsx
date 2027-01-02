@@ -14,15 +14,14 @@ import {
 import { useCollections } from '../collections/CollectionsProvider';
 import type { Destination } from '../collections/ownership.ts';
 import { useStackInHand } from '../collections/useStackInHand.ts';
-import { useDeckRules } from '../collections/useDeckRules.ts';
 import { useRecordScans } from '../collections/useRecordScans.ts';
 import { BottomBar } from '../components/BottomBar';
 import { Button } from '../components/Button';
 import { CardCounter } from '../components/CardCounter';
+import { DeckWarning } from '../components/DeckWarning';
 import { formatCards } from '../components/formatCount.ts';
 import { MissingCollection } from '../components/MissingCollection';
 import { Notice } from '../components/Notice';
-import { RefusalMessage } from '../components/RefusalMessage';
 import { useDestinationPicker } from '../components/useDestinationPicker';
 import { TextScannerCamera } from '../scanner/TextScannerCamera';
 import { starMark } from '../scanner/marks.ts';
@@ -52,7 +51,7 @@ type Props = {
 };
 
 /** Adds the cards that the camera sees to a deck or to the top of a stack. */
-function CollectionScanner({ collection: saved, onChange, onTakeOut }: Props) {
+function CollectionScanner({ collection: saved, onChange: change, onTakeOut }: Props) {
   const collection = useStackInHand(saved);
   // Nobody touches the phone while placing cards, so it would lock itself.
   useKeepAwake('scanning');
@@ -64,7 +63,6 @@ function CollectionScanner({ collection: saved, onChange, onTakeOut }: Props) {
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
   const { card, scanCount, handleRead, handleThumbnail } = useCardIdentifier(catalog);
   const feedback = useScanFeedback(scanCount);
-  const { change, refusal } = useDeckRules(collection, catalog, onChange);
   const { askDestination, picker } = useDestinationPicker();
   const top = collection.scans.at(-1);
   const topCard = top?.card ?? null;
@@ -137,7 +135,9 @@ function CollectionScanner({ collection: saved, onChange, onTakeOut }: Props) {
     }
     return (
       <View style={styles.status}>
-        <RefusalMessage refusal={refusal} />
+        {catalog && collection.lastScanned && (
+          <DeckWarning collection={collection} catalog={catalog} card={collection.lastScanned} />
+        )}
         {renderLastScanned()}
         <View style={styles.footer}>
           <Text style={styles.total}>

@@ -1,14 +1,7 @@
 import { photoIdOf } from '../cards/cardPhoto.ts';
 import type { Card, CardDetails } from '../cards/types.ts';
 import { toTcgplayerName } from '../cards/tcgplayer.ts';
-import {
-  findLastScan,
-  findMissingCopy,
-  scansBeforeTop,
-  type Collection,
-  type CollectionChange,
-  type Scan,
-} from './collection.ts';
+import type { Collection, Scan } from './collection.ts';
 import {
   findBannedPartners,
   findMaxCopies,
@@ -45,8 +38,6 @@ export type DeckEntry = {
 export type Deck = {
   /** One entry per art of each card, sorted. */
   entries: DeckEntry[];
-  /** What the rules apply to. */
-  copies: Copies[];
   mainCount: number;
   digiEggCount: number;
   /** Cards without details, which count towards the main deck. */
@@ -90,7 +81,7 @@ export function readDeck({ scans }: Pick<Collection, 'scans'>, findDetails: Find
     scanIds: sameArt.map(({ id }) => id),
     problem: problems.get(sameArt[0].card.number)!,
   }));
-  return { ...deck, entries: sortCards(entries, findDetails), copies: all };
+  return { ...deck, entries: sortCards(entries, findDetails) };
 }
 
 const formatNames = (all: Copies[]) =>
@@ -117,84 +108,36 @@ function findProblem({ card, count, maxCopies }: Copies, all: Copies[]): string 
   return present.length > 0 ? `Not allowed together with ${formatNames(present)}` : null;
 }
 
-export function isValidDeck({ entries, mainCount, digiEggCount }: Deck): boolean {
+/** Whether a deck has too many cards, or some that are not allowed. Too few is not finished yet. */
+export function breaksRules({ entries, mainCount, digiEggCount }: Deck): boolean {
   return (
-    mainCount === DECK_SIZE &&
-    digiEggCount <= MAX_DIGI_EGGS &&
-    entries.every(({ problem }) => problem === null)
+    mainCount > DECK_SIZE ||
+    digiEggCount > MAX_DIGI_EGGS ||
+    entries.some(({ problem }) => problem !== null)
   );
 }
 
-/** Why more copies of a card can't be added, or null if they can. */
-export function findRefusal(
-  deck: Deck,
-  card: Card,
-  findDetails: FindDetails,
-  added = 1,
-): string | null {
-  const others = deck.copies.filter((other) => other.card.number !== card.number);
-  const count = deck.copies.find((other) => other.card.number === card.number)?.count ?? 0;
-  const copies = toCopies(card, count + added, findDetails(card.number));
-  const problem = findProblem(copies, [...others, copies]);
-  if (problem) return problem;
-  if (copies.isDigiEgg) {
-    return deck.digiEggCount + added > MAX_DIGI_EGGS
-      ? `The deck already has ${deck.digiEggCount} Digi-Eggs`
-      : null;
-  }
-  return deck.mainCount + added > DECK_SIZE ? `The deck already has ${deck.mainCount} cards` : null;
+export function isValidDeck(deck: Deck): boolean {
+  return deck.mainCount === DECK_SIZE && !breaksRules(deck);
 }
 
-/** A card that was not added to a deck. */
-export type Refusal = { card: Card; reason: string };
-
-/**
- * Turns a change into one that doesn't add more cards than the rules allow. A deck that broke
- * the rules before can still be changed, as long as that doesn't make it worse.
- */
-export function applyDeckRules(
-  deck: Collection,
-  change: CollectionChange,
-  /** What happened to the card before this one. */
-  lastRefusal: Refusal | null,
+/** Which rule a card breaks in a deck, or would with more copies of it. Null if it breaks none. */
+export function findBrokenRule(
+  { scans }: Pick<Collection, 'scans'>,
+  card: Card,
   findDetails: FindDetails,
-): { change: CollectionChange | null; refusal: Refusal | null } {
-  const { scans, lastScanned } = deck;
-  const refuseMore = (card: Card, others = scans): Refusal | null => {
-    const reason = findRefusal(readDeck({ scans: others }, findDetails), card, findDetails);
-    return reason ? { card, reason } : null;
-  };
-  const refuse = (card: Card, others = scans): Refusal | null => {
-    // It takes the place of a copy that is in the deck already.
-    if (findMissingCopy(others, card)) return null;
-    return refuseMore(card, others);
-  };
-
-  if (change.type === 'starsCounted' || change.type === 'artRecognized') {
-    // A card that was not added has no place in the deck, and is still refused.
-    const isRefused = lastRefusal?.card.number === change.card.number;
-    return { change: isRefused ? null : change, refusal: lastRefusal };
+  added = 0,
+): string | null {
+  const more = Array.from({ length: added }, () => ({ id: 0, card }));
+  const deck = readDeck({ scans: [...scans, ...more] }, findDetails);
+  const entry = deck.entries.find((other) => other.card.number === card.number);
+  if (!entry) return null; // All copies were removed.
+  if (entry.problem) return entry.problem;
+  if (findDetails(card.number)?.type === 'Digi-Egg') {
+    const { digiEggCount } = deck;
+    return digiEggCount > MAX_DIGI_EGGS
+      ? `${digiEggCount} Digi-Eggs of at most ${MAX_DIGI_EGGS}`
+      : null;
   }
-
-  let refusal: Refusal | null = null;
-  if (change.type === 'corrected') {
-    if (lastRefusal?.card.number === change.from.number) {
-      // The misread card was not added, so there is nothing to replace.
-      return applyDeckRules(deck, { type: 'scanned', card: change.to }, null, findDetails);
-    }
-    const top = findLastScan(deck);
-    if (top?.card.number === change.from.number) {
-      refusal = refuse(change.to, scansBeforeTop(scans));
-      // The misread card has to go either way.
-      if (refusal) {
-        return { change: { type: 'removed', scanId: top.id, isUndone: true }, refusal };
-      }
-    }
-  } else if (change.type === 'scanned') {
-    const isNewCopy = change.plannedAt !== undefined || change.isMoved;
-    refusal = isNewCopy ? refuseMore(change.card) : refuse(change.card);
-  } else if (change.type === 'copyAdded' && lastScanned) {
-    refusal = refuse(lastScanned);
-  }
-  return { change: refusal ? null : change, refusal };
+  return deck.mainCount > DECK_SIZE ? `${deck.mainCount} of ${DECK_SIZE} cards` : null;
 }

@@ -477,13 +477,13 @@ describe('from one deck to another', () => {
     expect(await look('Box 1')).toEqual(['1, Gabumon']);
   });
 
-  test('D13: unless the deck has as many as allowed', async () => {
+  test('D13: also if the deck then has more than allowed', async () => {
     const four = [agumon, agumon, agumon, agumon];
     await start(box('Box 1', ...four, agumon), deck('Blue', 1, ...four), deck('Red', 2, agumon));
     await addByName('Blue', 'agumon');
-    expect(screen.getByText(/was not added/)).toBeOnTheScreen();
-    expect(has(/^Move from/)).toBe(false);
-    expect(await look('Red')).toEqual(['1 of Agumon']);
+    await press(/^Move from Red/);
+    expect(await look('Blue')).toEqual(['5 of Agumon, At most 4 copies allowed']);
+    expect(await look('Red')).toEqual(['1 of Agumon, 1 in another deck (Blue)']);
   });
 
   test('D14: decks miss only the cards that came from a deleted box', async () => {
@@ -602,9 +602,6 @@ describe('a bought card that a deck misses', () => {
     expect(await look('Blue')).toEqual(['4 of Agumon, 1 unowned']);
     await openCamera('Blue');
     await scan(agumon);
-    expect(screen.queryByText(/was not added/)).toBeNull();
-    await scan(agumon);
-    expect(screen.getByText(/was not added/)).toBeOnTheScreen();
     expect(await look('Blue')).toEqual(['4 of Agumon']);
     expect(await countAgumon()).toBe('You have 4');
   });
@@ -670,16 +667,6 @@ describe('a bought card that a deck misses', () => {
     await scan(agumon);
     await reread(gabumon);
     expect(await look('Blue')).toEqual([missing, '1 of Gabumon']);
-  });
-
-  test('N8: is still missing if the camera misread a card that the deck refuses', async () => {
-    const four = [gabumon, gabumon, gabumon, gabumon];
-    await start(box('Box 1', ...four), deck('Blue', 1, ...four, agumon));
-    await openCamera('Blue');
-    await scan(agumon);
-    await reread(gabumon);
-    expect(screen.getByText(/^Gabumon .* was not added/)).toBeOnTheScreen();
-    expect(await look('Blue')).toEqual([missing, '4 of Gabumon']);
   });
 
   test('N9: is one more copy if the deck does not list it', async () => {

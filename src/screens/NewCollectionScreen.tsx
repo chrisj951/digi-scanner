@@ -32,10 +32,10 @@ export function NewCollectionScreen() {
       >
         {isDeck && (
           <Text style={styles.text}>
-            {DECK_SIZE} cards and up to {MAX_DIGI_EGGS} Digi-Eggs, following the limits for each
-            card. Cards that you add by name use those in your collections, or are marked as
-            unowned. Cards that you scan into the deck count as owned in addition to your
-            collections.
+            {DECK_SIZE} cards and up to {MAX_DIGI_EGGS} Digi-Eggs, within the limits for each card.
+            The deck shows what breaks these rules. Cards that you add by name use those in your
+            collections, or are marked as unowned. Cards that you scan into the deck count as owned
+            in addition to your collections.
           </Text>
         )}
       </CollectionNameForm>

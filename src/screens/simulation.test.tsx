@@ -110,7 +110,6 @@ const NAMES = [
   'Iris',
   'Jade',
 ];
-const MAX_COPIES = 4;
 
 /** What a card looks like. Cards that look the same are interchangeable. */
 type Look = { number: string; art: number };
@@ -232,12 +231,10 @@ function createPerson(seed: number) {
   function removeCopy(deck: Deck, copy: Copy) {
     deck.copies = deck.copies.filter((other) => other !== copy);
   }
-  function putScanned(deck: Deck, number: string): { undo: () => void } | null {
+  function putScanned(deck: Deck, number: string): { undo: () => void } {
     const look = { number, art: 0 };
     const missing = deck.copies.filter(({ want, held }) => !held && want.number === number);
     const filled = missing.find(({ want }) => isSame(want, look)) ?? missing[0];
-    const count = deck.copies.filter(({ want }) => want.number === number).length;
-    if (!filled && count >= MAX_COPIES) return null;
     if (filled) removeCopy(deck, filled);
     const copy: Copy = { want: look, held: look };
     deck.copies.push(copy);
@@ -487,9 +484,7 @@ function createPerson(seed: number) {
         const deck = random.pick(decks);
         if (!deck) return false;
         const want = randomLook();
-        const present = deck.copies.filter((copy) => copy.want.number === want.number).length;
-        if (present >= MAX_COPIES) return false;
-        const count = random.upTo(MAX_COPIES - present);
+        const count = random.upTo(4);
         say(`add ${count} ${idOf(want)} to deck ${deck.name}`);
         await open(deck);
         await addByName(want, count, 'Add to deck');
@@ -503,11 +498,10 @@ function createPerson(seed: number) {
         const copy = deck && random.pick(deck.copies);
         if (!copy) return false;
         const { want } = copy;
-        const present = deck.copies.filter((other) => other.want.number === want.number).length;
         say(`+ ${idOf(want)} in deck ${deck.name}`);
         await open(deck);
         await press(`Add one ${labelOf(want)}`);
-        if (present < MAX_COPIES) await addFromSources(deck, want, 1);
+        await addFromSources(deck, want, 1);
       },
     ],
     minusInDeck: [
@@ -729,15 +723,13 @@ function createPerson(seed: number) {
           await scan(misread);
           let scanned = putScanned(deck, misread);
           if (misread !== number) {
-            scanned?.undo();
+            scanned.undo();
             await scan(number, false);
             scanned = putScanned(deck, number);
             say(`  misread as ${nameOf({ number: misread, art: 0 })}`);
           }
-          say(`  ${name}${scanned ? '' : ', refused'}`);
-          if (!scanned) {
-            expect(screen.getByText(/was not added/)).toBeOnTheScreen();
-          } else if (random.chance(0.2)) {
+          say(`  ${name}`);
+          if (random.chance(0.2)) {
             await press(`Remove one ${name}`);
             scanned.undo();
             say('  − once');

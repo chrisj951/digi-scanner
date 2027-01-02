@@ -9,8 +9,8 @@ import type { Collection, CollectionChange } from '../collections/collection.ts'
 import { useCollections } from '../collections/CollectionsProvider';
 import { RESTRICTIONS_DATE } from '../collections/copyLimits.ts';
 import {
+  breaksRules,
   DECK_SIZE,
-  findRefusal,
   isValidDeck,
   MAX_DIGI_EGGS,
   readDeck,
@@ -47,17 +47,10 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null;
   const { scans } = collection;
   // The rules depend on what kind of cards these are.
-  const { deck, refusals } = useMemo(() => {
-    if (!catalog) return { deck: null, refusals: null };
-    const findDetails = (cardNumber: string) => catalog.findDetails(cardNumber);
-    const read = readDeck({ scans }, findDetails);
-    return {
-      deck: read,
-      refusals: new Map(
-        read.entries.map(({ card }) => [card.number, findRefusal(read, card, findDetails)]),
-      ),
-    };
-  }, [scans, catalog]);
+  const deck = useMemo(
+    () => catalog && readDeck({ scans }, (cardNumber) => catalog.findDetails(cardNumber)),
+    [scans, catalog],
+  );
 
   const { collections, takeOut, fill } = useCollections();
   const { askDestination, picker: destinationPicker } = useDestinationPicker();
@@ -132,7 +125,6 @@ export function DeckList({ collection, header, showImages, onOpen, onChange }: P
               count={count}
               problem={problem}
               notes={notes}
-              canAdd={!refusals!.get(card.number)}
               onOpen={() => onOpen(card, scanIds)}
               onLongPress={openMenu}
               onAdd={() =>
@@ -202,9 +194,13 @@ function DeckSummary({ deck, sources }: { deck: Deck; sources: CopySource[] }) {
           list in Settings.
         </Text>
       )}
-      <Text style={styles.text}>
-        {isValidDeck(deck) ? 'This deck is valid.' : 'This deck is not valid yet.'}
-      </Text>
+      {breaksRules(deck) ? (
+        <Text style={[styles.text, styles.wrong]}>This deck is not valid.</Text>
+      ) : (
+        <Text style={styles.text}>
+          {isValidDeck(deck) ? 'This deck is valid.' : 'This deck is not valid yet.'}
+        </Text>
+      )}
       <Text style={styles.text}>Bans and restrictions as of {RESTRICTIONS_DATE}</Text>
     </View>
   );

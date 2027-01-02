@@ -180,7 +180,7 @@ function putOnTop(collection: Collection, below: Scan[], card: Card, ownId?: num
 }
 
 /** The scans below the top one, as they were before it was scanned. */
-export function scansBeforeTop(scans: Scan[]): Scan[] {
+function scansBeforeTop(scans: Scan[]): Scan[] {
   const fills = scans.at(-1)?.fills;
   return [...scans.slice(0, -1), ...(fills ? [fills] : [])];
 }
